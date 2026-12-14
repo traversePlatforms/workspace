@@ -787,8 +787,10 @@ function oaShadowRead(array $W, string $day): ?array {
 }
 
 /* ================================================================ checks before approval */
-/** what still blocks approval: [bracket] placeholders, missing subject, missing postal address, unknown merge fields */
-function oaBlockers(array $W, array $a): array {
+/** what still blocks approval: [bracket] blanks, missing subject, missing postal address, unknown merge fields.
+ *  $blanks false (14 Dec 2026): leave the blanks out. Blanks no longer stop "Send for approval", only Approve: the approver fills them in
+ *  on the side by side (oaBlanks, api.php fill). Everything else blocks both. */
+function oaBlockers(array $W, array $a, bool $blanks = true): array {
     $o = []; if (str_contains((string) ($a['trigger']['category'] ?? ''), '[')) $o[] = 'Rules: the class category is not set yet.';
     if (trim((string) $W['address']) === '') $o[] = 'The workspace has no postal address (Settings): every email must carry one.';
     $wired = array_values(array_filter($a['steps'], fn($s) => empty($s['unwired'])));
@@ -801,11 +803,208 @@ function oaBlockers(array $W, array $a): array {
         if (($v['design'] ?? '') === 'full') $all .= ' ' . (string) ($v['text'] ?? '');
         $o = array_merge($o, oaDesignBlockers($v, (string) $s['label']));
         if (trim((string) $v['subject']) === '') $o[] = $s['label'] . ': no subject.';
-        if (preg_match_all('/\[[^\]]+\]/', $all, $m)) $o[] = $s['label'] . ': ' . count($m[0]) . ' [bracket' . (count($m[0]) > 1 ? 's' : '') . '] still to fill.';
+        if ($blanks && ($nb = count(oaBlanks($v)))) $o[] = oaBlankLine((string) $s['label'], $nb);
         if (preg_match_all('/\{([a-z_]+)\}/', $all, $m)) { $bad = array_diff(array_unique($m[1]), array_keys(OA_MERGE)); if ($bad) $o[] = $s['label'] . ': unknown merge field {' . implode('}, {', $bad) . '}.'; }
         if (preg_match('/^DRAFT\b/i', trim((string) $v['subject'])) || stripos($all, 'DRAFT PLACEHOLDER') !== false) $o[] = $s['label'] . ': still marked DRAFT.';
     }
     return $o;
+}
+
+/* ================================================================ blanks (14 Dec 2026)
+ * Matthew: "Give cammie the option to fill in the blanks right then an there where blanks are needed to be filled in. Have them all ready for
+ * approval". A blank is a [bracket] in an email's current version ([FILL: ...], [IMAGE: ...], [LINK: ...]): the bracket text is its hint.
+ * The same bracket text is one blank however often it appears (the HTML and its plain-text copy both hold it). Kinds, from where it sits:
+ *   photo  in an image's src          -> a web address of a photo (https only), the whole src replaced
+ *   link   in a link's href (or after http:// in the plain text) -> a web address (https, http, mailto, tel), the whole href replaced
+ *   words  anywhere else              -> plain words, escaped into the HTML
+ * line = every place it sits is a line of its own (a <p> holding only it, a plain-text line), so it can be left out instead of filled.
+ * Blanks block Approve, never "Send for approval" (oaBlockers $blanks). Filling them is a new version of the email (api.php fill) and keeps
+ * an automation that waits for approval waiting: the approver is filling in the version she is approving. */
+const OA_BLANK_RE = '/\[[^\]]+\]/';
+function oaBlankKey(string $m): string { return html_entity_decode($m, ENT_QUOTES | ENT_HTML5, 'UTF-8'); }
+function oaBlankLine(string $label, int $n): string { return $label . ': ' . $n . ' blank' . ($n === 1 ? '' : 's') . ' to fill in.'; }
+/** where a [bracket] at $at in custom HTML sits: [kind, line] */
+function oaBlankHtmlCtx(string $h, int $at, int $len): array {
+    $before = substr($h, 0, $at); $after = substr($h, $at + $len);
+    $lt = strrpos($before, '<'); $gt = strrpos($before, '>');
+    if ($lt !== false && ($gt === false || $lt > $gt)) {   /* inside a tag: which attribute */
+        $attr = preg_match('/([a-zA-Z:-]+)\s*=\s*["\']?[^"\'<>]*$/', substr($before, $lt), $m) ? strtolower($m[1]) : '';
+        return [$attr === 'src' ? 'photo' : ($attr === 'href' ? 'link' : 'words'), false];
+    }
+    return ['words', (bool) preg_match('#<p\b[^>]*>\s*$#i', $before) && (bool) preg_match('#^\s*</p>#i', $after)];
+}
+/** every [bracket] in one version, where it sits: list of [key, kind, line] */
+function oaBlankHits(array $v): array {
+    $o = [];
+    $plain = function (string $s, bool $lineOk) use (&$o) {
+        if (!preg_match_all(OA_BLANK_RE, $s, $m, PREG_OFFSET_CAPTURE)) return;
+        foreach ($m[0] as [$x, $at]) {
+            $before = substr($s, 0, $at); $after = substr($s, $at + strlen($x));
+            $url = (bool) preg_match('#(https?://|mailto:|tel:)\S*$#i', $before);
+            $ls = strrpos($before, "\n"); $le = strpos($after, "\n");
+            $line = $lineOk && !$url && trim(substr($before, $ls === false ? 0 : $ls + 1)) === '' && trim($le === false ? $after : substr($after, 0, $le)) === '';
+            $o[] = [$x, $url ? 'link' : 'words', $line];
+        }
+    };
+    $plain((string) ($v['subject'] ?? ''), false); $plain((string) ($v['pre'] ?? ''), false);
+    if (($v['design'] ?? '') === 'full') $plain((string) ($v['text'] ?? ''), true);
+    foreach ((array) ($v['blocks'] ?? []) as $b) {
+        $t = (string) ($b['t'] ?? '');
+        if ($t === 'html') {
+            $h = (string) ($b['html'] ?? '');
+            if (preg_match_all(OA_BLANK_RE, $h, $m, PREG_OFFSET_CAPTURE)) foreach ($m[0] as [$x, $at]) $o[] = array_merge([oaBlankKey($x)], oaBlankHtmlCtx($h, $at, strlen($x)));
+            continue;
+        }
+        array_walk_recursive($b, function ($val, $k) use (&$o, $plain, $t) {
+            if (!is_string($val) || in_array($k, ['t', 'c', 'align'], true) || !preg_match_all(OA_BLANK_RE, $val, $m)) return;
+            if (in_array($k, ['src', 'link', 'href'], true)) { foreach ($m[0] as $x) $o[] = [$x, $k === 'src' ? 'photo' : 'link', false]; return; }
+            $plain($val, $t === 'text' && $k === 'v');
+        });
+    }
+    return $o;
+}
+/** the blanks of one version, each once, in order: [{key, kind, line, n}] */
+function oaBlanks(array $v): array {
+    $B = []; $rank = ['words' => 0, 'link' => 1, 'photo' => 2];
+    foreach (oaBlankHits($v) as [$k, $kind, $line]) {
+        if (!isset($B[$k])) { $B[$k] = ['key' => $k, 'kind' => $kind, 'line' => $line, 'n' => 1]; continue; }
+        if ($rank[$kind] > $rank[$B[$k]['kind']]) $B[$k]['kind'] = $kind;
+        $B[$k]['line'] = $B[$k]['line'] && $line; $B[$k]['n']++;
+    }
+    foreach ($B as &$x) if ($x['kind'] !== 'words') $x['line'] = false; unset($x);
+    return array_values($B);
+}
+/** per email (step index): how many blanks its current version has (emails only, connected ones only) */
+function oaBlankCounts(array $a): array {
+    $o = []; foreach ((array) $a['steps'] as $k => $s) if (($s['ch'] ?? 'email') !== 'sms' && empty($s['unwired']) && ($n = count(oaBlanks(oaStepCur($s))))) $o[$k] = $n; return $o;
+}
+/**
+ * Fill blanks in one version. $fills: key => what to put there ('' = not this time); $leave: keys to leave out (only a blank on lines of
+ * its own). Returns ['v' => the version with subject, pre, blocks and text filled, 'filled' => n, 'left' => n] or ['error' => ...].
+ * Words are escaped into the HTML; a link or photo replaces the whole href or src. Nothing else in the email changes.
+ */
+function oaBlanksFill(array $v, array $fills, array $leave): array {
+    $B = []; foreach (oaBlanks($v) as $x) $B[$x['key']] = $x;
+    $F = []; $L = [];
+    foreach ($fills as $k => $val) {
+        $k = (string) $k; if (!isset($B[$k])) return ['error' => 'That blank is not in this email any more: ' . mb_substr($k, 0, 80) . '. Open it again.'];
+        $val = trim((string) preg_replace('/\s+/u', ' ', (string) $val)); if ($val === '') continue;
+        if (mb_strlen($val) > 500) return ['error' => 'That is too long for one blank (500 characters at most).'];
+        if (strpbrk($val, '[]') !== false) return ['error' => 'Leave out the [ and ] in what you type.'];
+        $kind = $B[$k]['kind'];
+        if ($kind === 'photo' && (!preg_match('#^https://\S+$#i', $val) || oaSafeUrl($val, true) === null)) return ['error' => 'A photo needs its web address, starting https:// (' . mb_substr($k, 0, 60) . ').'];
+        if ($kind === 'link' && (!preg_match('#^(https?://|mailto:|tel:)\S+$#i', $val) || oaSafeUrl($val) === null)) return ['error' => 'A link needs a web address, starting https:// (' . mb_substr($k, 0, 60) . ').'];
+        $F[$k] = [$val, $kind];
+    }
+    foreach ($leave as $k) {
+        $k = (string) $k; if (isset($F[$k])) continue;
+        if (!isset($B[$k])) return ['error' => 'That blank is not in this email any more: ' . mb_substr($k, 0, 80) . '. Open it again.'];
+        if (!$B[$k]['line']) return ['error' => 'Only a blank on a line of its own can be left out: ' . mb_substr($k, 0, 80) . '.'];
+        $L[$k] = true;
+    }
+    if (!$F && !$L) return ['error' => 'Fill in a blank first.'];
+    $esc = fn(string $x) => htmlspecialchars($x, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $plain = function (string $s, bool $lines) use ($F, $L): string {
+        if ($lines) foreach (array_keys($L) as $k) $s = (string) preg_replace('/^[ \t]*' . preg_quote($k, '/') . '[ \t]*(\r?\n|$)/m', '', $s);
+        foreach ($F as $k => [$val, $kind]) {
+            if ($kind !== 'words') $s = (string) preg_replace_callback('#(https?://|mailto:|tel:)[^\s\[\]]*' . preg_quote($k, '#') . '#i', fn() => $val, $s);
+            $s = str_replace($k, $val, $s);
+        }
+        return $s;
+    };
+    $html = function (string $h) use ($F, $L, $esc): string {
+        $h = (string) preg_replace_callback('/(\s(?:src|href)\s*=\s*)(?:"([^"]*)"|\'([^\']*)\')/i', function ($m) use ($F, $esc) {
+            $val = ($m[2] ?? '') !== '' ? $m[2] : ($m[3] ?? '');
+            if (preg_match_all(OA_BLANK_RE, $val, $mm)) foreach ($mm[0] as $x) { $k = oaBlankKey($x); if (isset($F[$k]) && $F[$k][1] !== 'words') return $m[1] . '"' . $esc($F[$k][0]) . '"'; }
+            return $m[0];
+        }, $h);
+        if ($L) $h = (string) preg_replace_callback('#<p\b[^>]*>\s*(\[[^\]]+\])\s*</p>[ \t]*\n?#i', fn($m) => isset($L[oaBlankKey($m[1])]) ? '' : $m[0], $h);
+        return (string) preg_replace_callback(OA_BLANK_RE, function ($m) use ($F, $esc) { $k = oaBlankKey($m[0]); return isset($F[$k]) ? $esc($F[$k][0]) : $m[0]; }, $h);
+    };
+    $walk = function ($node, string $k, string $t) use (&$walk, $F, $plain) {
+        if (is_array($node)) { foreach ($node as $kk => $vv) $node[$kk] = $walk($vv, (string) $kk, $t); return $node; }
+        if (!is_string($node) || in_array($k, ['t', 'c', 'align'], true)) return $node;
+        if (in_array($k, ['src', 'link', 'href'], true)) { if (preg_match_all(OA_BLANK_RE, $node, $mm)) foreach ($mm[0] as $x) if (isset($F[$x]) && $F[$x][1] !== 'words') return $F[$x][0]; return $node; }
+        return $plain($node, $t === 'text' && $k === 'v');
+    };
+    $n = $v; $n['subject'] = $plain((string) ($v['subject'] ?? ''), false); $n['pre'] = $plain((string) ($v['pre'] ?? ''), false);
+    if (($v['design'] ?? '') === 'full' && isset($v['text'])) $n['text'] = $plain((string) $v['text'], true);
+    $blocks = [];
+    foreach ((array) ($v['blocks'] ?? []) as $b) {
+        $t = (string) ($b['t'] ?? '');
+        if ($t === 'html') { $b['html'] = $html((string) ($b['html'] ?? '')); $blocks[] = $b; continue; }
+        $was = (string) ($b['v'] ?? ''); $b = $walk($b, '', $t);
+        if ($t === 'text' && trim($was) !== '' && trim((string) ($b['v'] ?? '')) === '') continue;   /* a text block that held only a left-out blank goes */
+        $blocks[] = $b;
+    }
+    $n['blocks'] = $blocks;
+    $still = array_intersect(array_column(oaBlanks($n), 'key'), array_merge(array_keys($F), array_keys($L)));
+    if ($still) return ['error' => 'Could not fill ' . mb_substr((string) reset($still), 0, 80) . ' everywhere it appears. Change it in the editor instead.'];
+    return ['v' => $n, 'filled' => count($F), 'left' => count($L)];
+}
+
+/* ---- send for approval from the command line (14 Dec 2026, Matthew: "Have them all ready for approval send the 9 but also send the 15 with
+   her ability to add in the blanks"): the same rule as api.php state-to (Shadow -> Awaiting approval; blanks may go, anything else that blocks
+   stops it). Approving is never done here. Returns [automation id => 'sent' | why not]. */
+function oaAskApproval(string $ws, array $ids, string $by, string $note): array {
+    $W = oaWs($ws); if (!$W) return ['error' => 'no such workspace'];
+    $A = array_map('oaAutoDefaults', oaAutos($ws)); $out = []; $now = obNow();
+    foreach ($A as &$a) {
+        if ($ids !== ['--all-shadow'] && !in_array($a['id'], $ids, true)) continue;
+        if ($a['state'] !== 'Shadow') { if ($ids !== ['--all-shadow']) $out[$a['id']] = 'not in Shadow (' . $a['state'] . ')'; continue; }
+        $bl = oaBlockers($W, $a, false); if ($bl) { $out[$a['id']] = 'blocked: ' . $bl[0]; continue; }
+        $a['state'] = 'Awaiting approval'; $a['sentForApproval'] = ['at' => $now, 'by' => $by];
+        $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => 'sent it for approval' . ($note !== '' ? ' (' . $note . ')' : ''), 'ap' => false]; $a['updated'] = $now;
+        $out[$a['id']] = 'sent' . (($n = array_sum(oaBlankCounts($a))) ? ' (' . $n . ' blank' . ($n === 1 ? '' : 's') . ' to fill in)' : '');
+    } unset($a);
+    foreach ($ids as $id) if ($id !== '--all-shadow' && !isset($out[$id])) $out[$id] = 'no such automation';
+    if (array_filter($out, fn($x) => str_starts_with($x, 'sent'))) {
+        if (!oaAutosSave($ws, $A)) return ['error' => 'could not save'];
+        oaLog($ws, ['by' => $by, 'what' => count(array_filter($out, fn($x) => str_starts_with($x, 'sent'))) . ' automations sent for approval from the command line']);
+    }
+    return $out;
+}
+/* ---- a new tagline in every email (14 Dec 2026, Matthew: Peak's tagline is now "Learn. Play. CONNECT. Belong."): the workspace's brand
+   tagline, and the old tagline (any case or spacing, a <span> around its last word kept) in the current version of every email, as a new
+   version. Like filling a blank, it keeps an automation waiting for approval waiting (an Approved one goes back to waiting). */
+function oaRetagline(string $ws, string $new, string $by, string $note, bool $dry = false): array {
+    $W = oaWs($ws); if (!$W) return ['error' => 'no such workspace'];
+    $P = preg_split('/\s+/', trim($new)); if (count($P) !== 4) return ['error' => 'the tagline needs its four words'];
+    $re = '/learn\.?\s+play\.?\s+connect\.?\s+(<span\b[^>]*>\s*)?belong\.?(\s*<\/span>)?/i';
+    $esc = fn(string $x) => htmlspecialchars($x, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $swap = function (string $s, bool $html) use ($re, $P, $esc, &$hits): string {
+        return (string) preg_replace_callback($re, function ($m) use ($P, $html, $esc, &$hits) {
+            $e = $html ? $esc : fn($x) => $x;
+            $r = $e($P[0]) . ' ' . $e($P[1]) . ' ' . $e($P[2]) . ' ' . ($m[1] ?? '') . $e($P[3]) . ($m[2] ?? '');
+            if ($r !== $m[0]) $hits++; return $r;
+        }, $s);
+    };
+    $A = array_map('oaAutoDefaults', oaAutos($ws)); $now = obNow(); $emails = []; $hits = 0;
+    foreach ($A as &$a) {
+        $changed = [];
+        foreach ($a['steps'] as $k => &$st) {
+            if (($st['ch'] ?? 'email') === 'sms' || empty($st['versions'])) continue;
+            $cur = oaStepCur($st); $h0 = $hits; $n = $cur;
+            $n['subject'] = $swap((string) $cur['subject'], false); $n['pre'] = $swap((string) $cur['pre'], false);
+            if (isset($cur['text'])) $n['text'] = $swap((string) $cur['text'], false);
+            foreach ($n['blocks'] as &$b) { if (($b['t'] ?? '') === 'html') $b['html'] = $swap((string) $b['html'], true); elseif (($b['t'] ?? '') === 'text') $b['v'] = $swap((string) ($b['v'] ?? ''), false); } unset($b);
+            if ($hits === $h0) continue;
+            $n['v'] = (int) $cur['v'] + 1; $n['at'] = $now; $n['by'] = $by; $n['note'] = 'the new tagline: ' . $new; unset($n['from'], $n['fill']);
+            $st['versions'][] = $n; $changed[] = (string) $st['label']; $emails[] = $a['id'] . ':' . ($k + 1);
+        } unset($st);
+        if (!$changed) continue;
+        $what = 'the new tagline "' . $new . '" in ' . implode(', ', $changed) . ($note !== '' ? ' (' . $note . ')' : '');
+        if ($a['state'] === 'Approved') { $a['state'] = 'Awaiting approval'; $a['sentForApproval'] = ['at' => $now, 'by' => $by]; $what .= ': back to waiting for approval'; }
+        elseif ($a['state'] === 'Awaiting approval') $what .= ': still waiting for approval';
+        $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => $what, 'ap' => false]; $a['updated'] = $now;
+    } unset($a);
+    $tagWas = (string) ($W['brand']['tagline'] ?? '');
+    if (!$dry) {
+        if ($emails && !oaAutosSave($ws, $A)) return ['error' => 'could not save the emails'];
+        if ($tagWas !== $new) { $W['brand']['tagline'] = $new; if (!oaWsSave($W)) return ['error' => 'could not save the workspace'] ; }
+        oaLog($ws, ['by' => $by, 'what' => 'tagline "' . $new . '": workspace ' . ($tagWas !== $new ? 'changed' : 'already had it') . ', ' . count($emails) . ' emails got a new version']);
+    }
+    return ['tagline' => $tagWas !== $new ? 'changed' : 'already', 'emails' => $emails];
 }
 
 /* ================================================================ newsletters and one-off emails (blasts), 1 Dec 2026

@@ -465,7 +465,7 @@ function drawEditor(aid, si, isB) {
     const step = '<div class="flowp" aria-label="Approval steps">' + SS.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Live' || x === 'Sent' ? ' title="Needs a sender: not in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
     const ap = a.approved ? 'Last approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '.' : 'Not approved yet.';
     $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="' + (isB ? '#/blasts/' + esc(a.id) : V.review && V.review.ok && st.ch !== 'sms' ? '#/approvals/' + esc(a.id) + '/' + si : '#/approvals') + '">' + (!isB && V.review && V.review.ok && st.ch !== 'sms' ? 'Old and new side by side' : 'History and comments') + '</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + (isB ? ' Sending is off in this build: an approved newsletter stays approved and nothing goes out.' : ' Live needs a sender, and this build has none.') + '</p><div class="btnrow">' + (isB ? bButtons(a.b) : stateButtons(a)) + '</div>'
-      + (K.C.some(c => c.block && !c.ok) ? '<p class="blockmsg">Approval stays blocked until every [bracket] is filled and the workspace has a postal address.</p>' : '') + '<p class="mailnote">' + I.lock + '<span>The approver gets no email in this build: Approvals shows what waits.</span></p></div>';
+      + (K.C.some(c => c.block && !c.ok) ? '<p class="blockmsg">Approve stays blocked until every blank in [brackets] is filled in (it can go for approval with blanks: they are filled in on the side by side) and the workspace has a postal address.</p>' : '') + '<p class="mailnote">' + I.lock + '<span>The approver gets no email in this build: Approvals shows what waits.</span></p></div>';
     if (isB) wireB(a.b, () => drawEditor(a.id, si, true)); else wireState(a, () => drawEditor(a.id, si));
   };
   drawBlocks(); pv();
@@ -555,7 +555,8 @@ function changedEmails(a, all) {
 function emRow(a, s, k) {
   const ap = apV(a, k), from = ap !== null ? ap : s.versions[0].v, now = cur(s).v, patch = a.origin && a.origin.src === 'patch';
   const what = from === now ? 'v' + now + (ap !== null ? ', as approved' : ', the only version') : (ap !== null ? 'approved v' + ap : patch ? 'Patch\'s words v' + from : 'first version v' + from) + ' → now v' + now;
-  return '<a class="emrow" href="#/approvals/' + esc(a.id) + '/' + k + '"><span class="emn"><b>' + esc(emailName(a, s)) + '</b><small>' + esc(cur(s).subject) + '</small></span><span class="emv">' + esc(what) + '</span><span class="emgo">Compare ›</span></a>';
+  const nb = (a.blanks || {})[k] || 0;   /* 14 Dec 2026: blanks to fill in, on the side by side */
+  return '<a class="emrow" href="#/approvals/' + esc(a.id) + '/' + k + '"><span class="emn"><b>' + esc(emailName(a, s)) + '</b><small>' + esc(cur(s).subject) + '</small></span><span class="emv">' + esc(what) + (nb ? '<span class="bkn">' + nb + ' blank' + (nb === 1 ? '' : 's') + ' to fill in</span>' : '') + '</span><span class="emgo">' + (nb ? 'Fill in ›' : 'Compare ›') + '</span></a>';
 }
 function drawApprovals2() {
   const W = V.automations.filter(a => a.state === 'Awaiting approval'), R = V.automations.filter(a => a.state === 'Approved');
@@ -602,6 +603,18 @@ async function drawCompare(aid, si) {
     + '<div class="inbox' + (CMP.view === 'phone' ? ' phone' : '') + '"><div class="ih"><span class="cfrom"><small class="soft">From</small> ' + esc(/not-set@invalid/.test(w.from) ? w.from.replace(/<not-set@invalid>/, '(no sending address yet)') : w.from) + '</span><span class="su"><small class="soft">Subject</small> ' + esc(w.subject) + '</span>' + '<span class="pre"><small class="soft">Preview text</small> ' + (w.pre ? esc(w.pre) : '<i>(none)</i>') + '</span></div>'
     + '<iframe class="pvf" title="' + (side === 'old' ? 'Old' : 'New') + ' version, v' + w.v + '" sandbox="allow-same-origin"></iframe></div></section>';
   const same = r.old.v === r.new.v;
+  /* the blanks (14 Dec 2026, Matthew: "Give cammie the option to fill in the blanks right then an there"): each [bracket] of the current
+     version as a field, the bracket text as its hint; one Save makes a new version and keeps it waiting for approval */
+  const bl = r.blanks || [], bS = r.blankSteps || {}, nAll = Object.values(bS).reduce((x, y) => x + y, 0), nb = bl.length, pl = n => n + ' blank' + (n === 1 ? '' : 's');
+  const otherBl = others.filter(({k}) => bS[k]);
+  const bkField = (b, j) => '<div class="bk"><label for="bk' + j + '" class="bkk">' + esc(b.key) + '</label>'
+    + (r.can.edit ? '<input id="bk' + j + '" data-bk="' + j + '" type="' + (b.kind === 'words' ? 'text' : 'url') + '" autocomplete="off" maxlength="500" placeholder="' + (b.kind === 'photo' ? 'The photo\'s web address, https://…' : b.kind === 'link' ? 'The web address, https://…' : 'Type what goes here') + '">'
+      + (b.line ? '<label class="bkleave"><input type="checkbox" data-bl="' + j + '"> Leave this line out</label>' : '') : '') + '</div>';
+  const blanksBox = nb ? '<div class="blanks" id="blanks"><p class="bkh"><b>' + (waiting && r.can.approve ? 'Fill in the ' + pl(nb) + ' below to approve.' : 'This email has ' + pl(nb) + ' to fill in before it can be approved.') + '</b></p>'
+      + (r.can.edit ? '<p class="soft tiny">Type what goes in each one. A photo or a link needs its web address. Saving makes a new version of this email' + (waiting ? ' and it stays waiting for approval' : '') + (r.new.v !== r.currentV ? ' (from the current version, v' + r.currentV + ')' : '') + '.</p>' : '')
+      + bl.map(bkField).join('') + (r.can.edit ? '<div class="btnrow"><button class="btn pri" id="bksave">Save the blanks</button></div>' : '') + '</div>' : '';
+  const blanksElse = otherBl.length ? '<p class="soft tiny bko">' + (nb ? 'Its other emails have ' + pl(nAll - nb) + ' more: ' : 'Fill in the ' + pl(nAll) + ' in its other emails to approve: ') + otherBl.map(({x, k}) => '<a href="#/approvals/' + esc(a.id) + '/' + k + '">' + esc(x.label) + ' (' + bS[k] + ')</a>').join(', ') + '.</p>' : '';
+  const other = r.waitBlockers || [];
   let h = '<p class="crumb"><a href="#/approvals">Approvals</a> › ' + esc(r.name) + '</p>'
     + '<div class="ph"><h1>' + esc(r.name) + '</h1>' + pill(statusOf(a)) + '<div class="r"><a class="btn" href="#/automations/' + esc(a.id) + '">The automation</a>' + (r.can.edit ? '<a class="btn pri" href="#/edit/' + esc(a.id) + '/' + si + '/cmp">Edit this email</a>' : '<a class="btn" href="#/edit/' + esc(a.id) + '/' + si + '">Open in the editor</a>') + '</div></div>'
     + '<div class="cmpbar"><span class="soft tiny">Old: ' + (r.approvedV !== null ? 'the last approved version' : r.a.src === 'patch' ? 'Patch\'s words (the first version)' : 'the first version') + ' unless you pick another. New: the current version. Shown as ' + esc(r.person || 'a sample person') + ' would get it; nothing is recorded.</span>'
@@ -610,20 +623,28 @@ async function drawCompare(aid, si) {
     + '<div class="cmptabs seg" role="group" aria-label="Old or new"><button type="button" data-ct="old" aria-pressed="' + (CMP.tab === 'old') + '">Old · v' + r.old.v + '</button><button type="button" data-ct="new" aria-pressed="' + (CMP.tab === 'new') + '">New · v' + r.new.v + '</button></div>'
     + '<div class="cmpg">' + pane(r.old, 'old') + pane(r.new, 'new') + '</div>'
     + '<div class="cmpf"><section class="panel"><div class="hd"><h2>Decision</h2><span class="r">' + pill(statusOf(a)) + '</span></div><div class="bd">'
-    + (r.blockers.length ? '<div class="blockmsg"><b>Approve is blocked</b> until these are fixed' + (a.steps.length > 1 ? ' (the whole automation; this email\'s own are marked)' : '') + ':<ul>' + r.blockers.map(b => '<li' + (mine.includes(b) ? ' class="minebl"' : '') + '>' + esc(b) + '</li>').join('') + '</ul></div>' : '')
+    + (other.length ? '<div class="blockmsg"><b>Approve is blocked</b> until these are fixed' + (a.steps.length > 1 ? ' (the whole automation; this email\'s own are marked)' : '') + ':<ul>' + other.map(b => '<li' + (mine.includes(b) ? ' class="minebl"' : '') + '>' + esc(b) + '</li>').join('') + '</ul></div>' : '')
+    + blanksBox + blanksElse
     + (waiting ? (r.can.approve
         ? '<p class="soft tiny">Approving approves the automation "' + esc(a.name) + '"' + (others.length ? ' with all ' + (others.length + 1) + ' of its emails' : '') + '. It does not send anything: sending stays off.</p><div class="btnrow"><button class="btn pri" id="cmpok"' + (r.blockers.length ? ' disabled' : '') + '>Approve</button><button class="btn" id="cmpno">Decline</button></div>'
           + '<div class="hide" id="cmpdecl"><label class="l" for="cmpdn">What should change? (needed to decline)</label><textarea id="cmpdn" rows="3" placeholder="e.g. Use our winter hours, and drop the second paragraph."></textarea><div class="btnrow" style="margin-top:6px"><button class="btn pri" id="cmpdgo">Decline with this note</button><button class="btn" id="cmpdx">Cancel</button></div><p class="soft tiny">It goes back to Shadow with your note, for changes.</p></div>'
         : '<p class="soft tiny">Waiting for the workspace\'s approver. ' + (V.ws.ownerMayApprove ? '' : 'The owner can approve here only if "Owner may approve" is on in Settings.') + '</p>')
       : a.state === 'Approved' ? '<p class="soft tiny">Approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '. Live needs a sender, and this build has none.</p>'
-      : '<p class="soft tiny">' + esc(a.state) + ': not sent for approval yet.' + (r.can.edit && a.state === 'Shadow' ? '' : '') + '</p>' + (r.can.edit && a.state === 'Shadow' ? '<div class="btnrow"><button class="btn" id="cmpsend"' + (r.blockers.length ? ' disabled title="Fix what blocks it first"' : '') + '>Send for approval</button></div>' : ''))
+      : '<p class="soft tiny">' + esc(a.state) + ': not sent for approval yet.' + (nAll && !other.length && a.state === 'Shadow' ? ' It can go for approval with its blanks: they are filled in here before approving.' : '') + '</p>' + (r.can.edit && a.state === 'Shadow' ? '<div class="btnrow"><button class="btn" id="cmpsend"' + (other.length ? ' disabled title="Fix what blocks it first"' : '') + '>Send for approval</button></div>' : ''))
     + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>Notes</h2><span class="r soft tiny">On "' + esc(a.name) + '"</span></div><div class="bd"><div class="thread">' + (a.thread.length ? [...a.thread].reverse().map(c => '<div class="cm' + (c.s === si ? ' here' : '') + '"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + (c.step ? ' · on ' + esc(c.step) : '') + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No notes yet.</p>') + '</div>'
     + (r.can.comment ? '<div class="reply"><textarea id="cmpnote" rows="2" placeholder="A note on this email" aria-label="Note"></textarea><div><button class="btn sm" id="cmpnb">Add note</button></div></div>' : '') + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>This automation</h2></div><div class="bd">' + (others.length ? '<p class="soft tiny" style="margin-bottom:6px">Its other emails:</p><div class="emlist sm">' + others.map(({x, k}) => emRow(a, x, k)).join('') + '</div>' : '<p class="soft tiny">This is its only email.</p>')
     + '<h4 style="margin:12px 0 6px;font-size:12.5px">History</h4><ul class="hist">' + [...a.hist].reverse().slice(0, 8).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul></div></section></div>';
   $('#view').innerHTML = h;
-  for (const [side, w] of [['old', r.old], ['new', r.new]]) { const f = $('.cmpp.' + side + ' iframe'); f.srcdoc = w.html; f.onload = () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + 'px' } catch (e) {} } }
+  for (const [side, w] of [['old', r.old], ['new', r.new]]) { const f = $('.cmpp.' + side + ' iframe'); f.srcdoc = w.html; f.onload = () => { try { if (side === 'new' && nb) markBlanks(f.contentDocument); f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + 'px' } catch (e) {} } }
+  if ($('#bksave')) $('#bksave').onclick = async () => {
+    const fills = {}, leave = []; bl.forEach((b, j) => { const v = $('#bk' + j).value.trim(), x = $('[data-bl="' + j + '"]'); if (x && x.checked) leave.push(b.key); else if (v) fills[b.key] = v });
+    if (!Object.keys(fills).length && !leave.length) { const f = $('[data-bk]'); if (f) f.focus(); toast('Type in a blank first.'); return }
+    try { const x = await post('fill', {a: a.id, s: si, v: r.currentV, fills, leave}); await load(true); CMP.n = 0;
+      toast('Saved as version ' + x.v + '.' + (x.blanksLeft ? ' ' + pl(x.blanksLeft) + ' left in this automation.' : x.state === 'Awaiting approval' && r.can.approve ? ' No blanks left: you can approve it now.' : ' No blanks left.')); again() } catch (e) { fail(e) }
+  };
+  $$('[data-bl]').forEach(x => x.onchange = () => { const f = $('#bk' + x.dataset.bl); f.disabled = x.checked; if (x.checked) f.value = '' });
   const again = () => drawCompare(aid, si);
   $$('[data-pick]').forEach(x => x.onchange = () => { CMP[x.dataset.pick === 'old' ? 'o' : 'n'] = +x.value; again() });
   $$('[data-cv]').forEach(b => b.onclick = () => { if (CMP.view === b.dataset.cv) return; CMP.view = b.dataset.cv; again() });   /* drawn again: each frame then sizes itself to its email at the new width */
@@ -635,6 +656,13 @@ async function drawCompare(aid, si) {
   if ($('#cmpdgo')) $('#cmpdgo').onclick = () => { const t = $('#cmpdn').value.trim(); if (!t) { $('#cmpdn').focus(); toast('Say what should change first.'); return } go('Shadow', t, 'Declined: back to Shadow with your note.') };
   if ($('#cmpsend')) $('#cmpsend').onclick = () => go('Awaiting approval', '', 'Sent for approval. (No email goes to the approver in this build.)');
   if ($('#cmpnb')) $('#cmpnb').onclick = async () => { const t = $('#cmpnote').value.trim(); if (!t) { $('#cmpnote').focus(); return } try { await post('comment', {a: a.id, s: si, text: t}); await load(true); toast('Note added.'); again() } catch (e) { fail(e) } };
+}
+/** the side by side's new version: each [bracket] in its words marked, so the blanks are easy to find in place (images: their own fields) */
+function markBlanks(d) {
+  if (!d || !d.body) return; const st = d.createElement('style'); st.textContent = 'mark.oabk{background:#FFE58A;color:#1F2937;border-radius:3px;padding:0 2px}'; d.head && d.head.appendChild(st);
+  const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT), hits = []; let n; while ((n = w.nextNode())) if (/\[[^\]]+\]/.test(n.nodeValue)) hits.push(n);
+  for (const t of hits) { const fr = d.createDocumentFragment(); let last = 0; t.nodeValue.replace(/\[[^\]]+\]/g, (m, at) => { fr.appendChild(d.createTextNode(t.nodeValue.slice(last, at))); const k = d.createElement('mark'); k.className = 'oabk'; k.textContent = m; fr.appendChild(k); last = at + m.length; return m });
+    fr.appendChild(d.createTextNode(t.nodeValue.slice(last))); t.parentNode.replaceChild(fr, t) }
 }
 async function drawResults(day) {
   day = day || V.today;

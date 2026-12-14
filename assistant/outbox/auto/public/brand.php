@@ -167,7 +167,7 @@ function oaBrandRun(string $ws, array $o = []): array {
             $s2['versions'][] = $v; unset($s2);
             $x = &$A[$i2]; $was = (string) $x['state']; $what = 'redrafted "' . $st['label'] . '" to the brand guide (version ' . $v['v'] . '; version ' . $cur['v'] . ' kept)';
             if (in_array($was, ['Awaiting approval', 'Approved'], true)) {
-                $bl = oaBlockers($W, $x);
+                $bl = oaBlockers($W, $x, false);   /* 14 Dec 2026: blanks left wait for approval too (filled on the side by side) */
                 if ($bl) { $x['state'] = 'Shadow'; $x['sentForApproval'] = null; $what .= ': back to Shadow, it needs approving again (' . $bl[0] . ')'; }
                 else { $x['state'] = 'Awaiting approval'; $x['sentForApproval'] = ['at' => obNow(), 'by' => OA_BRAND_BY]; $what .= ': back to waiting for approval' . ($was === 'Approved' ? ' (it was approved by ' . (string) ($x['approved']['by'] ?? '') . ')' : ''); }
             }

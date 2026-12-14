@@ -389,7 +389,7 @@ try {
     ok(ld.status === 0 && /full design/.test(ld.stdout) && /state Shadow/.test(ld.stdout), 'cli design loads the birthday draft into Peak\'s birthday email, still Shadow: ' + ld.stdout + ld.stderr);
     ok(peakStates() === before, 'no Peak automation changed state');
     const bb = (await call('state', null, { w: 'peak' })).j.automations.find(a => a.id === 'birthday');
-    ok(bb.state === 'Shadow' && bb.blockers.some(b => /brackets/.test(b)) && bb.sendBlockers.length > 0, 'the birthday: Shadow, approval blocked by its placeholders, and it cannot send');
+    ok(bb.state === 'Shadow' && bb.blockers.some(b => /blanks to fill in/.test(b)) && !bb.waitBlockers.some(b => /blank/.test(b)) && bb.sendBlockers.length > 0, 'the birthday: Shadow, approval blocked by its blanks (not Send for approval), and it cannot send');
   }
 
   /* newsletters (1 Dec 2026): audience counts, preview, approval; nothing sends (Peak's made-up roster from above) */
@@ -404,7 +404,7 @@ try {
   ok(!JSON.stringify(rc).includes('@'), 'the count carries no address');
   ok((await call('baud', { w: 'peak', b: BID, audience: { who: 'plan', plan: '' } })).status === 400, 'a plan audience needs a plan name');
   ok((await call('baud', { w: 'peak', b: BID, audience: { who: 'plan', plan: 'Drop In' }, name: 'The Peak Update, 15 Dec' })).j.reach.count === 3, 'the audience saved');
-  r = await call('bstate', { w: 'peak', b: BID, to: 'Awaiting approval' }); ok(r.status === 409 && /bracket/.test(r.j.error), 'send for approval is blocked while [brackets] remain');
+  r = await call('bstate', { w: 'peak', b: BID, to: 'Awaiting approval' }); ok(r.status === 409 && /blank/.test(r.j.error), 'a newsletter: send for approval is blocked while [bracket] blanks remain (unchanged for newsletters)');
   r = await call('bpreview', { w: 'peak', b: BID, subject: 'The Peak Update', pre: 'News from the courts', blocks: [{ t: 'text', v: 'Hi {first_name},\n\nCourts are open all week.' }] });
   ok(r.j.ok && /Hi Alex/.test(r.j.text) && /1730 Briargate/.test(r.j.text) && r.j.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click', 'the preview: the brand layout, the address, one-click unsubscribe');
   r = await call('bsave', { w: 'peak', b: BID, subject: 'The Peak Update', pre: 'News from the courts', blocks: [{ t: 'text', v: 'Hi {first_name},\n\nCourts are open all week.' }] }); ok(r.j.ok && r.j.v === 2, 'the words saved as version 2');
@@ -477,7 +477,9 @@ try {
 
   /* states */
   r = await call('state-to', { w: 'demo', a: 'birthday', to: 'Shadow' }); ok(r.j.ok, 'Draft -> Shadow');
-  r = await call('state-to', { w: 'demo', a: 'birthday', to: 'Awaiting approval' }); ok(r.status === 409 && /bracket/.test(r.j.error), 'Shadow -> Awaiting approval is blocked while [brackets] remain');
+  r = await call('state-to', { w: 'demo', a: 'birthday', to: 'Awaiting approval' }); ok(r.j.ok, 'Shadow -> Awaiting approval with [bracket] blanks still in it (14 Dec 2026: blanks only stop Approve)');
+  r = await call('state-to', { w: 'demo', a: 'birthday', to: 'Approved' }); ok(r.status === 409 && /fill in the \d+ blanks? first/.test(r.j.error), 'and Approve is refused while they remain: ' + r.j.error);
+  ok((await call('state-to', { w: 'demo', a: 'birthday', to: 'Draft' })).j.ok && (await call('state-to', { w: 'demo', a: 'birthday', to: 'Shadow' })).j.ok, 'back to Shadow for what follows');
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Awaiting approval' }); ok(r.j.ok, 'Shadow -> Awaiting approval');
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Shadow' }); ok(r.status === 400, 'asking for changes needs a comment');
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Shadow', note: 'Shorter, please.' }); ok(r.j.ok, 'ask for changes, with a comment');
@@ -706,11 +708,45 @@ try {
       r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
       ok(pa.state === 'Shadow' && r.j.old.v === v1.v + 2 && r.j.new.v === v1.v + 3, 'a change after approval: back to Shadow, compared with the approved version');
       ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc)).j.ok && (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved' })).status === 403, 'Matthew cannot approve on Peak while "Owner may approve" is off (the workspace\'s own rule, unchanged)');
-      /* blockers: a [FILL ...] placeholder blocks Cammie's approval and says why */
+      /* the blanks (14 Dec 2026, Matthew: "Give cammie the option to fill in the blanks right then an there ... send the 15 with her ability
+         to add in the blanks"): [bracket] blanks may go for approval; they stop Approve until they are filled in on the side by side, which
+         makes a new version and keeps it waiting */
       await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow', note: 'test' }, {}, cc);
-      await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Payment', pre: '', blocks: [{ t: 'text', v: 'Hi {first_name}, [FILL: the hours]' }] }, {}, cc);
-      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.blockers.length >= 1 && r.j.mine.some(b => /bracket/.test(b)), 'the comparison lists what blocks approval, this email\'s own marked');
-      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc)).status === 409, 'and approval stays blocked');
+      const BH = '<p>Hi {first_name}, our desk is open [FILL: the hours].</p>\n<p>[FILL: a line about parking, or leave it out]</p>\n<p><a href="https://example.com/[LINK: booking page]">Book a court</a></p>\n<img src="https://example.com/[IMAGE: courts at night, 1200 x 640]" alt="Courts at night" width="536">';
+      r = await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your payment, [FILL: first word]', pre: 'Open [FILL: the hours]', design: 'full', logo: true, blocks: [{ t: 'html', html: BH }], text: 'Hi {first_name}, our desk is open [FILL: the hours].\n[FILL: a line about parking, or leave it out]\nBook a court: https://example.com/[LINK: booking page]' }, {}, cc);
+      ok(r.j.ok, 'Cammie saves a full-design email with blanks in it');
+      const pfa = () => JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed'), pcur = () => pfa().steps[0].versions.at(-1);
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc);
+      const BK = Object.fromEntries((r.j.blanks || []).map(b => [b.key, b]));
+      ok(r.j.blanks.length === 5 && BK['[FILL: the hours]'].kind === 'words' && !BK['[FILL: the hours]'].line && BK['[FILL: a line about parking, or leave it out]'].line === true && BK['[LINK: booking page]'].kind === 'link' && BK['[IMAGE: courts at night, 1200 x 640]'].kind === 'photo' && BK['[FILL: first word]'].kind === 'words', 'the side by side lists each blank once (subject, preview, HTML and plain text), with its kind: words, a line that can be left out, a link, a photo: ' + JSON.stringify(r.j.blanks));
+      ok(r.j.mine.some(b => /5 blanks to fill in/.test(b)) && r.j.waitBlockers.length === 0 && r.j.blankSteps[0] === 5, 'blanks block Approve, not Send for approval');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc); ok(r.j.ok && pfa().state === 'Awaiting approval', 'Send for approval with blanks still in it: allowed');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved' }, {}, cc); ok(r.status === 409 && /fill in the 5 blanks/.test(r.j.error) && pfa().state === 'Awaiting approval', 'Approve is refused by the server while blanks remain ("fill in the 5 blanks first")');
+      const nv0 = pfa().steps[0].versions.length;
+      for (const [who, ck] of [['Tyler (view-only handoff)', hc], ['Val Viewer', vw]]) ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': 'x' } }, {}, ck)).status === 403, who + ' cannot fill in blanks (403)');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[LINK: booking page]': 'javascript:alert(1)' } }, {}, cc)).status === 400, 'a link blank takes only a web address');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[IMAGE: courts at night, 1200 x 640]': 'http://example.com/a.jpg' } }, {}, cc)).status === 400, 'a photo blank takes only an https address');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': 'see [here]' } }, {}, cc)).status === 400, 'no [ or ] in what is typed');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': 'x' }, v: 1 }, {}, cc)).status === 409, 'a stale page (another version since) is refused');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': '  ' } }, {}, cc)).status === 400 && pfa().steps[0].versions.length === nv0, 'nothing typed: nothing saved; and none of the refusals saved anything');
+      r = await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': '6 am <b>& "late"</b>' } }, {}, cc);
+      let fv = pcur(), fh = fv.blocks[0].html;
+      ok(r.j.ok && r.j.state === 'Awaiting approval' && pfa().state === 'Awaiting approval' && fv.v === r.j.v && fv.fill === true && fv.by === 'Cammie' && /still waiting for approval/.test(pfa().hist.at(-1).what) && r.j.blanksLeft === 4, 'filling a blank: a new version by Cammie, and it STAYS waiting for approval (4 blanks left)');
+      ok(fh.includes('open 6 am &lt;b&gt;&amp; &quot;late&quot;&lt;/b&gt;.') && !fh.includes('<b>&') && fv.text.includes('open 6 am <b>& "late"</b>.') && fv.pre === 'Open 6 am <b>& "late"</b>' && !/\[FILL: the hours\]/.test(JSON.stringify(fv)), 'the text is escaped into the HTML, kept as typed in the plain text and the preview line, everywhere it appeared');
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.new.html.includes('6 am &lt;b&gt;&amp;') && !r.j.new.html.includes('6 am <b>'), 'and the email as sent shows it as words, not markup');
+      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved' }, {}, cc)).status === 409, 'Approve: still refused with blanks left');
+      r = await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: first word]': 'quickly', '[LINK: booking page]': 'https://example.com/book?a=1&b=2', '[IMAGE: courts at night, 1200 x 640]': 'https://example.com/night.jpg' }, leave: ['[FILL: a line about parking, or leave it out]'] }, {}, cc);
+      fv = pcur(); fh = fv.blocks[0].html;
+      ok(r.j.ok && r.j.blanksLeft === 0 && r.j.left === 1 && pfa().state === 'Awaiting approval' && fh.includes('href="https://example.com/book?a=1&amp;b=2"') && fh.includes('src="https://example.com/night.jpg"') && !fh.includes('parking') && !fv.text.includes('parking') && fv.text.includes('Book a court: https://example.com/book?a=1&b=2') && fv.subject === 'Your payment, quickly', 'the rest: the link and photo replace the whole address, the parking line is left out (HTML and plain text), still waiting, no blanks left');
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.blanks.length === 0 && r.j.blockers.length === 0, 'the side by side: no blanks, nothing blocks Approve');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved', s: 0 }, {}, cc); ok(r.j.ok && pfa().state === 'Approved' && pfa().approved.versions[0].v === fv.v, 'after the last blank, Cammie can approve (the filled version is what is approved)');
+      ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': 'x' } }, {}, cc)).status === 400, 'no blanks left: nothing to fill');
+      /* for the page check below: payment-failed back in Shadow with something other than a blank blocking it (an unknown merge field) */
+      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow' })).j.ok && (await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Payment', pre: '', blocks: [{ t: 'text', v: 'Hi {nickname}, please update your card.' }] })).j.ok, 'payment-failed back to Shadow, blocked by an unknown merge field');
+      /* for the page check below: a waiting email with blanks to fill in on the side by side */
+      await call('save', { w: 'peak', a: 'google-review', s: 0, subject: 'Thanks for playing at Peak', pre: 'A quick favour', design: 'full', logo: true, blocks: [{ t: 'html', html: '<p>Hi {first_name}, thanks for coming in.</p>\n<p>Show this email at the [FILL: front counter or pro shop] for a free water.</p>\n<p>[FILL: one line on what is new at Peak, or leave it out]</p>\n<img src="https://example.com/[IMAGE: busy courts, 1200 x 640]" alt="Busy courts" width="536">' }], text: 'Hi {first_name}, thanks for coming in.\nShow this email at the [FILL: front counter or pro shop] for a free water.\n[FILL: one line on what is new at Peak, or leave it out]' });
+      if (pfa && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'google-review').state === 'Draft') await call('state-to', { w: 'peak', a: 'google-review', to: 'Shadow' });
+      ok((await call('state-to', { w: 'peak', a: 'google-review', to: 'Awaiting approval' })).j.ok, 'Matthew sends the review email for approval with its 3 blanks (for the page check)');
       /* switched off again: back to nothing */
       r = await call('reviewteam', { w: 'peak', on: false }); cs = (await call('state', null, { w: 'peak' }, cc)).j;
       ok(r.j.ok && cs.review.ok === false && cs.me.can.approve === false && (await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc)).status === 403, 'switched off again: Cammie has neither the comparison nor approve');
@@ -809,9 +845,31 @@ try {
     await ev('document.querySelector("[data-ct=old]").click()'); ok(await ev('getComputedStyle(document.querySelector(".cmpp.old")).display!=="none" && getComputedStyle(document.querySelector(".cmpp.new")).display==="none"'), 'phone: the Old tab'); await shot('phone-compare');
     await size(1440, 950); await ev('location.hash="#/edit/payment-failed/0/cmp"'); ok(await until('/Back to the side-by-side/.test(document.querySelector("#view").textContent) && !!document.querySelector("#pv iframe")', 8000), 'Edit opens the editor with a way back to the comparison');
     await ev('location.hash="#/settings"'); ok(await until('/Approvals for Cammie/.test(document.querySelector("#view").textContent) && document.querySelector("#s-rt").getAttribute("aria-checked")==="false"'), 'Settings: Matthew\'s switch for Cammie, Off');
+    /* the blanks on the side by side (14 Dec 2026): Matthew's view, then Cammie's (a code sign-in named Cammie, editor on Peak, switch on) */
+    await size(1440, 950); await ev('location.hash="#/approvals/google-review/0"');
+    ok(await until('!!document.querySelector("#blanks") && document.querySelectorAll("#blanks [data-bk]").length===3', 10000), 'Matthew: the review email\'s 3 blanks, each a field, on the side by side');
+    ok(await ev('/This email has 3 blanks to fill in/.test(document.querySelector("#blanks").textContent) && document.querySelector("#blanks input[type=url]") && document.querySelectorAll("#blanks [data-bl]").length===1 && !/placeholder/i.test(document.querySelector(".cmpf").innerText)'), 'one photo (a web address), one line that can be left out; the word "placeholder" never shown');
+    ok(await until('(()=>{try{return document.querySelector(".cmpp.new iframe").contentDocument.querySelectorAll("mark.oabk").length>=2}catch(e){return false}})()', 6000), 'the blanks are marked in place in the new version');
+    spawnSync('php', [path.join(AUTO, 'cli.php'), 'adduser', 'cm', 'Cammie'], { input: 'CLIENTCODECM9999' }); spawnSync('php', [path.join(AUTO, 'cli.php'), 'role', 'cm', 'peak', 'editor']);
+    const rtf2 = path.join(DATA, 'ws', 'peak', 'review-team.json'); fs.writeFileSync(rtf2, JSON.stringify({ on: true, by: 'test', at: Math.floor(Date.now() / 1000) }));
+    const cmj = await login('cm'); ok(cmj.startsWith('oauto='), 'Cammie (test) signs in with a code');
+    await cdp('Network.deleteCookies', { name: 'outbox', domain: '127.0.0.1' }); await cdp('Network.setCookie', { name: 'oauto', value: cmj.split('=')[1], domain: '127.0.0.1', path: '/outbox-092b0f/' });
+    await cdp('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/outbox-092b0f/?w=peak#/approvals/google-review/0' });
+    ok(await until('!!document.querySelector("#blanks") && /Fill in the 3 blanks below to approve\./.test(document.querySelector("#blanks").textContent) && document.querySelector("#cmpok") && document.querySelector("#cmpok").disabled', 12000), 'Cammie: "Fill in the 3 blanks below to approve.", Approve greyed out');
+    await sleep(700); await shot('blanks-desktop');
+    await size(390, 844, true); await sleep(500); ok(await ev('document.documentElement.scrollWidth<=400 && document.querySelector("#bk0").getBoundingClientRect().width>250'), 'phone: the blanks fit, full-width fields, no sideways scroll');
+    await ev('document.querySelector("#blanks").scrollIntoView()'); await sleep(300); await shot('blanks-phone'); await size(1440, 950); await sleep(300);
+    await ev('(()=>{const f=[...document.querySelectorAll("#blanks .bk")];const by=t=>f.find(x=>x.querySelector(".bkk").textContent.includes(t));by("front counter").querySelector("input").value="front desk & pro shop";by("busy courts").querySelector("input").value="https://example.com/courts.jpg";by("what is new").querySelector("[data-bl]").click();document.querySelector("#bksave").click()})()');
+    ok(await until('/No blanks left: you can approve it now/.test(document.querySelector("#toast").textContent)', 8000), 'Save the blanks: "No blanks left: you can approve it now."');
+    ok(await until('!document.querySelector("#blanks") && document.querySelector("#cmpok") && !document.querySelector("#cmpok").disabled', 8000), 'the page redraws: no blanks, Approve available, still waiting');
+    const gr = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'google-review');
+    ok(gr.state === 'Awaiting approval' && gr.steps[0].versions.at(-1).by === 'Cammie' && gr.steps[0].versions.at(-1).blocks[0].html.includes('front desk &amp; pro shop'), 'on disk: Cammie\'s new version, still Awaiting approval (not approved: nobody pressed Approve)');
+    await sleep(600); await shot('blanks-filled-desktop');
+    fs.rmSync(rtf2); await cdp('Network.deleteCookies', { name: 'oauto', domain: '127.0.0.1' }); await cdp('Network.setCookie', { name: 'outbox', value: jar.split('=')[1], domain: '127.0.0.1', path: '/outbox-092b0f/' });
+    await cdp('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/outbox-092b0f/?w=peak#/automations' }); await until('document.querySelectorAll(".lt tbody tr").length>5', 10000);
     await size(390, 844, true); await ev('location.hash="#/automations"'); await sleep(600); ok(await ev('document.documentElement.scrollWidth<=400'), 'phone: no sideways scroll'); await shot('phone-list');
     ok(errs.length === 0, 'no script errors: ' + errs.slice(0, 3).join(' | '));
-    ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:')), 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));
+    ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:') && !u.startsWith('https://example.com/')),   /* example.com: the photos this test itself filled into blanks (14 Dec 2026) */ 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));
     /* full design in the editor (7 Dec 2026): the birthday draft (its placeholder images point at peakpickleball.us, so this comes after the check above) */
     await size(1440, 2600); await ev('location.hash="#/automations"'); await sleep(300); await ev('location.hash="#/edit/birthday/0"');
     ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("Happy birthday from all of us at Peak") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 10000), 'the Peak birthday opens in the editor as a full design, with Outbox\'s footer');

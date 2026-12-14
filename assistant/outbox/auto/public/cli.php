@@ -26,7 +26,12 @@ declare(strict_types=1);
      php cli.php brand <ws> run [--force] [--only <automation>[:<email no.>]] [--max N] [--by "Name"]
                                               redraft every email to the brand guide as new versions (one model call an email; once per
                                               guide; --force: every email again). Nothing sends.
-     php cli.php brand <ws> notified          the cloud computer has told Matthew about the finished run */
+     php cli.php brand <ws> notified          the cloud computer has told Matthew about the finished run
+     php cli.php askapproval <ws> --all-shadow|<automation>... --by "Name" [--note "why"]
+                                              Shadow -> Awaiting approval, the same rule as the page (blanks may go; 14 Dec 2026). Never approves.
+     php cli.php tagline <ws> "<new tagline>" --by "Name" [--note "why"] [--dry]
+                                              the workspace's brand tagline, and the old one in every email's current version as a new
+                                              version; waiting stays waiting (14 Dec 2026). Nothing sends. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/lib.php';
 $a = $argv; $cmd = $a[1] ?? '';
@@ -66,6 +71,21 @@ if ($cmd === 'brand') {
     }
     if ($sub === 'notified') { $R = oaBrandRunRead($ws); if (!$R) { fwrite(STDERR, "no run\n"); exit(2); } $R['notified'] = obNow(); oaW('ws/' . $ws . '/brand-run.json', $R); echo "ok\n"; exit(0); }
     fwrite(STDERR, "brand <ws> status|run|notified\n"); exit(2);
+}
+/* 14 Dec 2026: --by and --note for the two below */
+$opt = function (string $k) use ($a): string { $i = array_search($k, $a, true); return $i !== false ? trim((string) ($a[$i + 1] ?? '')) : ''; };
+$plainArgs = function (int $from) use ($a): array { $o = []; for ($i = $from; $i < count($a); $i++) { if (in_array($a[$i], ['--by', '--note'], true)) { $i++; continue; } if ($a[$i] === '--dry') continue; $o[] = $a[$i]; } return $o; };
+if ($cmd === 'askapproval') {
+    $ws = (string) ($a[2] ?? ''); $ids = $plainArgs(3); $by = $opt('--by');
+    if (!oaWs($ws) || !$ids || $by === '') { fwrite(STDERR, "usage: askapproval <ws> --all-shadow|<automation>... --by \"Name\" [--note \"why\"]\n"); exit(2); }
+    $r = oaAskApproval($ws, $ids, mb_substr($by, 0, 80), mb_substr($opt('--note'), 0, 300)); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(2); }
+    foreach ($r as $id => $x) echo $id, ': ', $x, "\n"; exit(0);
+}
+if ($cmd === 'tagline') {
+    $ws = (string) ($a[2] ?? ''); $new = trim((string) ($plainArgs(3)[0] ?? '')); $by = $opt('--by');
+    if (!oaWs($ws) || $new === '' || $by === '') { fwrite(STDERR, "usage: tagline <ws> \"<new tagline>\" --by \"Name\" [--note \"why\"] [--dry]\n"); exit(2); }
+    $r = oaRetagline($ws, $new, mb_substr($by, 0, 80), mb_substr($opt('--note'), 0, 300), in_array('--dry', $a, true)); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(2); }
+    echo in_array('--dry', $a, true) ? '(dry run, nothing saved) ' : '', 'workspace tagline: ', $r['tagline'], '; emails with a new version: ', count($r['emails']), "\n"; foreach ($r['emails'] as $e) echo '  ', $e, "\n"; exit(0);
 }
 if ($cmd === 'tick') { $r = oaTick($a[2] ?? null); foreach ($r as $w => $n) echo "$w: $n would send today (shadow, nothing sent)\n"; if (!$r) echo "no workspace is on\n"; exit(0); }
 if ($cmd === 'ingest') {

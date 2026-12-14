@@ -73,7 +73,7 @@ An open automation shows its trigger, who it goes to, the email type and **How i
 
 ![The editor: 1 Save, 2 the subject, 3 add a block, 4 the preview on a phone.](shots/e-editor.png)
 
-**Inbox checks** under the preview must all be ticked before it can go for approval. `[Brackets]` mean words still to fill in.
+**Inbox checks** under the preview must all be ticked before it can go for approval. `[Brackets]` are blanks still to fill in. An email can go for approval with blanks in it; they must be filled in before it can be approved.
 
 ## 5. Approving (approvers)
 
@@ -84,6 +84,14 @@ An open automation shows its trigger, who it goes to, the email type and **How i
 ![Approvals: 1 Approve, 2 Ask for changes, 3 the comment box, 4 Open in the editor.](shots/e-approvals.png)
 
 > Only the workspace's approver approves. Approving does not turn sending on.
+
+**Filling in the blanks.** Some emails have blanks in `[brackets]`, like `[FILL: front counter or pro shop]`. They are marked yellow in the email, and **Approve** stays grey until they are filled in.
+
+1. Open the email in **Approvals**. Under **Decision** it says "Fill in the 2 blanks below to approve."
+2. Type what goes in each blank. A photo or a link needs its web address (starting https://). A blank on a line of its own can be left out: tick **Leave this line out**.
+3. Tap **Save the blanks**. That makes a new version, and the email stays waiting for approval.
+4. If the automation's other emails have blanks too, the links under the blanks open them.
+5. When the last blank is filled in, **Approve** turns on.
 
 When Cammie finishes the brand guide interview in Posts, J.A.R.V.I.S. redrafts every email to it. Each one is a new version waiting here, side by side with the one before (kept: **Restore** puts it back), and anything already approved waits for approval again. Links, facts, pictures and the footer stay the same, and nothing sends.
 

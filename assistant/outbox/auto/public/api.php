@@ -143,7 +143,7 @@ if ($action === 'state') {
     $autos = []; $WK = oaWeekAll($W, $A, $F);
     foreach ($A as $a) {
         $t = ['would' => 0, 'out' => 0, 'texts' => 0]; foreach ((array) ($sh['rows'] ?? []) as $r) if ($r['a'] === $a['id']) $t[$r['ok'] ? ((($r['ch'] ?? 'email') === 'sms') ? 'texts' : 'would') : 'out']++;
-        $autos[] = $a + ['week' => $WK[$a['id']], 'today' => $t, 'd30' => $L[$a['id']] ?? 0, 'blockers' => oaBlockers($W, $a), 'adapter' => oaAdapterFor($W, $a), 'sendBlockers' => oaSendBlockers($W, $a)];
+        $autos[] = $a + ['week' => $WK[$a['id']], 'today' => $t, 'd30' => $L[$a['id']] ?? 0, 'blockers' => oaBlockers($W, $a), 'waitBlockers' => oaBlockers($W, $a, false), 'blanks' => (object) oaBlankCounts($a), 'adapter' => oaAdapterFor($W, $a), 'sendBlockers' => oaSendBlockers($W, $a)];
     }
     $blasts = array_map(fn($b) => $b + ['reach' => oaBlastAudience($W, (array) $b['audience'], $F), 'blockers' => oaBlastBlockers($W, $b)], oaBlasts($wid));
     $days = array_map(fn($f) => basename($f, '.json'), glob(oaData() . '/ws/' . $wid . '/shadow/*.json') ?: []); rsort($days);
@@ -183,7 +183,9 @@ if ($action === 'compare') {
             'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'from' => (string) ($m['headers']['From'] ?? ''), 'to' => (string) ($m['headers']['To'] ?? '')];
     };
     $bl = oaBlockers($W, $a); $lab = (string) $st['label'];
-    out(['ok' => true, 'a' => ['id' => $a['id'], 'name' => $a['name'], 'state' => $a['state'], 'src' => (string) ($a['origin']['src'] ?? '')], 's' => $si, 'label' => $lab, 'name' => $a['name'] . ': ' . $lab,
+    /* the blanks (14 Dec 2026): the current version's, each once, to fill in right here (api.php fill); and the other emails' counts */
+    $blanks = array_map(fn($x) => ['key' => $x['key'], 'kind' => $x['kind'], 'line' => $x['line']], oaBlanks(oaStepCur($st)));
+    out(['ok' => true, 'blanks' => $blanks, 'blankSteps' => (object) oaBlankCounts($a), 'waitBlockers' => oaBlockers($W, $a, false), 'a' => ['id' => $a['id'], 'name' => $a['name'], 'state' => $a['state'], 'src' => (string) ($a['origin']['src'] ?? '')], 's' => $si, 'label' => $lab, 'name' => $a['name'] . ': ' . $lab,
         'versions' => array_map(fn($x) => ['v' => (int) $x['v'], 'tag' => $tag((int) $x['v']), 'at' => (int) ($x['at'] ?? 0), 'by' => (string) ($x['by'] ?? '')], $V), 'approvedV' => $apv, 'currentV' => $curV,
         'old' => $one($o), 'new' => $one($n), 'person' => (string) ($p['label'] ?? $p['first_name'] ?? ''), 'blockers' => $bl, 'mine' => array_values(array_filter($bl, fn($b) => str_starts_with($b, $lab . ':'))),
         'can' => ['approve' => oaCan($U, $W, 'approve'), 'edit' => oaCan($U, $W, 'edit'), 'comment' => oaCan($U, $W, 'comment')], 'sending' => false]);
@@ -227,6 +229,25 @@ if ($action === 'save') {
     $st['versions'][] = $v; $label = $st['label']; unset($st);
     $reopen($A[$i], 'changed the words of "' . $label . '" (version ' . $v['v'] . ')'); $save(); oaLog($wid, ['by' => $by, 'what' => 'words saved', 'a' => $A[$i]['id'], 'v' => $v['v']]);
     out(['ok' => true, 'v' => $v['v'], 'state' => $A[$i]['state']]);
+}
+/* ---- fill in the blanks (14 Dec 2026, Matthew: "Give cammie the option to fill in the blanks right then an there"): the [bracket] blanks
+   of one email's current version, from the side by side. A new version (only the blanks change; lib.php oaBlanksFill). It does NOT send an
+   automation that waits for approval back to Shadow: that is the version being approved, with its blanks filled. Anyone who can edit. */
+if ($action === 'fill') {
+    $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); $st = $A[$i]['steps'][$si] ?? null;
+    if (!$st || ($st['ch'] ?? 'email') === 'sms') fail('No such email.');
+    $cur = oaStepCur($st); if (isset($B['v']) && (int) $B['v'] !== (int) $cur['v']) fail('This email changed since you opened it. Open it again.', 409);
+    $r = oaBlanksFill($cur, (array) ($B['fills'] ?? []), array_values((array) ($B['leave'] ?? [])));
+    if (isset($r['error'])) fail((string) $r['error']);
+    $nv = $r['v']; $what = ($r['filled'] ? 'filled ' . $r['filled'] . ' blank' . ($r['filled'] === 1 ? '' : 's') : '') . ($r['filled'] && $r['left'] ? ', ' : '') . ($r['left'] ? 'left ' . $r['left'] . ' line' . ($r['left'] === 1 ? '' : 's') . ' out' : '');
+    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by, 'subject' => (string) $nv['subject'], 'pre' => (string) $nv['pre'], 'blocks' => $nv['blocks']] + $designOf($nv) + ['note' => $what, 'fill' => true]
+        + (isset($cur['brand']) ? ['brand' => $cur['brand']] : []);   /* still on the same brand guide: filling a blank is not a redraft */
+    $A[$i]['steps'][$si]['versions'][] = $v; $label = (string) $st['label']; $left = array_sum(oaBlankCounts($A[$i]));
+    $msg = $what . ' in "' . $label . '" (version ' . $v['v'] . ')';
+    if ($A[$i]['state'] === 'Approved') $reopen($A[$i], $msg);
+    else $hist($A[$i], $msg . ($A[$i]['state'] === 'Awaiting approval' ? ': still waiting for approval' : ''));
+    $save(); oaLog($wid, ['by' => $by, 'what' => 'blanks filled', 'a' => $A[$i]['id'], 'v' => $v['v']]);
+    out(['ok' => true, 'v' => $v['v'], 'state' => $A[$i]['state'], 'filled' => $r['filled'], 'left' => $r['left'], 'blanksLeft' => $left]);
 }
 if ($action === 'restore') {
     $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
@@ -275,7 +296,10 @@ if ($action === 'state-to') {
     $ok = [['Draft', 'Shadow', 'edit'], ['Shadow', 'Draft', 'edit'], ['Shadow', 'Awaiting approval', 'edit'], ['Awaiting approval', 'Approved', 'approve'], ['Awaiting approval', 'Shadow', 'approve'], ['Approved', 'Shadow', 'edit'], ['Awaiting approval', 'Draft', 'edit']];
     $rule = null; foreach ($ok as $x) if ($x[0] === $from && $x[1] === $to) $rule = $x; if (!$rule) fail('It cannot go from ' . $from . ' to ' . $to . '.', 409);
     $need($rule[2]);
-    if ($to === 'Awaiting approval' || $to === 'Approved') { $bl = oaBlockers($W, $a); if ($bl) fail('Not yet: ' . $bl[0], 409, ['blockers' => $bl]); }
+    /* 14 Dec 2026: blanks may go for approval (the approver fills them in on the side by side); they still stop Approve */
+    if ($to === 'Awaiting approval') { $bl = oaBlockers($W, $a, false); if ($bl) fail('Not yet: ' . $bl[0], 409, ['blockers' => $bl]); }
+    if ($to === 'Approved') { $bl = oaBlockers($W, $a); $nb = array_sum(oaBlankCounts($a));
+        if ($bl) fail($nb && !oaBlockers($W, $a, false) ? 'Not yet: fill in the ' . $nb . ' blank' . ($nb === 1 ? '' : 's') . ' first.' : 'Not yet: ' . $bl[0], 409, ['blockers' => $bl]); }
     if ($from === 'Awaiting approval' && $to === 'Shadow' && $note === '') fail('Say what to change in a comment.');
     $a['state'] = $to;
     if ($to === 'Awaiting approval') { $a['sentForApproval'] = ['at' => $now, 'by' => $by]; $hist($a, 'sent it for approval'); }

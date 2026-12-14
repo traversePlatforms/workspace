@@ -31,8 +31,8 @@ ok(spawnSync('php', [path.join(PUB, 'outbox-092b0f', 'cli.php'), 'setcode'], { i
 ok(cli('init').status === 0, 'init');
 const card = (body, extra = '') => `<!DOCTYPE html><html><head><title>${extra}</title></head><body><div style="display:none;max-height:0">Preview words</div><table role="presentation" width="100%"><tr><td><table role="presentation" width="600" style="width:100%;max-width:600px"><tr><td>${body}</td></tr></table></td></tr></table><table><tr><td>old footer</td></tr></table></body></html>`;
 const D = path.join(R, 'designs'); fs.mkdirSync(D);
-fs.writeFileSync(path.join(D, 'bday.html'), card('<img src="https://peakpickleball.us/[IMAGE: birthday photo]" alt="A birthday at Peak" width="536"><p>Hi {first_name}, happy birthday from Peak.</p><p>Take 50% off any full price Peak clothing item this month.</p><a href="https://peakpickleball.us/shop">Shop now</a>', 'Happy birthday, {first_name}'));
-fs.writeFileSync(path.join(D, 'bday.txt'), 'Hi {first_name}, happy birthday from Peak.\nTake 50% off any full price Peak clothing item this month.\nShop now: https://peakpickleball.us/shop\n--\nold footer');
+fs.writeFileSync(path.join(D, 'bday.html'), card('<img src="https://peakpickleball.us/[IMAGE: birthday photo]" alt="A birthday at Peak" width="536"><p>Hi {first_name}, happy birthday from Peak.</p><p>Take 50% off any full price Peak clothing item this month.</p><p>Show this email at the [FILL: front counter or pro shop] to redeem it.</p><a href="https://peakpickleball.us/shop">Shop now</a>', 'Happy birthday, {first_name}'));
+fs.writeFileSync(path.join(D, 'bday.txt'), 'Hi {first_name}, happy birthday from Peak.\nTake 50% off any full price Peak clothing item this month.\nShow this email at the [FILL: front counter or pro shop] to redeem it.\nShop now: https://peakpickleball.us/shop\n--\nold footer');
 fs.writeFileSync(path.join(D, 'pay.html'), card('<p>Hi {first_name},</p><p>Your Peak payment did not go through. Update your card in CourtReserve or call (719) 377-4725.</p><a href="https://app.courtreserve.com/Online/Portal/Index/11811">Update my card</a>', 'Your payment did not go through'));
 fs.writeFileSync(path.join(D, 'rev.html'), card('<p>Hi {first_name}, thanks for playing at Peak. Would you leave us a review?</p><a href="https://www.google.com/maps/place/peak-review">Leave a review</a>', 'A quick favour'));
 for (const [id, f, t] of [['birthday', 'bday.html', 'bday.txt'], ['payment-failed', 'pay.html', ''], ['google-review', 'rev.html', '']]) {
@@ -140,6 +140,18 @@ try {
     let done = false; for (let i = 0; i < 60 && !done; i++) { await sleep(250); try { const x = runf(); done = x.by === 'Matthew Sharpe' && x.force === true && Object.keys(x.done).length >= 2 && !/running/.test(cli('brand', 'peak', 'status').stdout.split('\n')[0]); } catch {} }
     ok(done && calls().length > n0 && cur('birthday').by === 'J.A.R.V.I.S. (brand guide)', 'it ran on the server by itself (every email again, by Matthew Sharpe) and finished its pass');
     ok(/Rebuild from the brand guide/.test(JSON.stringify(JSON.parse('[' + fs.readFileSync(path.join(DATA, 'ws', 'peak', 'log.jsonl'), 'utf8').trim().split('\n').join(',') + ']'))), 'the workspace log says Matthew started it'); }
+  /* blanks and the redraft (14 Dec 2026): an email waiting for approval with blanks; one filled in on the side by side; her next guide's
+     redraft keeps what she filled, keeps the blank still open as it is, and puts it back to waiting (blanks no longer send it to Shadow) */
+  { let r = await call('state-to', { w: 'peak', a: 'birthday', to: 'Shadow' }, {}, MJ); if (!r.j.ok && A('birthday').state !== 'Shadow') ok(false, 'birthday to Shadow: ' + JSON.stringify(r.j));
+    r = await call('state-to', { w: 'peak', a: 'birthday', to: 'Awaiting approval' }, {}, MJ); ok(r.j.ok && A('birthday').state === 'Awaiting approval', 'the birthday (2 blanks: the counter and its photo) goes for approval with its blanks');
+    r = await call('fill', { w: 'peak', a: 'birthday', s: 0, fills: { '[FILL: front counter or pro shop]': 'front desk & pro shop' } }, {}, MJ);
+    const f = cur('birthday'); ok(r.j.ok && f.fill === true && A('birthday').state === 'Awaiting approval' && f.blocks[0].html.includes('front desk &amp; pro shop') && f.text.includes('front desk & pro shop') && f.brand === 'bbbbbbbbbbbbbbbb', 'one blank filled: a new version, still waiting, still on the same guide (no redraft needed for it)');
+    fs.writeFileSync(path.join(BG, 'brand-kit.json'), JSON.stringify({ sha: 'cccccccccccccccc', at: 1765900000, by: 'Cammie Test', voice: 'Fun' }));
+    const rr = cli('brand', 'peak', 'run', '--only', 'birthday'); const b = cur('birthday'), ba = A('birthday');
+    ok(rr.status === 0 && b.brand === 'cccccccccccccccc' && b.from === f.v && /Hey \{first_name\}!/.test(b.blocks[0].html), 'her next guide redrafts the filled version (' + (rr.stdout || rr.stderr).trim() + ')');
+    ok(b.blocks[0].html.includes('front desk &amp; pro shop') && b.text.includes('front desk & pro shop'), 'the redraft keeps what she filled in');
+    ok(b.blocks[0].html.includes('[IMAGE: birthday photo]') && (await call('compare', null, { w: 'peak', a: 'birthday', s: 0 }, MJ)).j.blanks.map(x => x.key).join() === '[IMAGE: birthday photo]', 'and keeps the blank still open, as a blank');
+    ok(ba.state === 'Awaiting approval' && /back to waiting for approval/.test(ba.hist.at(-1).what), 'with a blank left it goes back to Awaiting approval, not Shadow: ' + ba.hist.at(-1).what); }
   fs.rmSync(path.join(BG, 'brand-guide.md')); ok((await call('brandrun', { w: 'peak' }, {}, MJ)).status === 409, 'no guide: Rebuild says so (409)');
 } finally { srv.kill(); }
 

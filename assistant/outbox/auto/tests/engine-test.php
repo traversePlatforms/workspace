@@ -140,7 +140,7 @@ $tok = substr($m['unsubUrl'], strpos($m['unsubUrl'], 't=') + 2); $u = oaUnsubRea
 t($u && $u[0] === 'club' && $u[1] === 'ann' && $u[2] === oaEmailHash('ann@example.com'), 'the unsubscribe token names the workspace and the person');
 t(oaUnsubRead(substr($tok, 0, -2) . 'xx') === null, 'a changed token is refused');
 t(oaContrast('#23C5E2', '#1F3D67') >= 4.5 && oaContrast('#23C5E2', '#FFFFFF') < 4.5, 'contrast: navy on cyan passes, white on cyan fails');
-$bl = oaBlockers($W, oaFromTemplate($lib['birthday'], 'test')); t((bool) array_filter($bl, fn($x) => str_contains($x, 'bracket')), '[brackets] block approval');
+$bl = oaBlockers($W, oaFromTemplate($lib['birthday'], 'test')); t((bool) array_filter($bl, fn($x) => str_contains($x, 'blanks to fill in')), '[bracket] blanks block approval');
 $W4 = $W; $W4['address'] = ''; t((bool) array_filter(oaBlockers($W4, $A[3]), fn($x) => str_contains($x, 'postal address')), 'no postal address blocks approval');
 
 /* ---- the sender layer: disabled, every gate, and the fake adapter */

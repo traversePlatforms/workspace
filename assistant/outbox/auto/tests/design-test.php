@@ -103,7 +103,7 @@ t(str_contains($tx, 'HAPPY BIRTHDAY') && str_contains($tx, 'FOR YOU, JO') && str
 /* ---- approval checks */
 $fa = $a; $fa['steps'][0]['versions'][] = ['v' => 2, 'subject' => 'Hi', 'pre' => '', 'design' => 'full', 'logo' => true, 'text' => '', 'blocks' => [['t' => 'hero', 'src' => 'x.png', 'alt' => '', 'link' => ''], ['t' => 'offer', 'big' => '[AMOUNT]', 'h' => '', 'small' => '', 'c' => 'button'], ['t' => 'html', 'html' => '<p>{nickname} [FILL: x]</p>']]];
 $bl = implode(' | ', oaBlockers($W, $fa));
-t(str_contains($bl, 'the hero image has no alt text') && str_contains($bl, '2 [brackets]') && str_contains($bl, 'unknown merge field {nickname}'), 'approval is blocked by a hero without alt text, [brackets] inside new blocks and custom HTML, and unknown merge fields: ' . $bl);
+t(str_contains($bl, 'the hero image has no alt text') && str_contains($bl, '2 blanks to fill in') && str_contains($bl, 'unknown merge field {nickname}'), 'approval is blocked by a hero without alt text, [brackets] inside new blocks and custom HTML, and unknown merge fields: ' . $bl);
 
 /* ---- loading a finished draft (the birthday) as a new version; the state does not change */
 $draft = $argv[2] ?? ''; $dtxt = $argv[3] ?? '';
@@ -115,7 +115,7 @@ if ($draft !== '' && is_file($draft)) {
     t(str_starts_with($v2['subject'], 'Happy birthday from Peak') && str_starts_with($v2['pre'], '50% off any full-price') && !str_contains($v2['text'], '{unsubscribe_url}') && !str_contains($v2['blocks'][0]['html'], '{unsubscribe_url}'), 'subject and preview text from the draft; the draft\'s own footer left out');
     $mb = oaMessage($W, $a2, $a2['steps'][0], $v2, $person, []);
     t($foot($mb) && str_contains($mb['html'], 'Hi Jo, thanks for being part of Peak') && substr_count($mb['html'], '1730 Briargate Blvd, Colorado Springs') === 1, 'the birthday email: merge field filled, Outbox\'s footer exactly once');
-    t(in_array('Birthday email: 8 [brackets] still to fill.', oaBlockers($W, $a2), true), 'the birthday still cannot be approved: its [IMAGE] and [FILL] placeholders');
+    t(in_array('Birthday email: 6 blanks to fill in.', oaBlockers($W, $a2), true) && !array_filter(oaBlockers($W, $a2, false), fn($x) => str_contains($x, 'blank')), 'the birthday still cannot be approved: its [IMAGE] and [FILL] blanks (each once; 14 Dec: they do not stop Send for approval): ' . implode(' | ', oaBlockers($W, $a2)));
     $A3 = $A2; $A3[oaAutoFind($A3, 'birthday')]['state'] = 'Live'; oaAutosSave('peak', $A3);
     t(isset(oaLoadDesign('peak', 'birthday', 0, '<p>x</p>', '', 'test', 'x')['error']), 'loading over a Live automation is refused');
     oaAutosSave('peak', $A2);
