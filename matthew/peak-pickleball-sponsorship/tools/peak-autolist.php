@@ -1,0 +1,42 @@
+<?php
+/* Peak lead lists: bring in new emails from the Peak desk and keep sending, without a Start each time.
+   Matthew, 14 Dec 2026: "Lets automate email to everyone that has an email that we havent contact yet."
+
+   Runs on the server (copied to ~/jv-tools/peak-autolist.php), every hour at :45 from the VM timer peak-autolist.timer, so the sender's
+   own run at :00 picks the new people up. Each run:
+   1. works out the lists as the desk has them now (pmImport, read only) and stops if nobody new has an email;
+   2. brings them in (pmImportSave, which pauses a running list that gains people, as it always has);
+   3. starts again only the lists that THIS import paused, and only when Start's own checks pass (pmStartBlocks).
+   A list paused for any other reason (Matthew's Pause, a bounce, a changed email) is left alone. The follow-up list is never touched.
+   Every rule of the sender still holds: one email per company, the do-not-email list, owned and worked cards skipped, the 9-6 window,
+   12 an hour, STOP and bounces. Off switch: touch peak-mail-data/autolist.off. Log: peak-mail-data/autolist.log. */
+chdir(getenv('HOME') . '/www/traverseplatforms.com/public_html/outbox-092b0f/peak');
+require 'lib.php';
+const BY = 'J.A.R.V.I.S. auto-send (Matthew, 14 Dec)';
+$log = function (string $s) { file_put_contents(pmData() . '/autolist.log', date('Y-m-d H:i') . ' ' . $s . "\n", FILE_APPEND); echo $s, "\n"; };
+if (is_file(pmData() . '/autolist.off')) { $log('off (autolist.off is there): nothing done'); exit(0); }
+
+$S = pmState(); $old = pmJ('lists.json', null); $new = pmImport($S['settings']);
+if ($new['error'] !== '') { $log('desk not read: ' . $new['error']); exit(0); }
+$adds = [];
+foreach ($new['lists'] as $k => $L) {
+    $was = []; foreach ((array) ($old['lists'][$k] ?? []) as $p) if ($p['hold'] === '') $was[$p['to']] = 1;
+    $n = 0; foreach ($L as $p) if ($p['hold'] === '' && !isset($was[$p['to']])) $n++;
+    if ($n) $adds[$k] = $n;
+}
+if (!$adds) { $log('nobody new'); exit(0); }
+
+$running = []; foreach ($adds as $k => $n) if (($S['lists'][$k]['status'] ?? '') === 'running') $running[] = $k;
+$d = pmImportSave(BY);
+if (isset($d['error'])) { $log('import failed: ' . $d['error']); exit(0); }
+$parts = [];
+foreach ($adds as $k => $n) {
+    $msg = PM_LISTS[$k] . ' +' . $n;
+    if (in_array($k, $running, true)) {
+        $S2 = pmState(); $b = pmStartBlocks($S2, $k);
+        if ($b) $msg .= ' (left paused: ' . implode(' ', $b) . ')';
+        else { pmLog(['t' => 'start', 'l' => $k, 'by' => BY]); $msg .= ' (sending)'; }
+    } else $msg .= ' (list was ' . ($S['lists'][$k]['status'] ?? '?') . ', left as it is)';
+    $parts[] = $msg;
+}
+$log(implode('; ', $parts));
