@@ -368,7 +368,7 @@ def('06-tours.png', async () => {
     { el: `$q('main button',/Book a tour/)`, n: 1, pad: 2 }, { el: `$q('main .trow, main [data-tid]',/Granite/)||[...document.querySelectorAll('main *')].find(e=>/Granite|Mesa Lantern/.test(e.textContent)&&e.children.length<4&&e.getBoundingClientRect().height>0&&e.getBoundingClientRect().height<60)`, n: 2, pad: 2 },
     { el: `[...document.querySelectorAll('main button')].filter(b=>/They came|Did not show|Book again/.test(b.textContent))`, n: 3 }] });
 });
-/* 13 Dec 2026: a tapped tour opens the side panel: Make a proposal at the top, who is coming, the tiers, Mark toured */
+/* 13 Dec 2026: a tapped tour opens the side panel: Make a proposal at the top, who is coming, Mark toured (14 Dec: no tiers, they left the panel 13 Dec) */
 def('06-tour-panel.png', async () => {
   await goHash('#sponsor/tours');
   await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');if(i){i.value=${JSON.stringify(workDay(1))};i.dispatchEvent(new Event('change'))}return 1})()`); await sleep(700);
@@ -377,8 +377,7 @@ def('06-tour-panel.png', async () => {
   await shot('06-tour-panel.png', { area: `document.querySelector('.tpanel')`, pad: 6, marks: [
     { el: `document.querySelector('.tpanel [data-act="tpmaketop"]')`, n: 1, pad: 2 },
     { el: `[...document.querySelectorAll('.tpanel .tpsec')].find(s=>/coming/i.test(s.textContent))`, n: 2, pad: 2 },
-    { el: `[...document.querySelectorAll('.tpanel .tpsec')].find(s=>/Tier 1/.test(s.textContent))`, n: 3, pad: 2 },
-    { el: `[...document.querySelectorAll('.tpanel button')].filter(b=>/^(Add to my calendar|Move|Cancel the tour)$/.test(b.textContent.trim()))`, n: 4, pad: 2 }] });
+    { el: `[...document.querySelectorAll('.tpanel button')].filter(b=>/^(Add to my calendar|Move|Cancel the tour)$/.test(b.textContent.trim()))`, n: 3, pad: 2 }] });
 });
 /* ---- section 7: the Inbox ---- */
 def('07-inbox.png', async () => {

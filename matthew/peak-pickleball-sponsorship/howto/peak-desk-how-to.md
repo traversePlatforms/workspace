@@ -157,14 +157,13 @@ On Tours, a tour whose date has passed waits under **How did it go?**. Tap **The
 Tap a tour on the calendar. On a computer a panel opens on the right and the calendar stays on the left. On a phone it fills the screen, with **Close** at the top. It has what you need to give the tour and to close it:
 
 1. **Make a proposal**, the big button at the top, under the company name and the tour time.
-2. **Who is coming**: name, title, email and phone. Tap to call or email.
+2. **Who is coming**: name, title, email and phone, as buttons: tap to call, text or email.
 3. **About them**: what kind of business, their website, why they're on the list and the last few things that happened on the card.
-4. **To close it**: their proposal and where it stands (**Open the proposal** or **Make another**), and the four perk tiers with their recommended values. The price is what you agree.
-5. **This tour**: the note, the confirmation and their answer, **Add to my calendar**, **Move** and **Cancel the tour**. Once the tour time has passed, **Mark toured** and **Did not show** show here.
+4. **This tour**: the note, the confirmation and their answer, **Add to my calendar**, **Move** and **Cancel the tour**. Once the tour time has passed, **Mark toured** and **Did not show** show here.
 
 **Open the full card** opens the company's card. **Close** or Esc shuts the panel.
 
-![The tour panel: 1 Make a proposal, 2 who is coming, 3 the proposal and the tiers, 4 Add to my calendar, Move, Cancel the tour.](shots/06-tour-panel.png)
+![The tour panel: 1 Make a proposal, 2 who is coming, 3 Add to my calendar, Move, Cancel the tour.](shots/06-tour-panel.png)
 
 ## 7. The Inbox
 
