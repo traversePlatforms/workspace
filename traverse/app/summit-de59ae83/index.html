@@ -1368,6 +1368,10 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .dnav .dns input{width:190px;border:0;background:transparent;color:inherit;font:14px var(--sans);outline:none}
   .dnav .dns input::placeholder{color:inherit;opacity:.7}
   @media (max-width:1400px){.dnav .dnl{gap:2px}.dnav .dnl button{padding:0 8px;font-size:13px}.dnav .dns{padding:0 10px}.dnav .dns input{width:110px}}   /* a tablet sideways or a small laptop: the menu fits (2026-10-21) */
+  /* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): the 1400px line above came
+     after the 1280px one and undid it, so on an iPad sideways (1180) an owner's menu ran 18px past the screen and the round account button
+     was cut in half; the 1280px sizes apply again, and a long company name gives way (ends in ...) before anything is pushed off */
+  @media (max-width:1280px){.dnav .dnl button{padding:0 6px;font-size:12.5px}.dnav .dns input{width:96px}.dnav .dnh{min-width:0;flex-shrink:1}.dnav .dnh b{min-width:0;overflow:hidden;text-overflow:ellipsis}}
   body.dnav-on .appbar{top:56px}
   body.dnav-on .plan .planbar{top:120px}
   body.dk-on #hdr,body.dk-on #dock{display:none!important}
@@ -2508,6 +2512,11 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .onums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
   .onum{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:10px 8px;text-align:left;cursor:pointer;color:var(--ink)}
   .onum b{display:block;font:800 24px var(--sans)}.onum span{font-size:12px;color:var(--soft)}
+  /* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): on a 360px phone the
+     office home's number boxes and Quick buttons would not go narrower than their words, so the page slid 17px sideways; they share the
+     width now and a long label wraps */
+  .ohome{grid-template-columns:minmax(0,1fr)}.ogrid>*{min-width:0}
+  .onums{grid-template-columns:repeat(3,minmax(0,1fr))}.onum{min-width:0;overflow-wrap:anywhere}
   .onum.ohot{border-color:var(--ember-ink);box-shadow:inset 0 0 0 1px var(--ember-ink)}
   .oweb{font-size:13.5px;font-weight:700;color:var(--ember-ink);margin:0 2px 10px}
   .olist{display:grid;gap:6px}
@@ -2518,6 +2527,7 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .otag{flex:none;font:800 11px var(--sans);padding:3px 9px;border-radius:999px;background:var(--ember-ink);color:#fff}.otag.again{background:#a16207}.otag.done{background:var(--soft)}
   .otools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.otools h2{grid-column:1/-1}
   .otool{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;font:700 14px var(--sans);color:var(--ink);cursor:pointer;text-align:left}
+  .otools{grid-template-columns:repeat(2,minmax(0,1fr))}.otool{min-width:0}.otool span{min-width:0}   /* 14 Dec 2026: see the number boxes above */
   .otool .ic{width:18px;height:18px;flex:none;color:var(--ember-ink)}
   .p2{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:18px;align-items:start;margin-top:12px}
   .p2list{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;display:grid;gap:6px;padding-right:4px}
