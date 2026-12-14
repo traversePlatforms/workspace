@@ -536,6 +536,13 @@ body:has(.sheet.dsimp) .jvfab{display:none}
 .dtier b{font:800 20px/1.2 var(--disp)}.dtier small{color:var(--soft);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}.dtier ul{margin:0;padding-left:18px;font-size:13.5px;display:grid;gap:3px}
 .dtier small.dtierrec{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}   /* 13 Dec 2026: the flyer price as a recommended value */
 .dtier[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--bg))}.dtier[aria-pressed="true"]::after{content:'\2713';position:absolute;top:10px;right:12px;width:22px;height:22px;border-radius:50%;background:var(--btnBg);color:var(--btnInk);display:grid;place-items:center;font-size:13px}
+/* 14 Dec 2026 (Matthew: "yes do all three", the phone review): on a phone the tiers are four short buttons, two a row (Tier N and its
+   recommended value); the picked tier spans the row and shows its perks, so the price box is on the first screen. Call, text and email in
+   the tour panel are full-size buttons */
+@media (max-width:640px){.dtiers{grid-template-columns:repeat(2,minmax(0,1fr))}.dtier{padding:10px 12px;gap:3px}.dtier b{font-size:18px}.dtier ul{display:none}.dtier[aria-pressed="true"]{grid-column:1/-1}.dtier[aria-pressed="true"] ul{display:grid}}
+.tpanel .tpwho a,.tpanel .tpline a{display:inline-flex;align-items:center;min-height:44px;padding:4px 14px;margin:6px 8px 0 0;border:1px solid var(--line);border-radius:999px;background:var(--bg);text-decoration:none;font-weight:700;overflow-wrap:anywhere}
+.cftoc{display:grid;gap:6px;margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.cftoc>b{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft)}.cftocb{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;text-align:left;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}.cftocb[data-on="1"]::after{content:'\2713';color:#1e7a3c;font-weight:800}
+.cfdoc{scroll-margin-top:70px}
 .dtierfoot{color:var(--soft);font-size:12.5px;margin:0}.dsimp2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media (max-width:900px){.dsimp2{grid-template-columns:minmax(0,1fr)}}
 .ipbox .ipgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media (max-width:760px){.ipbox .ipgrid{grid-template-columns:minmax(0,1fr)}}
 .ipb{border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:6px;align-content:start;background:var(--bg)}.ipb[data-state="done"]{border-color:var(--good,#2e7d32)}.ipb[data-state="skip"]{border-style:dashed}
@@ -6385,7 +6392,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!I.done && !d.signed) o2.B(x2.state === 'done' ? 'See it' : x2.n ? 'Carry on' : 'Go over it', 'ipover', function () { overView(r, d); }, x2.state === 'done' || x2.state === 'skip' ? null : 'dprimary');
     skipB(o2, 'over'); o2.b.appendChild(o2.row);
     /* 3. Sign simplified version */
-    var o3 = bub('sf', 'Sign simplified version'), x3 = o3.x, K = CC() || {}, sfD = !K.sf || K.sf.draft;
+    var o3 = bub('sf', 'Sign the short form'), x3 = o3.x, K = CC() || {}, sfD = !K.sf || K.sf.draft;
     o3.b.appendChild(el('small', null, x3.state === 'done' ? 'Signed by ' + x3.signed.name + ', ' + x3.signed.title + ', ' + when(x3.signed.at) + '.' : sfD && x3.state !== 'skip' ? 'The simplified version is still a draft. Skip it for now.' : 'The short form, signed on this screen.'));
     if (open && x3.state === 'open' && !sfD) o3.B('Sign it', 'ipsf', function () { sfSheet(r, d); }, 'dprimary');
     if (x3.signed && x3.signed.pdf) { var a = el('a', null, 'Short form PDF'); a.href = API + '?action=cfsfpdf&did=' + encodeURIComponent(d.did); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'cfsfpdf'); o3.row.appendChild(a); }
@@ -6415,13 +6422,21 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       p.appendChild(el('div', 'dbrand', 'Peak Pickleball · the full agreement, to go over together')); p.appendChild(el('h1', null, d.company));
       p.appendChild(el('p', 'soft', 'Read each section together. They tick the box after it. The agreement itself comes by email to sign 30 minutes after the welcome.'));
       var T = (j.ip.over.ticks || {}), done = !!(d.ip && d.ip.done);
+      /* 14 Dec 2026 (Matthew: "for the more detailed version of the contract can we do a table of contents on there as well"): a contents list at
+         the top of the go-over screen, a tap jumps to the section; the sections to tick show a tick once gone over. The agreement's own text is
+         unchanged (4 sections, about 4 pages) */
+      var toc = el('nav', 'cftoc'); toc.setAttribute('aria-label', 'Contents'); toc.appendChild(el('b', null, 'Contents')); var tocB = {};
+      j.full.sections.forEach(function (s) { if (!(s.n >= 1) || !s.title) return; var tb = el('button', 'cftocb', s.n + '. ' + s.title); tb.type = 'button'; tb.setAttribute('data-goto', String(s.n));
+        if (s.n <= 3) tb.setAttribute('data-on', T[s.n] ? '1' : '0'); tocB[s.n] = tb;
+        tb.addEventListener('click', function () { var t = p.querySelector('.cfdoc[data-sec="' + s.n + '"]'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); toc.appendChild(tb); });
+      if (Object.keys(tocB).length > 1) p.appendChild(toc);
       j.full.sections.forEach(function (s) {
         var doc = el('div', 'cfdoc'); doc.setAttribute('data-sec', String(s.n)); doc.innerHTML = s.html; p.appendChild(doc);   /* the server's HTML: every word escaped there (cfBlocksHtml) */
         if (s.n < 1 || s.n > 3) return;
         var tk = T[s.n], l = el('label', 'cftick'), c = el('input'); c.type = 'checkbox'; c.checked = !!tk; c.setAttribute('data-tick', String(s.n)); c.disabled = done; l.setAttribute('data-on', tk ? '1' : '0');
         var tx = el('span', null, 'We went over Section ' + s.n + ': ' + s.title); var sm = el('small', null, tk ? 'Ticked ' + when(tk.at) + ' · ' + tk.by + ' signed in' : ''); tx.appendChild(sm); l.appendChild(c); l.appendChild(tx); p.appendChild(l);
         c.addEventListener('change', function () { c.disabled = true; api('cfstep', { did: d.did, what: 'over', do: c.checked ? 'tick' : 'untick', n: s.n }).then(function (x) { c.disabled = false;
-          if (!x.ok) { c.checked = !c.checked; return toast(x.error || 'Not saved.'); } var t2 = x.ip.over.ticks[s.n]; l.setAttribute('data-on', t2 ? '1' : '0'); sm.textContent = t2 ? 'Ticked ' + when(t2.at) + ' · ' + t2.by + ' signed in' : '';
+          if (!x.ok) { c.checked = !c.checked; return toast(x.error || 'Not saved.'); } var t2 = x.ip.over.ticks[s.n]; l.setAttribute('data-on', t2 ? '1' : '0'); if (tocB[s.n]) tocB[s.n].setAttribute('data-on', t2 ? '1' : '0'); sm.textContent = t2 ? 'Ticked ' + when(t2.at) + ' · ' + t2.by + ' signed in' : '';
           if (x.ip.over.state === 'done') toast(x.finished ? 'All three through: the welcome goes now.' : 'Gone over: all three sections ticked.'); }).catch(function () { c.disabled = false; c.checked = !c.checked; toast('No connection. Not saved.'); }); });
       });
     }).catch(function () { p.textContent = ''; p.appendChild(el('div', 'warnline', 'No connection.')); });
@@ -7025,9 +7040,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var fseg = el('div', 'dchips'); c0.appendChild(fseg);
     [['new', 'New'], ['classic', 'Classic']].forEach(function (x) { var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('data-flow', x[0]); b.setAttribute('aria-pressed', String(K.flow === x[0])); fseg.appendChild(b);
       b.addEventListener('click', function () { if (K.flow === x[0]) return; if (!confirm(x[0] === 'new' ? 'Use the new close for proposals not started yet? (In person: deposit, the full contract, the simplified version; then the welcome and Scott’s agreement by themselves.)' : 'Go back to the classic close for proposals not started yet? (Deposit, then the welcome and the one-page agreement.)')) return; save('ctset', { flow: x[0] }, x[0] === 'new' ? 'New close on' : 'Classic close on'); }); });
-    c0.appendChild(el('p', 'soft', (K.flow === 'new' ? 'New: make a proposal from a tier, then in person take the deposit, go over the full contract and sign the simplified version (any order, each can be skipped); the welcome goes by itself, Scott’s full agreement 30 minutes later.' : 'Classic: the packages and add-ons, the deposit, then the welcome and the one-page agreement with the Sponsorship Terms, as before 13 Dec.') + (K.flowBy ? ' Set by ' + K.flowBy + ', ' + ago(K.flowAt) + '.' : '') + ' Proposals already started keep the close they started with.'));
+    c0.appendChild(el('p', 'soft', (K.flow === 'new' ? 'New: make a proposal from a tier, then in person take the deposit, go over the full contract and sign the short form (any order, each can be skipped); the welcome goes by itself, Scott’s full agreement 30 minutes later.' : 'Classic: the packages and add-ons, the deposit, then the welcome and the one-page agreement with the Sponsorship Terms, as before 13 Dec.') + (K.flowBy ? ' Set by ' + K.flowBy + ', ' + ago(K.flowAt) + '.' : '') + ' Proposals already started keep the close they started with.'));
     c0.appendChild(el('small', null, K.full ? 'Full agreement (Scott’s): version ' + K.full.v + (K.full.name ? ', from ' + K.full.name : '') + ', ' + ago(K.full.at) + '.' : 'Full agreement (Scott’s): not in the desk yet.'));
-    c0.appendChild(el('small', null, K.sf && K.sf.v ? 'Simplified version: version ' + K.sf.v + (K.sf.draft ? ', still a draft (it cannot be signed yet)' : '') + '.' : 'Simplified version: not in the desk yet.'));
+    c0.appendChild(el('small', null, K.sf && K.sf.v ? 'Short form: version ' + K.sf.v + (K.sf.draft ? ', still a draft (it cannot be signed yet)' : '') + '.' : 'Simplified version: not in the desk yet.'));
     var c5 = el('div', 'card info cttpl'); c5.setAttribute('data-set', 'cttpl'); g.appendChild(c5); c5.appendChild(el('h3', null, 'Classic: the one-page sponsorship agreement (the contract)'));   /* 13 Dec: Classic; Scott's full agreement goes in from the server (php desk.php cfload) */
     c5.appendChild(el('p', K.placeholder ? 'warnline' : 'soft', K.placeholder ? 'Still the placeholder: no contract can be sent. Brandon sees “' + K.wait + '” Upload or paste Tyler’s contract here, put the fields where the details go, and save.'
       : 'Version ' + K.tv + ' is what Send to sign fills in. A contract keeps the version it was sent with.' + (K.versions[0] ? ' Saved by ' + K.versions[0].by + ', ' + ago(K.versions[0].at) + '.' : '')));

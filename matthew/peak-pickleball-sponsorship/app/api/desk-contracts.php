@@ -1041,7 +1041,7 @@ function ctDealPost(array $b, string $by): array {
     $R = recs('sponsor')[$D['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
     if (ctCustom($D)) return ['error' => 'This proposal has an agreement of its own: no welcome email or receipt from the desk.', 'code' => 409];   /* 11 Dec 2026 (Matthew: "by pass the welcome email") */
     $cfNew = cfFlow($D) === 'new'; $cfFin = $cfNew && !empty($D['ip']['done']);   /* 13 Dec 2026: the new close: the welcome goes once the in-person step is finished, deposit or not */
-    if ($cfNew && !$cfFin && $what === 'welcome') return ['error' => 'Finish the in-person step first: take deposit, go over the full contract, sign the simplified version (each can be skipped).', 'code' => 409];
+    if ($cfNew && !$cfFin && $what === 'welcome') return ['error' => 'Finish the in-person step first: take deposit, go over the full contract, sign the short form (each can be skipped).', 'code' => 409];
     if (!($cfFin && $what === 'welcome') && empty($D['pay']['paid']) && array_sum(array_column((array) ($D['pays'] ?? []), 'amount')) <= 0) return ['error' => 'Take the deposit first: the welcome email and the receipt go once a payment is in.', 'code' => 409];   /* 3 Dec: a deposit is enough (was: the whole first payment) */
     $A = ctAll(); $conf = ctConf($A); $done = $D['post'][$what] ?? null;
     if ($what === 'welcome' && !(is_array($done) && ($done['state'] ?? '') === 'sent')) foreach ($A['c'] as $c) if ($c['did'] === $did && (($c['post']['welcome']['state'] ?? '') === 'sent')) $done = $c['post']['welcome'];   /* a contract's welcome went already */

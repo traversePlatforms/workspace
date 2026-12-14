@@ -31,9 +31,9 @@ const CF_RULE = 'Matthew 13 Dec 2026: "Welcome email goes out - Shortly after fu
 const CF_SECTIONS = [1 => 'Sponsorship Summary', 2 => 'Standard Sponsorship Terms', 3 => 'General Legal Provisions'];
 /* 13 Dec (Matthew: "remove the word simplified and just say I have been explained the terms and agreement and I consent"): the tick's words, kept with the signature */
 const CF_SF_CONSENT = 'The terms and agreement have been explained to me, and I consent.';
-const CF_SF_WAIT = 'The simplified version is still a draft: Matthew and Scott approve its wording before anyone signs it. Skip it for now.';
+const CF_SF_WAIT = 'The short form is still a draft: Matthew and Scott approve its wording before anyone signs it. Skip it for now.';
 const CF_FULL_WAIT = 'Scott’s full agreement is not in the desk yet.';
-const CF_STEPS = ['dep' => 'Take deposit', 'over' => 'Go over full contract', 'sf' => 'Sign simplified version'];
+const CF_STEPS = ['dep' => 'Take deposit', 'over' => 'Go over full contract', 'sf' => 'Sign the short form'];
 /* Peak's "New Sponsorship Package - Monthly Sponsorship Options" flyer (Matthew 13 Dec: list prices per month, every tier a 2-year term; its
    wording). One place: the proposal form, the card, the agreement's 1.1 and the short form all read it. */
 const CF_TIERS = [
