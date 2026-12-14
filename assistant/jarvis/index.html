@@ -166,6 +166,9 @@ button.li:hover .lt{color:#fff}
 .brain .sw{margin-left:auto;color:var(--c);white-space:nowrap;flex:none;border:1px solid #3ee8ff33;border-radius:999px;padding:3px 10px}
 .brain .sw:hover{background:#3ee8ff10}
 .brain .vo{margin-left:auto}.brain .vo+.sw{margin-left:0}.brain .hf+.sw{margin-left:0}.phone .brain .hf{display:none}.brain .vo.off,.brain .hf.off{color:var(--mut);border-color:#ffffff22}
+/* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): on a touch screen Voice on,
+   Hands-free, Clear and Remember keep their look but take a 40px tall tap */
+@media (pointer:coarse){.brain .sw,.rmb{position:relative}.brain .sw::after,.rmb::after{content:'';position:absolute;left:-3px;right:-3px;top:50%;height:40px;transform:translateY(-50%)}}
 .cmdbar{display:flex;align-items:center;gap:10px;border:1px solid #3ee8ff40;background:#04111bcc;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 0 0 4px #3ee8ff08,0 0 40px #3ee8ff12}
 .cmdbar input{flex:1;min-width:0;font-size:14px;color:var(--ink);outline:none;padding:6px 0}
 .cmdbar input::placeholder{color:var(--mut)}
