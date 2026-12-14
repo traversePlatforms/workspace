@@ -315,7 +315,9 @@
       + '.obsum{background:#fff;border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(15,36,64,.08)}.obsum h3{margin:0 0 6px;font-size:15px;color:#1F3D67}.obsum .n{font-size:34px;font-weight:900;color:#1F3D67;line-height:1}.obsum .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.obsum .g div{background:#eef4fa;border-radius:10px;padding:10px 4px}.obsum .g small{display:block;font-size:12.5px;color:#4a5d75;margin-top:4px}'
       + '.obans{border-top:1px solid #e3ebf4;padding:10px 0}.obans:first-child{border-top:0}.obans b{display:block;font-size:14px;color:#1F3D67}.obans span{display:block;font-size:14.5px;white-space:pre-wrap}.obans button{float:right;border:0;background:#e3ebf4;color:#1F3D67;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;margin-left:8px}'
       + '.obnote{font-size:13.5px;color:#4a5d75;margin:6px 0 0}.oberr{color:#b3261e;font-weight:700;font-size:14px;margin:8px 0 0}'
-      + '@media (min-width:900px){.obq h2{font-size:23px}.obw{padding-top:28px}}';
+      + '@media (min-width:900px){.obq h2{font-size:23px}.obw{padding-top:28px}}'
+      /* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): a row's Remove is 40px tall to tap */
+      + '@media (pointer:coarse){.obrow h4 button{min-height:40px;padding:0 4px 0 12px;margin:-8px 0}}';
     document.head.appendChild(s);
   }
   /* ---- answers ---- */

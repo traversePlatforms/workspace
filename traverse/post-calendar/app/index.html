@@ -168,6 +168,10 @@ a.tv-home[hidden]{display:none!important}
   details:not([open])>summary::before{content:'\25B8'}details[open]>summary::before{content:'\25BE'}
   .keep{min-height:44px}
 }
+/* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): room under the list so the
+   last + Add clears the round chat button; on a touch screen boxes use 16px type so an iPhone does not zoom in when one is tapped */
+main{padding-bottom:96px}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not(#code),select,textarea{font-size:16px}}
 </style>
 <script>/* tv-home-js */window.tvHomeShow=function(){var a=document.getElementById("tvhome");if(!a)return false;var h="";try{h=sessionStorage.getItem("tv.home")||""}catch(e){}var m=/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.exec(h);if(!m){a.hidden=true;return false}a.href=h;a.setAttribute("data-co",m[1]||"traverse");a.hidden=false;return true};/* /tv-home-js */</script>
 </head>
