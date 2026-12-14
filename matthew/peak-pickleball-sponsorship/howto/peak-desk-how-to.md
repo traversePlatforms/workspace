@@ -220,7 +220,7 @@ Proposals are for the people who make them.
 
 ![The new proposal form: 1 the four tiers with their recommended values, 2 type of sponsor, the price you agreed and how long, 3 category exclusivity, 4 additional perks and notes, 5 Save for later or Next: deposit, explain, sign.](shots/08-new-proposal.png)
 
-On the new close, **Show the sponsor** on a saved proposal is a clean screen to look at together, with no signing on it. Its button is the same **Next: deposit, explain, sign**. The sponsor signs the short form in the **Sign simplified version** step, and the full agreement by email.
+On the new close, **Show the sponsor** on a saved proposal is a clean screen to look at together, with no signing on it. Its button is the same **Next: deposit, explain, sign**. The sponsor signs the short form in the **Sign the short form** step, and the full agreement by email.
 
 **More options** (under the total) holds **Prepared for**, a note for the team, and for admins, Brandon and Scott, **Special terms** that go on the agreement.
 
@@ -246,11 +246,11 @@ On a phone or tablet the three steps come one at a time. On a wide computer scre
 
 - **Take deposit.** The **Deposit ($)** box starts at half the first month; type another amount if you agreed one (at most the first payment). Then **Take deposit** (a QuickBooks invoice and pay code for that amount) or **Paid another way**. If online payment isn't on, the button is **Record the deposit**. **Skip** means no deposit today.
 - **Go over full contract.** **Go over it** opens Scott's full agreement, filled in from the proposal, one section at a time. After Sections 1, 2 and 3 the sponsor taps the box "We went over Section ...". The desk keeps the time, who was signed in and the device. All three ticked means this bubble is done.
-- **Sign simplified version.** **Sign it** opens the short form. The sponsor checks their details, signs with a finger and ticks I agree. Its PDF stays on the proposal (**Short form PDF**).
+- **Sign the short form.** **Sign it** opens the short form. The sponsor checks their details, signs with a finger and ticks I agree. Its PDF stays on the proposal (**Short form PDF**).
 
 Each bubble has **Skip** (the desk keeps who skipped it and when) and **Undo skip** until all three are through. Once all three are done or skipped, the welcome email goes out by itself. Scott's full agreement follows by email 30 minutes later (the desk checks every 15 minutes, 7 am to 7 pm, so allow up to 45 minutes). They sign online, Peak countersigns, and the signed copy goes out with the autopay link, as before. Taking the deposit alone sends nothing.
 
-![In person: 1 Take deposit with its amount box, 2 Go over full contract (here 1 of 3 sections ticked, so it says Carry on), 3 Sign simplified version, 4 Skip.](shots/08-in-person.png)
+![In person: 1 Take deposit with its amount box, 2 Go over full contract (here 1 of 3 sections ticked, so it says Carry on), 3 Sign the short form, 4 Skip.](shots/08-in-person.png)
 
 ![Going over the full contract: the sponsor taps the box after each section.](shots/08-go-over.png)
 

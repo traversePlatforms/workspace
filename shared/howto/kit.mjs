@@ -99,7 +99,43 @@ export async function runShots(list, only = []) {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const dataUri = (f) => `data:${{ '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[extname(f).toLowerCase()] || 'application/octet-stream'};base64,${readFileSync(f).toString('base64')}`;
 
-export async function buildGuide({ md, out, title, kicker = '', forWho = '', brand = {}, date = today() }) {
+/* Contents (14 Dec 2026, Matthew: "with the how to pdf can we make it so that theres a table of contents for each of them").
+   Every ## section, with the page it starts on, each a link; tocDepth 3 adds ### headings and a paragraph that is only bold words
+   ("**From a card**") under their section. The page numbers come from the printed PDF itself: print, read where each link lands
+   (pdf-links.py, pypdf), print again with those numbers, until they agree. tocPage: true = the contents get page 1 to themselves,
+   false = they sit under the title, 'auto' = their own page when the guide runs to 8 pages or more. The same entries become PDF bookmarks. */
+const TOC_OWN_PAGE_AT = 8;
+const stripTags = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+function addAnchors(body, depth) {
+  const items = []; let n = 0, sec = null;
+  body = body.replace(/<h([23])(?:\s[^>]*)?>([\s\S]*?)<\/h\1>|<p><strong>([^<]+)<\/strong><\/p>/g, (m, lv, inner, bold) => {
+    const id = 's-' + (++n);
+    if (lv === '2') { sec = { id, html: stripTags(inner), kids: [] }; items.push(sec); return `<h2 id="${id}">${inner}</h2>`; }
+    if (depth < 3 || !sec) { n--; return m; }
+    if (lv === '3') { sec.kids.push({ id, html: stripTags(inner) }); return `<h3 id="${id}">${inner}</h3>`; }
+    sec.kids.push({ id, html: stripTags(bold).replace(/[.:]$/, '') }); return `<p id="${id}"><strong>${bold}</strong></p>`;
+  });
+  return { body, items };
+}
+function tocHtml(items, pages, own) {
+  const row = (it, cls) => `<li class="${cls}"><a href="#${it.id}"><span class="tx">${it.html}</span><span class="ld"></span><span class="pg">${pages[it.id] || '00'}</span></a></li>`;
+  return `<nav class="toc${own ? ' own' : ''}"><div class="toc-t">Contents</div><ol>${items.map((s) => row(s, 'l2') + (s.kids.length ? `<li class="sub"><ol>${s.kids.map((k) => row(k, 'l3')).join('')}</ol></li>` : '')).join('')}</ol></nav>`;
+}
+const TOC_CSS = `.toc{background:var(--pale);border:1px solid #c9d7ea;border-radius:8px;padding:8px 14px 9px;margin:4px 0 14px;break-inside:avoid}
+.toc-t{font:700 8pt 'Familjen Grotesk';letter-spacing:.16em;text-transform:uppercase;color:var(--flag);margin-bottom:3px}
+.toc ol{list-style:none;margin:0;padding:0}.toc li{margin:0}
+.toc a{display:flex;align-items:baseline;color:var(--ink);padding:1.5px 0}
+.toc li.l2>a{font:700 10.4pt 'Familjen Grotesk';color:var(--navy)}
+.toc li.l3>a{font-size:9.6pt;padding:0.5px 0 0.5px 18px;color:var(--ink)}
+.toc .ld{flex:1 1 auto;border-bottom:1.2px dotted #9aa8ba;margin:0 6px;transform:translateY(-3px);min-width:16px}
+.toc .pg{font-variant-numeric:tabular-nums;min-width:1.4em;text-align:right}
+.toc.own{break-after:page;padding:12px 18px 14px;margin-top:10px}
+.toc.own .toc-t{font-size:9pt;margin-bottom:6px}
+.toc.own li.l2>a{font-size:11.6pt;padding:4px 0}
+.toc.own li.l3>a{font-size:10pt;padding:1px 0 1px 20px}
+.toc.own li.sub{margin-bottom:4px}`;
+
+export async function buildGuide({ md, out, title, kicker = '', forWho = '', brand = {}, date = today(), toc = true, tocDepth = 2, tocPage = 'auto' }) {
   const { marked } = await import(join(homedir(), 'jarvis/tools/md2pdf/node_modules/marked/lib/marked.esm.js'));
   const base = dirname(resolve(md));
   let src = readFileSync(md, 'utf8');
@@ -114,6 +150,8 @@ export async function buildGuide({ md, out, title, kicker = '', forWho = '', bra
     return `<figure class="${phone ? 'ph' : ''}"><img src="${dataUri(f)}" alt=""><figcaption>${alt}</figcaption></figure>`;
   });
   body = body.replace(/<blockquote>\s*<p>(Can(?:&#39;|')t:|Only )/g, '<blockquote class="warn"><p>$1');
+  const A = toc ? addAnchors(body, tocDepth) : { body, items: [] };
+  body = A.body;
   const css = readFileSync(join(KIT, 'traverse-pdf.css'), 'utf8').replace(/url\('fonts\/([^']+\.woff2)'\)/g, (_, f) => `url('data:font/woff2;base64,${readFileSync(join(KIT, 'fonts', f)).toString('base64')}')`)
     .replace('--navy:#13294b', '--navy:' + B.color).replace('--flag:#d6400c', '--flag:' + B.accent);
   const logo = B.mark === 'traverse' ? readFileSync(join(KIT, 'traverse-mark-reverse.svg'), 'utf8').trim().replace('<svg', '<svg class="mk"') + `<span class="tv-wm">${esc(B.name)}</span>`
@@ -135,23 +173,51 @@ blockquote.warn{background:#fff4ee;border-color:#f3c7b3;border-left-color:#b3261
 blockquote p{margin:3px 0}
 code{background:#eef1f5;padding:1px 4px;border-radius:3px;font-size:.9em}
 .credit{margin-top:20px;padding-top:8px;border-top:1px solid var(--line);font-size:8pt;color:var(--soft);display:flex;align-items:center;gap:5px;break-inside:avoid}.credit svg{height:11px;width:auto}
+${A.items.length ? TOC_CSS : ''}
 </style></head><body>
 <header class="tv-top"><div><div class="tv-brand">${logo}</div>${kicker ? `<div class="tv-kicker">${esc(kicker)}</div>` : ''}<h1>${esc(h1)}</h1></div>
 <div class="tv-meta">${forWho ? `<b>${esc(forWho)}</b>` : ''}${esc(date)}</div></header><div class="tv-bar"></div>
+<!--TOC-->
 ${body}
 <div class="credit">Documentation by ${tvMark}<b>Traverse</b></div>
 </body></html>`;
   const htmlOut = out.replace(/\.pdf$/i, '.html');
-  writeFileSync(htmlOut, html);
+  const foot = `<div style="width:100%;font:7.5pt Arial,sans-serif;color:#6b7785;padding:0 0.6in;display:flex;justify-content:space-between"><span>${esc(h1)} · ${esc(date)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
   /* print with page numbers in the footer */
-  const c = await chrome();
-  try {
-    await c.go('file://' + resolve(htmlOut), 'document.readyState==="complete"&&document.fonts.status==="loaded"', 400);
-    const foot = `<div style="width:100%;font:7.5pt Arial,sans-serif;color:#6b7785;padding:0 0.6in;display:flex;justify-content:space-between"><span>${esc(h1)} · ${esc(date)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
-    const r = await c.send('Page.printToPDF', { paperWidth: 8.5, paperHeight: 11, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: foot, marginTop: 0.5, marginBottom: 0.62 });
-    writeFileSync(out, Buffer.from(r.data, 'base64'));
-  } finally { await c.close(); }
-  const pages = +((spawnSync('pdfinfo', [out], { encoding: 'utf8' }).stdout.match(/Pages:\s+(\d+)/) || [])[1] || 0);
+  const print = async (page) => {
+    writeFileSync(htmlOut, page);
+    const c = await chrome();
+    try {
+      await c.go('file://' + resolve(htmlOut), 'document.readyState==="complete"&&document.fonts.status==="loaded"', 400);
+      const r = await c.send('Page.printToPDF', { paperWidth: 8.5, paperHeight: 11, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: foot, marginTop: 0.5, marginBottom: 0.62 });
+      writeFileSync(out, Buffer.from(r.data, 'base64'));
+    } finally { await c.close(); }
+  };
+  const linksOf = (extra = []) => { const r = spawnSync('python3', [join(HERE, 'pdf-links.py'), out, ...extra], { encoding: 'utf8' }); if (r.status) throw new Error('pdf-links.py: ' + r.stderr); return JSON.parse(r.stdout); };
+  let pages;
+  if (!A.items.length) { await print(html.replace('<!--TOC-->', '')); pages = linksOf().pages; }
+  else {
+    const all = A.items.flatMap((s) => [s, ...s.kids]);
+    let own = tocPage === true, at = {}, done = false;
+    for (let pass = 1; pass <= 6 && !done; pass++) {
+      await print(html.replace('<!--TOC-->', tocHtml(A.items, at, own)));
+      const L = linksOf(), got = {};
+      for (const l of L.links) if (l.dest && l.target && all.some((x) => x.id === l.dest)) got[l.dest] = l.target;
+      const miss = all.filter((x) => !got[x.id]);
+      if (miss.length) throw new Error(out + ': contents links not found for ' + miss.map((x) => x.html).join(', '));
+      if (tocPage === 'auto' && !own && L.pages >= TOC_OWN_PAGE_AT) { own = true; at = {}; continue; }
+      done = all.every((x) => String(at[x.id]) === String(got[x.id]));
+      at = got; pages = L.pages;
+    }
+    if (!done) throw new Error(out + ': contents page numbers did not settle');
+    /* bookmarks: the same entries */
+    const ol = join(mkdtempSync(join(tmpdir(), 'howto-ol-')), 'ol.json');
+    writeFileSync(ol, JSON.stringify(A.items.map((s) => ({ title: s.html.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), page: at[s.id], kids: s.kids.map((k) => ({ title: k.html.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), page: at[k.id] })) }))));
+    const L = linksOf(['--outline', ol]); rmSync(dirname(ol), { recursive: true, force: true });
+    const bad = all.filter((x) => !L.links.some((l) => l.dest === x.id && l.target === at[x.id]));
+    if (bad.length) throw new Error(out + ': after bookmarks, links lost for ' + bad.map((x) => x.html).join(', '));
+    console.log(`  contents: ${A.items.length} sections${all.length > A.items.length ? ', ' + (all.length - A.items.length) + ' sub-entries' : ''}, ${own ? 'own page' : 'under the title'}; ` + A.items.map((s) => s.html.replace(/^(\d+)\..*/, '$1') + '→' + at[s.id]).join(' '));
+  }
   console.log(`${out} (${pages} pages)`);
   return pages;
 }

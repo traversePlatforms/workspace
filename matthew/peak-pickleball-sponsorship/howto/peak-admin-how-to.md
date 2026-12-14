@@ -9,7 +9,7 @@ For Peak admins. The seller guide covers the desk itself (cards, tours, the Inbo
 - **Report:** where every company stands, the numbers by person, tours ahead, proposals out and follow-ups due. **Open the report - save as PDF** makes a copy to keep or print.
 - **Profit & loss**, **Packages**, **What Peak offers**, **What we could offer:** the sponsor money and the packages and their prices.
 - **Outreach scripts:** what outreach callers say and the emails they can send. Each is a draft until you tap **Approve**.
-- **Proposals:** the Close flow (New or Classic: the new close is a tier and the price you agree, then in person the deposit, the full contract and the simplified version, then the welcome and Scott's agreement by themselves; Classic is the close as it was before 13 December), the price floor, add-ons, agreement terms and QuickBooks.
+- **Proposals:** the Close flow (New or Classic: the new close is a tier and the price you agree, then in person the deposit, the full contract and the short form, then the welcome and Scott's agreement by themselves; Classic is the close as it was before 13 December), the price floor, add-ons, agreement terms and QuickBooks.
 - **Settings:** templates, emails and booking times.
 - **See through their eyes:** opens the desk as a person sees it. Look only: nothing you tap saves.
 
