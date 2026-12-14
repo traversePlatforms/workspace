@@ -62,6 +62,11 @@ Shared header (logo, menus, "Try a free class" and "Book now"), footer (address,
 - **FAQ:** aligned to the live FAQ (walk-in play, lockers and showers, pets, paying a year up front added); FAQPage schema rebuilt from the answers with no bracket (25). Matthew signs off on every answer before launch.
 - Every page's banner now reads "Prices and rules from peakpickleball.us, Peak's CourtReserve and Tyler's answers (checked 14 Dec 2026)".
 
+## Checks run (14 Dec 2026)
+
+- `node tests/check-pages.mjs`: all 13 pages pass. Headless Chrome at 1440 and 390 on Sponsors, Events, Memberships, FAQ, Leagues, Coaches, Book, Visit and Free class: no sideways overflow, no console errors.
+- Deploy: the live files matched the previous commit (4e360f2d) first; backup `~/upload-backups/peak-site-mock-site.before-q1214.tar.gz` (0600, images/fonts/video left out); 13 HTML pages and `js/plan-finder.js` uploaded, md5 of all 14 on the server matches local. Signed out: pages return the sign-in form with the noindex header; signed in: every page 200 with matching md5, unknown path 404. Gate, `.htaccess`, CSS and images not touched.
+
 ## Checks run (13 Dec 2026)
 
 - `node tests/check-pages.mjs`: all 13 pages pass.
