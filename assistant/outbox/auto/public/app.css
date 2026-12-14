@@ -600,6 +600,20 @@ iframe.edfr{width:100%;height:520px;border:1px solid var(--line);border-radius:v
 @media (max-width:760px){.sxnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.sxnums>div{margin:0;padding:8px 6px 8px 0;border-right:0}.sxnums b{font-size:17px}.sxhead .ph .r{margin-left:0}}
 /* 12 Dec 2026 (Matthew: "make sure that everything runs smooth" on phones and tablets) */
 .tw{position:relative}   /* a hidden column label inside a wide table stays inside its scroll box, so the page never scrolls sideways on a tablet */
+/* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): a group heading's long note wraps,
+   so it no longer stretches the list wider than an iPad and pushes Kind, This week and Today out of sight */
+table.lt tr.grp td,table.t tr.grp td{white-space:normal}
+/* 14 Dec 2026 (same request): the note bar along the top wraps to two to four lines on a phone, and it sat over the side drawer's title and
+   its close button; the drawer now sits above it */
+#dr{z-index:61}
+.pcards li.pgrp small{font-size:12px}   /* a phone card group's note was 10px */
+/* 14 Dec 2026 (same request): on a phone the header ran 15-60px past the screen (Emails, the company's name, the workspace box and the look
+   switch side by side; the 1000px line above came after the phone lines and put the wider gap back), so the page slid sideways. The
+   company's name now gives way first (ends in ...), and the phone gap applies again */
+@media (max-width:520px){header{gap:8px}.logo{min-width:0;flex-shrink:1;overflow:hidden}.logo i{flex:none}.logo .lco{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+/* 14 Dec 2026 (same request): on a touch screen boxes use 16px type so an iPhone does not zoom in when one is tapped */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}
+  ul.att li.more summary,details.sxd summary{padding:10px 0}}   /* "N more to know" and the folded tables: 40px to tap */
 @media(max-width:1100px){.sets,.res2,.rules{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1000px){header .who>span,.ws small{display:none}header{gap:12px}.logo{white-space:nowrap}.wsel{max-width:30vw}html[data-oa] .thm button:not([aria-pressed="true"]){display:none}html[data-oa] .thm button::after{content:" \25BE";opacity:.6}}   /* a tablet: the initials stay, the name goes, the header fits */
 @media (pointer:coarse){   /* a touch screen: every button, switch and box at least 40px to tap; the look is the same */
