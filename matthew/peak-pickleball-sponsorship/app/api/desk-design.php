@@ -112,6 +112,9 @@ function dsDir(string $sub = ''): string {
 }
 function dsDriveDir(): string { return (dsTest() ? (string) getenv('DESK_DS_DRIVE') : '') ?: dirname(__DIR__, 3) . '/peak-design-drive'; }
 function dsUploadMax(): int { $t = dsTest() ? (int) getenv('DESK_DS_MAX_MB') : 0; return $t > 0 ? $t * 1024 * 1024 : DS_UPLOAD_MAX; }   /* the test server's PHP takes 8 MB at most, so its limit is set lower */
+/** Cammie's brand kit (14 Dec 2026; the Peak Posts interview writes it at Finish, onboard.php pcObKit): read only, for the page's "following
+    her brand guide" line. The chat tool reads the guide and the kit itself (design-chat.php), so every J.A.R.V.I.S. design follows it. */
+function dsBrandKit(): ?array { $j = json_decode((string) @file_get_contents(dsPcData() . '/brand/brand-kit.json'), true); return is_array($j) ? $j : null; }
 function dsTool(): string { return (dsTest() ? (string) getenv('DESK_DS_TOOL') : '') ?: dirname(__DIR__, 3) . '/assistant-private/design-chat.php'; }
 function dsPostsUrl(): string { return (dsTest() ? (string) getenv('DESK_DS_POSTS') : '') ?: DS_POSTS_URL; }
 function dsPut(string $f, string $bytes): bool { $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp'; if (file_put_contents($t, $bytes) !== strlen($bytes)) { @unlink($t); return false; } @chmod($t, 0600); return rename($t, $f); }
@@ -283,7 +286,8 @@ function dsAction(string $action, bool $isPost, array $body, string $ME, string 
             'drive' => ['at' => (int) $ix['at'], 'n' => count($ix['photos']), 'folders' => array_map(fn($k, $v) => ['path' => (string) $k, 'n' => $v], array_keys($folders), $folders), 'skipped' => (array) ($ix['skipped'] ?? [])],
             'postSizes' => DS_POST_SIZES, 'sizes' => dslSizes(), 'renderer' => dsRendererSeen(), 'logos' => DSL_LOGOS,
             /* the page draws a free design in a sandboxed frame with exactly the renderer's base CSS and fonts (one source: design-lib.php) */
-            'base' => DSL_BASE_CSS, 'fontCss' => dslFontCss(fn($f) => '../fonts/' . $f)]
+            'base' => DSL_BASE_CSS, 'fontCss' => dslFontCss(fn($f) => '../fonts/' . $f),
+            'brand' => (function () { $k = dsBrandKit(); return $k ? ['on' => true, 'at' => (int) ($k['at'] ?? 0), 'by' => (string) ($k['by'] ?? '')] : ['on' => false]; })()]
             + ($own ? ['spent' => dsSpent(), 'team' => (function () { dsUnlock(); return dsTeamView(); })()] : []);
     }
     if ($action === 'dsrstat') { $j = (string) ($_GET['j'] ?? ''); $m = dsJobMeta($j, $ME); $st = dsJobState($j);

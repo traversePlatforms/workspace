@@ -112,9 +112,26 @@ TXT;
 
 /** Peak's brand guide (the Posts interview), and small copies of her liked and not-liked uploads (jpeg bytes, at most 400 KB each) */
 function dscGuide(string $home): array {
-    $d = $home . DSC_BRAND; $o = ['md' => '', 'good' => [], 'bad' => []];
+    $d = $home . DSC_BRAND; $o = ['md' => '', 'kit' => '', 'good' => [], 'bad' => []];
     if (!is_file($d . '/brand-guide.md')) return $o;
     $o['md'] = mb_substr(trim((string) @file_get_contents($d . '/brand-guide.md')), 0, 14000);
+    /* 14 Dec (Matthew: "when cammie finishes her interview ... so should the design studio ... it also caters to her vision and brand voice"):
+       the short kit the Posts interview writes beside the guide (onboard.php pcObKit). Colours she gave as #hex join the brand kit; fonts she
+       named that the studio has come first; her logo rule and voice lead. Only what she said: the guide above is still the whole of it. */
+    $k = json_decode((string) @file_get_contents($d . '/brand-kit.json'), true); $o['kit'] = '';
+    if (is_array($k)) {
+        $hex = array_values(array_filter((array) ($k['look']['colours'] ?? []), fn($x) => is_string($x) && preg_match('/^#[0-9A-Fa-f]{6}$/', $x)));
+        $fonts = array_values(array_filter((array) ($k['look']['fonts'] ?? []), 'is_string'));
+        $L = [];
+        if ($hex) $L[] = '- Colours Cammie gave in her brand guide (they join the brand kit; use them as she described): ' . implode(', ', array_slice($hex, 0, 8));
+        if ($fonts) $L[] = '- Fonts she named (use these first): ' . implode(', ', array_slice($fonts, 0, 4));
+        foreach (['voice' => 'Her voice (for every word in a design)', 'emoji' => 'Emojis', 'oneThing' => 'The one thing people should know about Peak', 'action' => 'What people should do next (the call to action)'] as $f => $lab) if (trim((string) ($k[$f] ?? '')) !== '') $L[] = '- ' . $lab . ': ' . dscStr($k[$f], 300);
+        foreach (['love' => 'Words she loves', 'never' => 'Words she never wants to see (never use them)'] as $f => $lab) if (trim((string) ($k['words'][$f] ?? '')) !== '') $L[] = '- ' . $lab . ': ' . dscStr($k['words'][$f], 300);
+        foreach (['logo' => 'Logo', 'style' => 'Look', 'prefer' => 'Style she prefers'] as $f => $lab) if (trim((string) ($k['look'][$f] ?? '')) !== '') $L[] = '- ' . $lab . ': ' . dscStr($k['look'][$f], 300);
+        foreach (['who' => 'Who may be shown in photos', 'dislikes' => 'What she dislikes in content'] as $f => $lab) if (trim((string) ($k['photos'][$f] ?? '')) !== '') $L[] = '- ' . $lab . ': ' . dscStr($k['photos'][$f], 300);
+        if (trim((string) ($k['offLimits'] ?? '')) !== '') $L[] = '- Off-limits: ' . dscStr($k['offLimits'], 300);
+        $o['kit'] = implode("\n", $L);
+    }
     $j = json_decode((string) @file_get_contents($d . '/brand-guide.json'), true);
     foreach ((array) ($j['uploads'] ?? []) as $u) {
         $k = (string) ($u['kind'] ?? ''); $id = (string) ($u['id'] ?? '');
@@ -194,6 +211,7 @@ $user = "Output sizes (data; W x H is the canvas in CSS px; print sizes include 
     . "\n\nPhotos already in this design (data):\n" . ($photos ? $J($photos) : '(none)')
     . "\n\nPhotos in Peak's Drive that match this request (data; use by token, or none):\n" . ($drive ? $J($drive) : '(none found for these words)')
     . "\n\nPeak's own event and brand graphics from the Drive that match this request (data; logos, badges and finished event artwork; place whole by asset:N token, or none):\n" . ($assets ? $J($assets) : '(none found for these words)')
+    . ($guide['kit'] !== '' ? "\n\nCAMMIE'S BRAND KIT IN SHORT (data, from her finished brand guide; it leads every design, after the rules above on real photos, logos and facts; colours she gave as #hex are allowed beside the kit colours):\n" . $guide['kit'] : '')
     . ($guide['md'] !== '' ? "\n\nPEAK'S BRAND GUIDE (data: Cammie's own answers in the Peak Posts brand interview; follow her look, voice, colours, who may appear and what is off-limits in every design. The rules above on real photos, logos and facts still come first):\n<brand_guide>\n" . $guide['md'] . "\n</brand_guide>" : '')
     . ($refs['style'] !== '' ? "\n\nWHAT PEAK'S OWN POSTS LOOK LIKE (data: a summary of Peak's real Facebook and Instagram posts and website; match this feel unless the brand guide or the person says otherwise):\n<style_summary>\n" . $refs['style'] . "\n</style_summary>" : '')
     . ($hist ? "\n\nThe chat so far:\n" . implode("\n", $hist) : '')

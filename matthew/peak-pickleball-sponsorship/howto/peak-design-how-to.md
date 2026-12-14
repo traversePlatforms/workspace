@@ -12,6 +12,8 @@ Open **Design studio** from the Peak home. **Create** is the first tab.
 4. **Photo**: **Upload** one, or pick one **From Peak Drive**. Tick **Real photo, OK to use** to confirm you took it or Peak owns it, and anyone in it agreed.
 5. **Brand kit**: the background colour, from Peak's kit only.
 
+Once Cammie's brand guide (the interview in Posts) is finished, every J.A.R.V.I.S. design follows it: her voice, her words, her colours and her logo rule. The line under the chat then says **following Cammie's brand guide**.
+
 ![The Design studio: 1 the J.A.R.V.I.S. chat, 2 Quick starts, 3 Words, 4 Photo, 5 Brand kit. The design is in the middle.](shots/d1-create.png)
 
 Tap any piece of the design to move or resize it. **Undo** and **Redo** are above it. **Change size** at the top switches between an Instagram post, a Story, a flyer and the other sizes.

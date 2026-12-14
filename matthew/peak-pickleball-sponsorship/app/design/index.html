@@ -725,7 +725,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       if (!j.ok) { say('sys', j.error || 'J.A.R.V.I.S. didn’t answer. Try again.'); return; }
       var m = say('jv', j.reply); hist.push({ who: 'jv', text: j.reply });
       if (j.model) m.appendChild(el('span', 'jvcost', (/sonnet/.test(j.model) ? 'Sonnet 5.5' : j.model) + ' · ' + money(j.usd) + (j.secs ? ' · ' + Math.round(j.secs) + ' s' : '')));
-      if (j.spent) { D.spent = j.spent; paintSpent(); }
+      D.brand = j.brand || null; if (j.spent) { D.spent = j.spent; paintSpent(); }
       var g = j.design;
       if (g && g.html) {
         /* 11 Dec: a different design never silently replaces a saved one (the server's scope: edit, new or unsure); small edits apply as before */
@@ -847,7 +847,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       { t: 'Save', cls: 'go', id: 'lvsave', fn: function (k) { k.disabled = true; return saveNow(cur.id ? null : (cur.name || 'Untitled'), null).then(function () { $('dlg').close(); toast('Saved “' + cur.name + '”.'); fn(); }).catch(function (e) { k.disabled = false; toast(e.message); }); } }]);
   }
   /* the cost on the page: today against the daily cap, and the month (10 Dec fix: small sums say "under $0.01", never "about $0.000") */
-  function paintSpent() { var s = D.spent; $('jvsub').textContent = s ? 'Designs with you · today ' + money(s.todayUsd) + ' of $' + Number(s.capUsd || 0).toFixed(0) + ' · this month ' + money(s.usd) + ', ' + s.n + ' message' + (s.n === 1 ? '' : 's') : 'Designs with you'; }
+  function paintSpent() { var s = D.spent, b = D.brand && D.brand.on ? ' · following ' + ((D.brand.by || '').split(' ')[0] || 'Cammie') + '\u2019s brand guide' : ''; $('jvsub').textContent = (s ? 'Designs with you · today ' + money(s.todayUsd) + ' of $' + Number(s.capUsd || 0).toFixed(0) + ' · this month ' + money(s.usd) + ', ' + s.n + ' message' + (s.n === 1 ? '' : 's') : 'Designs with you') + b; }
   function offerRecompose(k, was) {
     var m = say('sys', 'The design is the same at the new size, so some parts may not fit. J.A.R.V.I.S. can lay it out again for ' + SIZES[k].n + '.'), b = el('button', 'btn go2', 'Re-compose for ' + SIZES[k].n); b.type = 'button';
     b.addEventListener('click', function () { b.disabled = true; ask('Re-compose this design for the ' + SIZES[k].n + ' size (' + SIZES[k].d + '), keeping its words, photos and look.'); }); m.appendChild(el('br')); m.appendChild(b);
