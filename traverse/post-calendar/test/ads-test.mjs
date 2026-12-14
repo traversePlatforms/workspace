@@ -1,6 +1,6 @@
 /* Ads from the post calendar, Peak only (2026-12-14, Matthew: "yes build it for peak, only i can start spending"). The four company
  * calendars as they go up (instances.php), on a throwaway site served by php -S, with a stand-in for Meta's Marketing API on 127.0.0.1
- * that records every call: NOTHING reaches Meta. Checks: an ad is made PAUSED (campaign and ad set; the ad itself waits for review inside
+ * that records every call: NOTHING reaches Meta. Checks: an ad is made PAUSED (campaign and ad set; the ad itself too, until Matthew starts it; it waits for review inside
  * them); Start only on Matthew's own sign-in (refused for Cammie, a viewer, a drafter, the editor, Claude Check, a Peak home session, "see
  * through their eyes", the command line J.A.R.V.I.S. uses); the monthly cap; pause by Cammie; un-pause by Cammie refused; the numbers
  * read from insights; every other company sees nothing.   node traverse/post-calendar/test/ads-test.mjs */
@@ -146,7 +146,7 @@ try {
   ok(posts.map((c) => c.path.split('/')[1]).join() === 'adimages,adcreatives,campaigns,adsets,ads', 'the steps in order: picture, creative, campaign, ad set, ad (' + posts.map((c) => c.path).join(' ') + ')');
   const camp = posts.find((c) => /campaigns$/.test(c.path)).q, aset = posts.find((c) => /adsets$/.test(c.path)).q, adq = posts.find((c) => /\/ads$/.test(c.path)).q, cr = posts.find((c) => /adcreatives$/.test(c.path)).q;
   ok(camp.status === 'PAUSED' && aset.status === 'PAUSED', 'campaign and ad set are made PAUSED');
-  ok(adq.status === 'ACTIVE' && JSON.parse(adq.creative).creative_id, 'the ad waits inside them (ACTIVE so Meta reviews it; it can\'t show while they are paused)');
+  ok(adq.status === 'PAUSED' && JSON.parse(adq.creative).creative_id, 'the ad itself is PAUSED too (Matthew 14 Dec: fully paused until he presses Start)');
   ok(!posts.some((c) => /^\d+$/.test(c.path)), 'nothing was switched on');
   ok(aset.daily_budget === '1000' && aset.optimization_goal === 'LANDING_PAGE_VIEWS' && /23:59:00/.test(aset.end_time), 'ad set: $10 a day (1000 cents), landing page views, ends 23:59 on the end day');
   const tg = JSON.parse(aset.targeting);
@@ -177,6 +177,7 @@ try {
   ok(s1.ok && s1.ad.state === 'active', 'Start allowed for Matthew (' + (s1.error || '') + ')');
   const ups = calls.filter((c) => c.m === 'POST' && /^\d+$/.test(c.path));
   ok(ups.some((c) => c.q.status === 'ACTIVE' && obj[c.path].kind === 'adsets') && ups.some((c) => c.q.status === 'ACTIVE' && obj[c.path].kind === 'campaigns'), 'Start switches the ad set and the campaign on');
+  ok(ups.some((c) => c.q.status === 'ACTIVE' && obj[c.path].kind === 'ads'), 'Start also switches the ad itself on (it was paused until now)');
   ok(s1.ad.log.some((l) => /Started: \$10 a day, 10 days .* at most \$100/.test(l.what) && l.by === 'Matthew Sharpe' && l.said === 'go ahead and launch it'), 'the log has who, the amounts and his words');
 
   /* ---- pause by Cammie, un-pause refused for her ---- */

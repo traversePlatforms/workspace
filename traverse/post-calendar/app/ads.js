@@ -122,7 +122,7 @@
     var others = L.monthMost, d = document.createElement('div'); d.className = 'adconf'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'adcft');
     d.innerHTML = '<div class="box"><h3 id="adcft">Start spending on "' + esc(a.name) + '"?</h3><p style="margin:0">' + money(a.daily) + ' a day × ' + a.days + ' days, ' + esc(dlabel(a.start)) + ' to ' + esc(dlabel(a.end)) + '.</p>'
       + '<p class="big">The most it can spend: ' + money(a.most) + '</p><p class="empty" style="margin:0 0 8px">Meta can go a little over the daily budget on a busy day, not over the week\'s total. Monthly cap ' + money(L.cap) + '; the running ads could already spend up to ' + money(others) + ' in ' + esc(L.month) + '.'
-      + (a.review && a.review.state === 'review' ? ' Meta is still reviewing it: it starts once approved.' : '') + '</p>'
+      + (a.review && a.review.state === 'review' ? ' Meta is still reviewing it: it starts once approved.' : a.review && a.review.state === 'notyet' ? ' Meta reviews it once you start it (usually within a day); it runs once approved.' : '') + '</p>'
       + '<label class="f" for="adsaid">Your words <small>(optional, kept in the log)</small></label><input type="text" id="adsaid" maxlength="300">'
       + '<div class="acts"><button class="btn flag" id="adcfgo">Start spending</button><button class="btn ghost" id="adcfno">Cancel</button></div></div>';
     document.body.appendChild(d); document.getElementById('adcfno').focus();

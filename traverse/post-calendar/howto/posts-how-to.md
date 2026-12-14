@@ -150,7 +150,7 @@ Peak's calendar can also run a post as a paid Facebook and Instagram ad. Nothing
 2. Check the words, write a short **Headline**, pick the **Button** and the **Link**.
 3. Set the **Daily budget** and the **Start** and **End** dates. Under them it says the most the ad can spend.
 4. Tick the **Places** (Colorado Springs, Denver, Pueblo, Castle Rock), or type **Another city** and pick it. Set the ages, interests if you want them, and Facebook, Instagram or both.
-5. Tap **Save and send to Meta (paused)**. The ad is made in Peak's ad account, paused, and Meta reviews it. **Save as a draft** keeps it here only.
+5. Tap **Save and send to Meta (paused)**. The ad is made in Peak's ad account, fully paused. Meta reviews it only once Matthew starts it. **Save as a draft** keeps it here only.
 
 ![Phone: 1 Run as an ad, on a post.](shots/ads-runad.png)
 

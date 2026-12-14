@@ -8,7 +8,7 @@ declare(strict_types=1);
  * goal (landing page views, or link clicks). It is kept in <data>/ads.json (never in state.json: an ad is not a post and has no approval).
  *
  * Save sends it to Meta in this order: the picture or video into the ad account, the creative, a campaign (PAUSED), an ad set (PAUSED) and the
- * ad. The ad itself is made ACTIVE so Meta reviews it now; with its campaign and ad set paused it cannot show or spend. Each id is kept as it
+ * ad. The ad itself is made PAUSED too (Matthew 14 Dec: the ad stays fully paused until he presses Start; Meta reviews it after Start). Each id is kept as it
  * comes back, so a refusal halfway is tried again from that step ("Try again"), never made twice.
  *
  * THE RULE: nothing spends until Matthew presses Start on that ad, on his own sign-in (pcAdOwner in api/cal.php: admin named Matthew Sharpe,
@@ -205,8 +205,8 @@ function pcAdBuild(array &$ad, array $client, string $by): ?string {
             'end_time' => pcAdIso((string) $ad['end'], '23:59:00'), 'targeting' => json_encode(pcAdTargeting($ad), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
         if (empty($r['id'])) return $fail('The ad set (who sees it, budget, dates)', $r); $M['adset'] = (string) $r['id'];
     }
-    if (empty($M['ad'])) {   /* ACTIVE inside a paused campaign and ad set: Meta reviews it now, and it cannot show or spend */
-        $r = pcAdG('POST', $act . '/ads', ['name' => mb_substr($ad['name'], 0, 80), 'adset_id' => $M['adset'], 'creative' => json_encode(['creative_id' => $M['creative']]), 'status' => 'ACTIVE']);
+    if (empty($M['ad'])) {   /* PAUSED like its campaign and ad set (Matthew 14 Dec, "yes do all three": fully paused until he presses Start) */
+        $r = pcAdG('POST', $act . '/ads', ['name' => mb_substr($ad['name'], 0, 80), 'adset_id' => $M['adset'], 'creative' => json_encode(['creative_id' => $M['creative']]), 'status' => 'PAUSED']);
         if (empty($r['id'])) return $fail('The ad', $r); $M['ad'] = (string) $r['id'];
     }
     $ad['meta'] = $M; $ad['error'] = ''; if (in_array($ad['state'], ['draft', 'building', 'failed'], true)) $ad['state'] = 'built';
@@ -222,10 +222,10 @@ function pcAdSync(array &$ad): void {
     $a = pcAdG('GET', $M['ad'], ['fields' => 'effective_status,status,ad_review_feedback']);
     if (pcErr($a) !== '' || pcErr($c) !== '') { $ad['syncError'] = pcAdErr(pcErr($a) !== '' ? $a : $c); $ad['synced'] = pcNow(); return; }
     $ad['syncError'] = '';
-    $ae = (string) ($a['effective_status'] ?? ''); $ce = (string) ($c['effective_status'] ?? ''); $se = (string) ($s['effective_status'] ?? '');
+    $ae = (string) ($a['effective_status'] ?? ''); if (($a['status'] ?? '') === 'PAUSED' && !in_array($ae, ['DISAPPROVED', 'WITH_ISSUES'], true)) $ae = 'NOT_SENT';   /* paused before Start: not reviewed yet */ $ce = (string) ($c['effective_status'] ?? ''); $se = (string) ($s['effective_status'] ?? '');
     $fb = []; foreach ((array) ($a['ad_review_feedback']['global'] ?? []) as $k => $v) $fb[] = is_string($v) ? $v : (string) $k;
     $ad['review'] = in_array($ae, ['DISAPPROVED'], true) ? ['state' => 'rejected', 'why' => $fb ? implode(' ', $fb) : 'Meta did not say why.']
-        : (in_array($ae, ['PENDING_REVIEW', 'IN_PROCESS'], true) ? ['state' => 'review'] : ($ae === 'WITH_ISSUES' ? ['state' => 'issues', 'why' => $fb ? implode(' ', $fb) : 'Meta flagged an issue.'] : ['state' => $ae === '' ? 'unknown' : 'ok']));
+        : (in_array($ae, ['PENDING_REVIEW', 'IN_PROCESS'], true) ? ['state' => 'review'] : ($ae === 'WITH_ISSUES' ? ['state' => 'issues', 'why' => $fb ? implode(' ', $fb) : 'Meta flagged an issue.'] : ['state' => $ae === '' ? 'unknown' : ($ae === 'NOT_SENT' ? 'notyet' : 'ok')]));
     $ad['metaStatus'] = ['campaign' => $ce, 'adset' => $se, 'ad' => $ae];
     $running = ($c['status'] ?? '') === 'ACTIVE' && ($s['status'] ?? '') === 'ACTIVE';
     $endTs = pcAdDay((string) $ad['end']); $over = $endTs !== null && pcNow() > $endTs + 86400;
@@ -252,9 +252,10 @@ function pcAdStart(array &$ad, array $A, string $by, string $said): ?string {
         $r = pcAdG('POST', $M['adset'], ['end_time' => pcAdIso((string) $ad['end'], '23:59:00'), 'daily_budget' => (string) (int) $ad['daily']]);
         if (pcErr($r) !== '') return 'Meta refused: ' . pcAdErr($r);
     }
-    $r = pcAdG('POST', $M['adset'], ['status' => 'ACTIVE']); if (pcErr($r) !== '') return 'Meta refused the ad set: ' . pcAdErr($r);
+    $r = pcAdG('POST', $M['ad'], ['status' => 'ACTIVE']); if (pcErr($r) !== '') return 'Meta refused the ad: ' . pcAdErr($r);   /* the ad first: it waits for Meta's review inside the paused campaign */
+    $r = pcAdG('POST', $M['adset'], ['status' => 'ACTIVE']); if (pcErr($r) !== '') { pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the ad set: ' . pcAdErr($r); }
     $r = pcAdG('POST', $M['campaign'], ['status' => 'ACTIVE']);
-    if (pcErr($r) !== '') { pcAdG('POST', $M['adset'], ['status' => 'PAUSED']); return 'Meta refused the campaign: ' . pcAdErr($r) . ' Nothing was started.'; }
+    if (pcErr($r) !== '') { pcAdG('POST', $M['adset'], ['status' => 'PAUSED']); pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the campaign: ' . pcAdErr($r) . ' Nothing was started.'; }
     $was = $ad['state']; $ad['state'] = 'active'; $ad['ranFrom'] = max((string) $ad['start'], pcAdToday()); $ad['started'] = ['by' => $by, 'at' => pcNow(), 'said' => $said];
     pcAdLog($ad, $by, ($was === 'paused' ? 'Started again' : 'Started') . ': ' . pcMoney((int) $ad['daily']) . ' a day, ' . pcAdDays($ad) . ' days (' . $ad['start'] . ' to ' . $ad['end'] . '), at most ' . pcMoney(pcAdMost($ad)), $said !== '' ? ['said' => $said] : []);
     return null;
