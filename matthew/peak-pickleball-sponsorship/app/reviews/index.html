@@ -25,7 +25,9 @@
    10 Dec .9 (Matthew: "yes add the daily cap and newest first."; "Open the 1-3 stars for cammie and tyler on the peak homepage."): at most
    75 replies a Colorado day (all of them; the server counts and says how many are left). The batch shows "N left today", ticks at most that
    many and stops cleanly at the limit. One at a time at the limit: a 4-5 star reply waits for tomorrow; a 1-3 star reply can still go, with a
-   warning. Newest review first (the server's order). Tyler and Cammie (Matthew's switch) get the 1-3 star reviews only, never the batch. */
+   warning. Newest review first (the server's order). Tyler and Cammie (Matthew's switch) get the 1-3 star reviews only, never the batch.
+   14 Dec 2026 (Matthew: "if i click send 75 do i need to stay on the page for all 75 to finish", then yes): the SERVER posts the batch
+   after his one confirm; the page follows it ("Posting: x of N"), and can be closed and opened again; Stop still works. */
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
 :root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;--star:#f5c542;--field:#121211;
@@ -234,9 +236,46 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     }
     untick.addEventListener('click', function () { open().forEach(function (w) { w.cb.checked = false; }); paint(); });
     tick.addEventListener('click', function () { var k = 0; open().forEach(function (w) { w.cb.checked = k < left(); if (w.cb.checked) k++; }); paint(); });   /* up to what is left today, newest first */
-    var halt = false;
-    stop.addEventListener('click', function () { halt = true; stop.disabled = true; msg.className = 'msg'; msg.textContent = 'Stopping after this one…'; });
-    function lock(on) { BUSY = on; rows.forEach(function (w) { w.ta.readOnly = on || LOOK; w.cb.disabled = on || LOOK || w.done; }); stop.hidden = !on; stop.disabled = false; paint(); }
+    /* 14 Dec 2026 (Matthew: "if i click send 75 do i need to stay on the page for all 75 to finish", then yes: the batch on the server):
+       his one confirm hands the ticked ones to the server, which posts them one a second on its own; this page only follows along
+       (rvbatchstatus every 1.5 s) and can leave and come back (rvlist carries the running batch: "Posting: x of N"). Stop still works. */
+    var JOB = null, stopping = false;
+    stop.addEventListener('click', function () {
+      if (!JOB) return; stopping = true; stop.disabled = true; msg.className = 'msg'; msg.textContent = 'Stopping after this one…';
+      call('rvbatchstop', { ticket: JOB }).catch(function () {});
+    });
+    function lock(on) { BUSY = on; rows.forEach(function (w) { w.ta.readOnly = on || LOOK; w.cb.disabled = on || LOOK || w.done; }); stop.hidden = !on; stop.disabled = stopping; paint(); }
+    var byId = {}; rows.forEach(function (w) { byId[w.x.hid] = w; });
+    function paintJob(b) {
+      var R = b.res || {}, next = null;
+      if (b.state === 'running') rows.forEach(function (w) { if ((b.order || []).indexOf(w.x.hid) < 0) w.cb.checked = false; });   /* only the batch's own stay ticked */
+      (b.order || []).forEach(function (id) {
+        var w = byId[id], x = R[id]; if (!w) return;
+        if (x && x.s === 'posted') { w.done = true; w.cb.checked = false; w.r.classList.add('done'); w.st.className = 'bst good'; w.st.textContent = 'Posted on Google.'; }
+        else if (x && x.s === 'skipped') { w.done = true; w.cb.checked = false; w.st.className = 'bst skip'; w.st.textContent = 'Skipped, nothing posted: ' + (x.e || 'not waiting any more.'); }
+        else if (x && x.s === 'failed') { w.r.classList.add('fail'); w.st.className = 'bst bad'; w.st.textContent = 'Not posted: ' + (x.e || 'Google didn’t take it.'); if (x.why === 'permission' && !$('perm')) $('main').insertBefore(permBanner({ msg: '' }), $('main').children[2] || null); }
+        else if (b.state === 'running') { w.cb.checked = true; w.st.className = 'bst'; w.st.textContent = next ? 'Waiting its turn.' : 'Posting…'; if (!next) next = w; }
+        else if (/^(Posting…|Waiting its turn\.)$/.test(w.st.textContent)) { w.st.className = 'bst'; w.st.textContent = ''; }   /* ended before its turn: still waiting, still ticked */
+      });
+      var top = $('bjob'); if (top) top.textContent = b.state === 'running' ? 'Posting the 5-star batch: ' + b.done + ' of ' + b.n + '.' : '';
+      if (b.state === 'running') { msg.className = 'msg'; msg.textContent = stopping ? 'Stopping after this one…' : 'Posting: ' + b.done + ' of ' + b.n + '. The server posts them, so you can leave this page; it keeps going.'; return; }
+      var rest = b.n - b.posted - b.skipped, why = b.state === 'done' ? 'Done.' : b.state === 'cap' ? capMsg() : b.state === 'expired' ? 'Stopped: the batch ran out of time (30 minutes).' : b.state === 'refused' ? 'Stopped: ' + (b.error || 'Google didn’t take one.').replace(/[.!]?$/, '.') : b.error ? 'Stopped: ' + b.error.replace(/[.!]?$/, '.') : 'Stopped.';
+      msg.className = 'msg ' + (b.state === 'refused' || (b.state === 'stopped' && b.error) ? 'bad' : 'good');
+      msg.textContent = why + ' ' + b.posted + ' posted' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + (rest > 0 ? ', ' + rest + ' not posted (still waiting)' : '') + '.';
+      var rl = el('button', 'btn', 'Refresh the list'); rl.type = 'button'; rl.addEventListener('click', load); msg.appendChild(document.createTextNode(' ')); msg.appendChild(rl);
+    }
+    function follow(b) {
+      JOB = b.ticket; lock(b.state === 'running'); paintJob(b);
+      if (b.state !== 'running') { JOB = null; stopping = false; return; }
+      setTimeout(function poll() {
+        if (!sec.isConnected) return;   /* the list was redrawn: the new one follows it */
+        call('rvbatchstatus', { ticket: b.ticket }).then(function (j) {
+          if (!j) return;
+          if (!j.ok) { if (j._status === 404) { lock(false); msg.className = 'msg bad'; msg.textContent = j.error || 'The batch is gone.'; return; } return setTimeout(poll, 3000); }
+          setDay(j.day); follow(j.batch);
+        }).catch(function () { msg.className = 'msg'; msg.textContent = 'No connection; the server keeps posting. Checking again…'; setTimeout(poll, 3000); });
+      }, 1500);
+    }
     go.addEventListener('click', function () {
       if (LOOK || BUSY) return;
       var P = open().filter(function (w) { return w.cb.checked; });
@@ -247,37 +286,16 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
         if (!t || /\[[^\]]{1,60}\]/.test(t)) { P[i].st.className = 'bst bad'; P[i].st.textContent = t ? 'Fill in or remove the [bracketed] part first.' : 'Write a reply first.'; P[i].ta.focus(); msg.className = 'msg bad'; msg.textContent = 'Nothing was posted. Fix the marked reply, or untick it.'; return; }
       }
       if (!P.length) return;
-      if (!window.confirm('Post ' + P.length + ' ' + (P.length === 1 ? 'reply' : 'replies') + ' on Google now? (' + dayText() + '.)\n\nEach shows publicly under Peak Pickleball’s name, exactly as written in its box. They go one after another, newest review first, about one a second.')) return;
-      var items = P.map(function (w) { return { id: w.x.hid, text: w.ta.value.trim() }; }), posted = 0, skipped = 0;
-      lock(true); msg.className = 'msg'; msg.textContent = 'Getting them ready…';
+      if (!window.confirm('Post ' + P.length + ' ' + (P.length === 1 ? 'reply' : 'replies') + ' on Google now? (' + dayText() + '.)\n\nEach shows publicly under Peak Pickleball’s name, exactly as written in its box. They go one after another, newest review first, about one a second. The server posts them, so you can leave this page.')) return;
+      var items = P.map(function (w) { return { id: w.x.hid, text: w.ta.value.trim() }; });
+      stopping = false; lock(true); msg.className = 'msg'; msg.textContent = 'Getting them ready…';
       call('rvbatch', { items: items, approve: true }).then(function (j) {
         if (!j) return;
         if (!j.ok) { lock(false); msg.className = 'msg bad'; msg.textContent = (j.error || 'Not ready.') + ' Nothing was posted.'; return; }
-        var tk = j.ticket, k = 0;
-        var finish = function (bad, text) {
-          lock(false); msg.className = 'msg ' + (bad ? 'bad' : 'good');
-          var rest = P.length - k; msg.textContent = (text ? text.replace(/[.!]?$/, '.') + ' ' : '') + posted + ' posted' + (skipped ? ', ' + skipped + ' skipped' : '') + (rest > 0 ? ', ' + rest + ' not posted (still waiting)' : '') + '.';
-          var rl = el('button', 'btn', 'Refresh the list'); rl.type = 'button'; rl.addEventListener('click', load); msg.appendChild(document.createTextNode(' ')); msg.appendChild(rl);
-        };
-        var next = function () {
-          if (halt) { halt = false; call('rvbatchstop', { ticket: tk }); return finish(false, 'Stopped.'); }
-          if (k >= P.length) return finish(false, 'Done.');
-          var w = P[k], it = items[k];
-          w.st.className = 'bst'; w.st.textContent = 'Posting…'; msg.className = 'msg'; msg.textContent = 'Posting ' + (k + 1) + ' of ' + P.length + '…';
-          call('rvbatchpost', { ticket: tk, id: it.id, text: it.text }).then(function (r) {
-            if (!r) return;
-            k++; setDay(r.day);
-            if (r.why === 'cap') { k--; setDay(r.day || { cap: D.day.cap, posted: D.day.cap, left: 0 }); return finish(false, capMsg().replace(/\.$/, '')); }   /* 10 Dec .9: the limit stops it cleanly */
-            if (r.ok) { posted++; w.done = true; w.cb.checked = false; w.r.classList.add('done'); w.st.className = 'bst good'; w.st.textContent = 'Posted on Google.'; return next(); }
-            if (r.skip) { skipped++; w.done = true; w.cb.checked = false; w.st.className = 'bst skip'; w.st.textContent = 'Skipped, nothing posted: ' + (r.error || 'not waiting any more.'); return next(); }
-            w.r.classList.add('fail'); w.st.className = 'bst bad'; w.st.textContent = 'Not posted: ' + (r.error || 'Google didn’t take it.');
-            if (r.why === 'permission' && !$('perm')) $('main').insertBefore(permBanner({ msg: '' }), $('main').children[2] || null);
-            call('rvbatchstop', { ticket: tk }); k--; finish(true, 'Stopped: ' + (r.error || 'Google didn’t take one.'));
-          }).catch(function () { w.st.className = 'bst bad'; w.st.textContent = 'No answer (connection). Check the log before trying it again.'; call('rvbatchstop', { ticket: tk }).catch(function () {}); finish(true, 'Stopped: no connection.'); });
-        };
-        next();
-      }).catch(function () { lock(false); msg.className = 'msg bad'; msg.textContent = 'No connection. Nothing was posted.'; });
+        follow(j.batch || { ticket: j.ticket, state: 'running', n: j.n, done: 0, posted: 0, skipped: 0, order: items.map(function (x) { return x.id; }), res: {} });
+      }).catch(function () { lock(false); msg.className = 'msg bad'; msg.textContent = 'No answer (connection). Nothing may have been posted yet: reload the page to see whether the batch is running.'; });
     });
+    if (D.batch && !LOOK) follow(D.batch);   /* 14 Dec: came back while it posts (or soon after it ended) */
     paint();
     if (LOOK) { msg.textContent = 'This account only looks.'; }
     return sec;
@@ -291,6 +309,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     if (j.day && !LOOK) m.appendChild(el('p', 'soft small', j.day.left > 0 ? 'Today: ' + j.day.posted + ' of ' + j.day.cap + ' replies posted, ' + j.day.left + ' left.' : 'Daily limit reached (' + j.day.cap + '). ' + (TEAM ? '1–3 star replies can still go out today.' : '4–5 star replies wait for tomorrow; 1–3 star replies can still go out.')));
     if (j.perm) m.appendChild(permBanner(j.perm));
     if (j.sync && j.sync.at) m.appendChild(el('p', 'soft small', 'Read from Google ' + when(j.sync.at) + '. Reviews are read again every night.'));
+    if (j.batch && j.batch.state === 'running' && !LOOK) { var bj = el('p', 'small', 'Posting the 5-star batch: ' + j.batch.done + ' of ' + j.batch.n + '.'); bj.id = 'bjob'; bj.style.fontWeight = '700'; bj.setAttribute('role', 'status'); m.appendChild(bj); VIEW = 'five'; }   /* 14 Dec: the server is posting his batch */
     var F = TEAM ? [] : W.filter(function (x) { return x.stars === 5; });   /* newest first (the server's order); never the team's */
     if (!F.length && VIEW === 'five') VIEW = 'one';
     if (F.length) {   /* the two views: one at a time, or the 5-star batch */

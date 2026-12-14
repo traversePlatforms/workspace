@@ -41,12 +41,27 @@
  *   (day: cap, posted, left). The batch never takes more than what is left (rvbatch refuses more; rvbatchpost stops cleanly at the cap and
  *   tears the ticket up, the rest stay waiting). One at a time: a 4-5 star reply waits at the cap; a 1-3 star reply still goes out (with a
  *   warning on the page), because answering a bad review should not wait a day.
- *   Newest first: rvlist gives the 1-3 star ones first, then everything by review date, newest first; the batch posts in that order. */
+ *   Newest first: rvlist gives the 1-3 star ones first, then everything by review date, newest first; the batch posts in that order.
+ * 14 Dec 2026, the batch runs on the server (Matthew: "if i click send 75 do i need to stay on the page for all 75 to finish", then yes to
+ *   moving it to the server; he had tapped Post 75, clicked off, and it stopped at 2). His one confirm (rvbatch, same checks as before) now
+ *   writes the batch ticket WITH the exact words and their order (tickets/batch-<id>.json, 0600, 30 minutes: RV_BATCH_SECS) and a progress
+ *   file (tickets/bstat-<id>.json), then starts the worker detached from the request (php desk.php rvbatchrun <id> under setsid/nohup:
+ *   the live PHP is apache2handler, no fastcgi_finish_request). The worker (rvBatchRun) takes the ticket's lock file (one worker per batch;
+ *   a second one started exits at once) and posts them in order, one a second, each through rvBatchTake (the ticket re-checked under its
+ *   lock: in date, his, not used, under the daily cap; Stop deletes the ticket, so it ends before the next one) and the same one-use
+ *   ticket + gbp-reviews.php post --stars=5 as before (Google asked again first; replied, gone or not 5 stars is skipped). Google refusing
+ *   one stops it, the rest stay waiting. Logged in posts.jsonl as before.
+ *   rvbatchstatus {ticket}   the page's poll: Posting x of N, each review's result. It also restarts a worker that died (no lock held, the
+ *                            ticket still in date, quiet for RV_BATCH_BEAT seconds); the lock and the one-use per-review marks keep it from
+ *                            posting anything twice. rvlist carries his latest batch (running, or ended in the last 30 minutes) so the page
+ *                            picks it up when he comes back. rvbatchpost (the page sending them one by one) stays for an old copy of the page. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost', 'rvbatch', 'rvbatchpost', 'rvbatchstop', 'rvteam'];
-const RV_BATCH_SECS = 600;   /* a batch ticket lasts 10 minutes */
+const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost', 'rvbatch', 'rvbatchpost', 'rvbatchstop', 'rvbatchstatus', 'rvteam'];
+const RV_BATCH_SECS = 1800;  /* a batch ticket lasts 30 minutes (14 Dec: the server posts them, 75 at one a second fits well inside; was 10) */
+const RV_BATCH_BEAT = 20;    /* a running batch whose worker is gone and quiet this long is started again (14 Dec) */
+const RV_BATCH_SHOW = 1800;  /* an ended batch shows on the page this long after it ends (14 Dec) */
 const RV_BATCH_MAX = 200;
 const RV_BATCH_GAP = 1.0;    /* seconds between two posts of a batch: polite to Google's API */
 const RV_LOOKER = 'Claude Check';
@@ -134,15 +149,17 @@ function rvAction(string $action, bool $isPost, array $body, string $ME, string 
             $n = count(array_filter($r['items'], fn($x) => ($x['state'] ?? '') === 'waiting'));
             $r['counts'] = ['waiting' => $n, 'low' => $n, 'perm' => !empty(($r['counts'] ?? [])['perm'])];
         }
-        return $r + ['look' => rvLooker($ME) || defined('DESK_VIEWER'), 'team' => $low, 'day' => rvDay()];
+        $bt = !$low && rvOwner($ME) && !defined('DESK_VIEWER') && trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) === '' ? rvBatchLatest($ME) : null;   /* 14 Dec: his batch on the server */
+        return $r + ['look' => rvLooker($ME) || defined('DESK_VIEWER'), 'team' => $low, 'day' => rvDay()] + ($bt ? ['batch' => $bt] : []);
     }
     if (!$isPost) fail('POST required', 405);
     if (rvLooker($ME) || !rvPoster($ME) || defined('DESK_VIEWER')) fail('This account only looks, so nothing is saved or posted.', 403);
     if (trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('You are looking at someone else’s desk: review replies are saved and posted only as yourself.', 403);
-    if ($low && in_array($action, ['rvbatch', 'rvbatchpost', 'rvbatchstop'], true)) fail('The 5-star batch is Matthew’s own.', 403);
+    if ($low && in_array($action, ['rvbatch', 'rvbatchpost', 'rvbatchstop', 'rvbatchstatus'], true)) fail('The 5-star batch is Matthew’s own.', 403);
     if ($action === 'rvbatch') return rvBatch($body, $ME);
     if ($action === 'rvbatchpost') return rvBatchPost($body, $ME);
-    if ($action === 'rvbatchstop') { $f = rvBatchFile((string) ($body['ticket'] ?? '')); if ($f !== '') @unlink($f); return ['ok' => true]; }
+    if ($action === 'rvbatchstop') { $tk = (string) ($body['ticket'] ?? ''); $f = rvBatchFile($tk); if ($f !== '') @unlink($f); $st = rvStatRead($tk); return ['ok' => true] + ($st && (string) ($st['by'] ?? '') === $ME ? ['batch' => rvBatchStatus($tk)] : []); }
+    if ($action === 'rvbatchstatus') { $tk = (string) ($body['ticket'] ?? ''); $st = rvStatRead($tk); if (!$st || (string) ($st['by'] ?? '') !== $ME) fail('No such batch.', 404); return ['ok' => true, 'batch' => rvBatchStatus($tk), 'day' => rvDay()]; }
     $id = rvId($body);
     $stars = null;
     if ($low) { $stars = rvStarsOf($id); if (!rvLowStars($stars)) fail('Tyler and Cammie reply to 1–3 star reviews; 4–5 star reviews are Matthew’s.', 403); }
@@ -196,56 +213,170 @@ function rvPostOne(string $id, string $text, string $ME, array $more = []): arra
 }
 /** the batch ticket's file for a ticket id, or '' */
 function rvBatchFile(string $t): string { return preg_match('/^[a-f0-9]{32}$/', $t) ? rvTicketDir() . '/batch-' . $t . '.json' : ''; }
-/** his one confirm for the 5-star batch: the ticket that lets the page post exactly these words to exactly these reviews, each once */
+/** his one confirm for the 5-star batch: the ticket that lets the server post exactly these words to exactly these reviews, each once, in
+ *  this order; then the worker starts (14 Dec). hold (the tests only, php's own test server): the ticket alone, posted by rvbatchpost */
 function rvBatch(array $body, string $ME): array {
     if (empty($body['approve'])) fail('Tap Post on the 5-star batch to post them.');
     $items = is_array($body['items'] ?? null) ? array_values($body['items']) : [];
     if (!$items) fail('Tick at least one reply first.');
     if (count($items) > RV_BATCH_MAX) fail('At most ' . RV_BATCH_MAX . ' replies in one batch.');
+    $run = rvBatchLatest($ME);   /* 14 Dec: one batch at a time, so two never post side by side */
+    if ($run && ($run['state'] ?? '') === 'running') fail('A batch is already posting (' . $run['done'] . ' of ' . $run['n'] . '). Let it finish or Stop it first.', 409);
     $day = rvDay();   /* 10 Dec .9: never more than what is left today */
     if ($day['left'] <= 0) fail(rvCapMsg(), 429);
     if (count($items) > $day['left']) fail('Only ' . $day['left'] . ' left today (daily limit ' . $day['cap'] . '). Untick some; the rest stay waiting for tomorrow.', 429);
     $L = rvRun(['list']); if (empty($L['ok'])) return rvAnswer($L);
     $W = []; foreach ($L['items'] ?? [] as $x) if (($x['state'] ?? '') === 'waiting') $W[(string) $x['hid']] = (int) $x['stars'];
-    $sha = [];
+    $sha = []; $texts = [];
     foreach ($items as $it) {
         $id = rvId(is_array($it) ? $it : []); $text = rvText(is_array($it) ? $it : []);
         if (isset($sha[$id])) fail('The same review is in the batch twice.');
         if (!isset($W[$id])) fail('One of them isn’t waiting for a reply any more. Reload the page.', 410);
         if ($W[$id] !== 5) fail('Only 5-star reviews go in the batch; reply to the others one at a time.');
         if (preg_match('/\[[^\]]{1,60}\]/u', $text)) fail('Fill in or remove the [bracketed] part first (number ' . (count($sha) + 1) . ' in the list).');
-        $sha[$id] = hash('sha256', $text);
+        $sha[$id] = hash('sha256', $text); $texts[$id] = $text;
     }
-    $n = bin2hex(random_bytes(16)); $f = rvBatchFile($n);
-    $js = json_encode(['by' => $ME, 'at' => time(), 'items' => $sha, 'used' => [], 'last' => 0]);
+    $n = bin2hex(random_bytes(16)); $f = rvBatchFile($n); $now = time();
+    $js = json_encode(['by' => $ME, 'at' => $now, 'items' => $sha, 'texts' => $texts, 'order' => array_keys($sha), 'used' => [], 'last' => 0], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if (file_put_contents($f, $js, LOCK_EX) !== strlen($js)) fail('Couldn’t get them ready to post. Try again.', 500);
     @chmod($f, 0600);
-    return ['ok' => true, 'ticket' => $n, 'n' => count($sha), 'secs' => RV_BATCH_SECS];
+    $hold = rvTest() && !empty($body['hold']);
+    if (!$hold) {
+        rvStatWrite($n, ['by' => $ME, 'at' => $now, 'n' => count($sha), 'order' => array_keys($sha), 'res' => (object) [], 'state' => 'running', 'beat' => $now, 'kick' => $now]);
+        rvBatchKick($n);
+    }
+    return ['ok' => true, 'ticket' => $n, 'n' => count($sha), 'secs' => RV_BATCH_SECS] + ($hold ? [] : ['server' => true, 'batch' => rvBatchStatus($n, false)]);
 }
-/** one reply of the batch: checked against the batch ticket (his, in date, this review, these exact words, not used), paced, then posted */
-function rvBatchPost(array $body, string $ME): array {
-    $f = rvBatchFile((string) ($body['ticket'] ?? '')); $id = rvId($body); $text = rvText($body);
-    $no = function (string $why = 'ticket') { http_response_code(403); return ['ok' => false, 'why' => $why, 'stop' => true, 'error' => 'This batch isn’t open any more (used, stopped or over 10 minutes old). Nothing more was posted; tap Post again for the rest.']; };
+/** take one review off the batch ticket, under its lock: the ticket still there (Stop deletes it), in date, his, this review, these exact
+ *  words, not used yet, under the daily cap; paced to one a second. ['ok' => true]: marked used, post it now. Else the answer to give. */
+function rvBatchTake(string $f, string $id, string $text, string $ME): array {
+    $no = function (string $why = 'ticket') { http_response_code(403); return ['ok' => false, 'why' => $why, 'stop' => true, 'error' => 'This batch isn’t open any more (used, stopped or over 30 minutes old). Nothing more was posted; tap Post again for the rest.']; };
     if ($f === '' || !is_file($f)) return $no();
     $h = @fopen($f, 'r+'); if (!$h) return $no();
     flock($h, LOCK_EX);
     try {
+        clearstatcache(); if (!is_file($f)) return $no();   /* Stop came while we waited for the lock */
         $t = json_decode((string) stream_get_contents($h), true);
         if (!is_array($t) || (string) ($t['by'] ?? '') !== $ME || (int) ($t['at'] ?? 0) < time() - RV_BATCH_SECS) { @unlink($f); return $no(); }
         $want = (string) (($t['items'] ?? [])[$id] ?? '');
-        if ($want === '' || in_array($id, (array) ($t['used'] ?? []), true)) { http_response_code(403); return ['ok' => false, 'why' => 'ticket', 'error' => 'That reply isn’t in this batch, or was already sent once.']; }
+        if ($want === '' || in_array($id, (array) ($t['used'] ?? []), true)) { http_response_code(403); return ['ok' => false, 'why' => 'used', 'error' => 'That reply isn’t in this batch, or was already sent once.']; }
         if (!hash_equals($want, hash('sha256', $text))) { http_response_code(403); return ['ok' => false, 'why' => 'ticket', 'error' => 'The words changed after you tapped Post, so this one wasn’t posted. Tap Post again to send the new words.']; }
         if (rvDay()['left'] <= 0) { @unlink($f); http_response_code(429); return ['ok' => false, 'why' => 'cap', 'stop' => true, 'error' => rvCapMsg(), 'day' => rvDay()]; }   /* 10 Dec .9: the cap stops it cleanly */
         $wait = (float) ($t['last'] ?? 0) + RV_BATCH_GAP - microtime(true); if ($wait > 0) usleep((int) round(min(RV_BATCH_GAP, $wait) * 1000000));
         $t['used'][] = $id; $t['last'] = microtime(true);
-        $js = json_encode($t);
+        $js = json_encode($t, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (count($t['used']) >= count($t['items'])) { @unlink($f); }
         else { ftruncate($h, 0); rewind($h); fwrite($h, $js); fflush($h); }
     } finally { flock($h, LOCK_UN); fclose($h); }
+    return ['ok' => true];
+}
+/** one reply of the batch from the page (before 14 Dec the page sent each; kept for an old copy of the page and the tests): checked, paced, posted */
+function rvBatchPost(array $body, string $ME): array {
+    $f = rvBatchFile((string) ($body['ticket'] ?? '')); $id = rvId($body); $text = rvText($body);
+    $g = rvBatchTake($f, $id, $text, $ME); if (empty($g['ok'])) { if (($g['why'] ?? '') === 'used') $g['why'] = 'ticket'; return $g; }
     $r = rvPostOne($id, $text, $ME, ['--stars=5']);
     if (!empty($r['ok'])) return $r + ['day' => rvDay()];
     $why = (string) ($r['why'] ?? '');
     if (in_array($why, ['replied', 'gone', 'stars'], true)) return ['ok' => false, 'why' => $why, 'skip' => true, 'error' => (string) ($r['error'] ?? 'Skipped.')];   /* nothing posted for this one; the batch goes on */
     @unlink($f);   /* Google refused (or anything else): stop, the rest stay waiting */
     return rvAnswer($r) + ['stop' => true];
+}
+/* ---- 14 Dec: the batch on the server ---- */
+function rvStatFile(string $n): string { return preg_match('/^[a-f0-9]{32}$/', $n) ? rvTicketDir() . '/bstat-' . $n . '.json' : ''; }
+function rvLockFile(string $n): string { return preg_match('/^[a-f0-9]{32}$/', $n) ? rvTicketDir() . '/batch-' . $n . '.lock' : ''; }
+function rvStatRead(string $n): ?array { $f = rvStatFile($n); $j = $f !== '' && is_file($f) ? json_decode((string) @file_get_contents($f), true) : null; return is_array($j) ? $j : null; }
+function rvStatWrite(string $n, array $s): void {
+    $f = rvStatFile($n); if ($f === '') return; if (isset($s['res']) && is_array($s['res']) && !$s['res']) $s['res'] = (object) [];
+    $js = json_encode($s, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (file_put_contents($t, $js) === strlen($js) && @chmod($t, 0600) && rename($t, $f)) return;
+    @unlink($t);
+}
+/** start the worker for a batch, detached from this request (it keeps going when the page is closed); the lock keeps it to one */
+function rvBatchKick(string $n): bool {
+    if (!preg_match('/^[a-f0-9]{32}$/', $n)) return false;
+    $w = escapeshellarg(deskPhp()) . ' ' . escapeshellarg(__DIR__ . '/desk.php') . ' rvbatchrun ' . $n;
+    $cmd = 'if command -v setsid >/dev/null 2>&1; then setsid nohup ' . $w . ' >/dev/null 2>&1 </dev/null & else nohup ' . $w . ' >/dev/null 2>&1 </dev/null & fi';
+    $p = @proc_open(['/bin/sh', '-c', $cmd], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    if (!is_resource($p)) { error_log('peak review replies: the batch worker could not start'); return false; }
+    proc_close($p); return true;
+}
+/** is a worker running this batch now (its lock held)? With $keep, a free lock is left taken and its handle returned (the caller releases it) */
+function rvBatchFree(string $n) {
+    $h = @fopen(rvLockFile($n), 'c'); if (!$h) return null;
+    if (!flock($h, LOCK_EX | LOCK_NB)) { fclose($h); return null; }
+    return $h;
+}
+/** a batch's progress for the page; a running one whose worker is gone is started again (in date) or ended (stopped, out of time) */
+function rvBatchStatus(string $n, bool $heal = true): array {
+    $s = rvStatRead($n) ?? [];
+    if ($heal && ($s['state'] ?? '') === 'running' && ($h = rvBatchFree($n))) {   /* no worker holds it */
+        $s = rvStatRead($n) ?? $s; $f = rvBatchFile($n); $now = time();
+        if (($s['state'] ?? '') === 'running') {
+            if (!is_file($f)) { $s['state'] = 'stopped'; $s['end'] = $now; rvStatWrite($n, $s); }
+            elseif ((int) ($s['at'] ?? 0) < $now - RV_BATCH_SECS) { @unlink($f); $s['state'] = 'expired'; $s['end'] = $now; rvStatWrite($n, $s); }
+            elseif (max((int) ($s['beat'] ?? 0), (int) ($s['kick'] ?? 0)) < $now - RV_BATCH_BEAT) { $s['kick'] = $now; rvStatWrite($n, $s); flock($h, LOCK_UN); fclose($h); $h = null; rvBatchKick($n); }
+        }
+        if ($h) { flock($h, LOCK_UN); fclose($h); }
+    }
+    $res = (array) ($s['res'] ?? []); $c = ['posted' => 0, 'skipped' => 0, 'failed' => 0];
+    foreach ($res as $x) { $k = ['posted' => 'posted', 'skipped' => 'skipped', 'failed' => 'failed'][(string) ($x['s'] ?? '')] ?? null; if ($k) $c[$k]++; }
+    $nn = (int) ($s['n'] ?? 0); $done = $c['posted'] + $c['skipped'] + $c['failed'];
+    return ['ticket' => $n, 'state' => (string) ($s['state'] ?? 'gone'), 'n' => $nn, 'done' => $done, 'left' => max(0, $nn - $done), 'at' => (int) ($s['at'] ?? 0), 'end' => (int) ($s['end'] ?? 0),
+        'error' => (string) ($s['error'] ?? ''), 'why' => (string) ($s['why'] ?? ''), 'order' => array_values(array_map('strval', (array) ($s['order'] ?? []))), 'res' => (object) $res] + $c;
+}
+/** his latest batch: running, or ended in the last RV_BATCH_SHOW seconds (old progress files are cleared after two days) */
+function rvBatchLatest(string $ME): ?array {
+    $best = null; $bat = 0; $now = time();
+    foreach (glob(rvTicketDir() . '/bstat-*.json') ?: [] as $f) {
+        if (!preg_match('/bstat-([a-f0-9]{32})\.json$/', $f, $m)) continue;
+        $s = json_decode((string) @file_get_contents($f), true); if (!is_array($s)) continue;
+        if ((int) ($s['at'] ?? 0) < $now - 172800) { @unlink($f); @unlink(rvLockFile($m[1])); continue; }
+        if ((string) ($s['by'] ?? '') !== $ME) continue;
+        if ((int) ($s['at'] ?? 0) >= $bat) { $bat = (int) $s['at']; $best = $m[1]; }
+    }
+    if ($best === null) return null;
+    $b = rvBatchStatus($best);
+    return $b['state'] === 'running' || $b['end'] >= $now - RV_BATCH_SHOW ? $b : null;
+}
+/** the worker: php desk.php rvbatchrun <ticket> (started by rvBatchKick). Posts the batch in its order, one a second, each through the same
+ *  one-use ticket and gbp-reviews.php post --stars=5; ends on Stop, the cap, the 30 minutes, or Google refusing one. Exit 0. */
+function rvBatchRun(string $n): int {
+    $f = rvBatchFile($n); if ($f === '') return 2;
+    $lk = rvBatchFree($n); if (!$lk) return 0;   /* another worker has this batch */
+    $s = rvStatRead($n);
+    try {
+        if (!$s || ($s['state'] ?? '') !== 'running') return 0;
+        $t = is_file($f) ? json_decode((string) @file_get_contents($f), true) : null;
+        $by = is_array($t) ? (string) ($t['by'] ?? '') : '';
+        if (!is_array($t) || $by === '' || $by !== (string) ($s['by'] ?? '') || !rvOwner($by)) { @unlink($f); $s['state'] = 'stopped'; $s['end'] = time(); rvStatWrite($n, $s); return 0; }
+        $res = (array) ($s['res'] ?? []);
+        foreach ((array) ($t['order'] ?? []) as $id) {
+            $id = (string) $id; if (isset($res[$id])) continue;
+            $s['beat'] = time(); rvStatWrite($n, ['res' => $res] + $s);
+            $text = (string) (($t['texts'] ?? [])[$id] ?? '');
+            $g = rvBatchTake($f, $id, $text, $by);
+            if (empty($g['ok'])) {
+                $why = (string) ($g['why'] ?? '');
+                if ($why === 'used') continue;   /* an old page already sent this one */
+                if ($why === 'cap') { $s['state'] = 'cap'; $s['error'] = (string) $g['error']; break; }
+                $s['state'] = (int) ($s['at'] ?? 0) < time() - RV_BATCH_SECS ? 'expired' : 'stopped';
+                if ($why !== 'ticket' || is_file($f)) { $s['error'] = (string) ($g['error'] ?? ''); @unlink($f); }
+                break;
+            }
+            try { $r = rvPostOne($id, $text, $by, ['--stars=5']); } catch (Throwable $x) { $r = ['ok' => false, 'error' => 'Couldn’t get it ready to post.']; }
+            if (!empty($r['ok'])) { $res[$id] = ['s' => 'posted', 'at' => time()]; continue; }
+            $why = (string) ($r['why'] ?? '');
+            if (in_array($why, ['replied', 'gone', 'stars'], true)) { $res[$id] = ['s' => 'skipped', 'e' => (string) ($r['error'] ?? 'Skipped.'), 'why' => $why]; continue; }
+            @unlink($f);   /* Google refused (or anything else): stop, the rest stay waiting */
+            $res[$id] = ['s' => 'failed', 'e' => (string) ($r['error'] ?? 'Google didn’t take it.'), 'why' => $why];
+            $s['state'] = 'refused'; $s['error'] = (string) ($r['error'] ?? 'Google didn’t take it.'); $s['why'] = $why; break;
+        }
+        if (($s['state'] ?? '') === 'running') { $s['state'] = 'done'; @unlink($f); }
+        $s['res'] = $res; $s['end'] = time(); $s['beat'] = time(); rvStatWrite($n, $s);
+        return 0;
+    } catch (Throwable $x) {
+        error_log('peak review replies: batch worker: ' . $x->getMessage());
+        @unlink($f); if ($s) { $s['state'] = 'stopped'; $s['error'] = 'The batch hit a problem and stopped. The rest stay waiting.'; $s['end'] = time(); rvStatWrite($n, $s); }
+        return 1;
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
 }

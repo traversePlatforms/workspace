@@ -49,6 +49,7 @@ const gmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   const one = G.reviews.find((r) => u.pathname === '/v4/' + r.name || u.pathname === '/v4/' + r.name + '/reply');
   if (req.method === 'GET' && one && !u.pathname.endsWith('/reply')) return j(200, one);
   if (req.method === 'GET') return j(404, { error: { code: 404, message: 'not found' } });
+  if (req.method === 'PUT' && u.pathname.endsWith('/reply') && G.delay && !req.delayed) { req.delayed = true; return setTimeout(() => req.emit('end'), G.delay); }   /* 14 Dec: a slow Google, so a batch is still running when the page comes back */
   if (req.method === 'PUT' && u.pathname.endsWith('/reply')) {
     const b = JSON.parse(bd || '{}'); G.puts.push({ path: u.pathname, comment: b.comment, status: G.putStatus });
     if (G.putStatus !== 200) return j(G.putStatus, { error: G.putErr || { code: G.putStatus, message: 'stand-in says no' } });
@@ -159,7 +160,7 @@ try {
   const cl = await cc('rvlist');
   ok(cl.ok && cl.look === true && (await cc('rvsave', { id: ANN, text: 'x' }))._status === 403 && (await cc('rvpost', { id: ANN, text: txt, approve: true }))._status === 403 && (await cc('rvskip', { id: ANN }))._status === 403, 'Claude Check looks; saving, skipping and posting answer 403');
   const asr = dphp(['as', 'Test Admin', 'rvpost'], JSON.stringify({ id: ANN, text: txt, approve: true }));
-  ok(asr.status !== 0 && /never through J\.A\.R\.V\.I\.S\./.test(asr.stdout) && G.puts.length === before, 'php desk.php as (J.A.R.V.I.S.): rvpost refused, nothing posted');
+  ok(asr.status !== 0 && /never through J\.A\.R\.V\.I\.S\.|not one of the desk actions J\.A\.R\.V\.I\.S\. runs/.test(asr.stdout) && G.puts.length === before, 'php desk.php as (J.A.R.V.I.S.): rvpost refused, nothing posted');
   ok((await m('rvpost', { id: ANN, text: txt, approve: true }, { 'X-View-As': 'Test Seller' }))._status === 403, 'while seeing someone else’s desk: no posting');
   ok((await m('rvpost', { id: ANN, text: txt }))._status === 400 && G.puts.length === before, 'without the Approve tap: refused');
   ok(/bracketed/.test((await m('rvpost', { id: BOB, text: 'Sorry. Call [front desk contact].', approve: true })).error) && G.puts.length === before, 'a [bracketed] slot still in it: refused, nothing posted');
@@ -239,11 +240,11 @@ try {
   ok((await sl('rvbatch', { items: items([E1]), approve: true }))._status === 403 && (await cc('rvbatch', { items: items([E1]), approve: true }))._status === 403, 'a seller and Claude Check: rvbatch 403');
   ok((await m('rvbatch', { items: items([E1]), approve: true }, { 'X-View-As': 'Test Seller' }))._status === 403, 'while seeing someone else’s desk: no batch');
   const asb = dphp(['as', 'Test Admin', 'rvbatch'], JSON.stringify({ items: items([E1]), approve: true }));
-  ok(asb.status !== 0 && /never through J\.A\.R\.V\.I\.S\./.test(asb.stdout), 'php desk.php as (J.A.R.V.I.S.): rvbatch refused');
+  ok(asb.status !== 0 && /never through J\.A\.R\.V\.I\.S\.|not one of the desk actions J\.A\.R\.V\.I\.S\. runs/.test(asb.stdout), 'php desk.php as (J.A.R.V.I.S.): rvbatch refused');
   ok((await m('rvbatch', { items: items([E1]) }))._status === 400, 'without the confirm tap: refused');
   ok(/Only 5-star/.test((await m('rvbatch', { items: items([E1, CAT]), approve: true })).error) && /Only 5-star/.test((await m('rvbatch', { items: items([DAN]), approve: true })).error), 'a 4-star or 3-star review in the batch: refused');   /* 10 Dec .9: DAN, since newest first puts BOB on top of the page (posted above) */
   ok(/Fill in/.test((await m('rvbatch', { items: [{ id: E1, text: 'Thanks [name]!' }], approve: true })).error), 'a [bracketed] slot: refused');
-  const b1 = await m('rvbatch', { items: items([E1, E2]), approve: true });
+  const b1 = await m('rvbatch', { items: items([E1, E2]), approve: true, hold: true });   /* hold (tests only): the ticket alone, posted here by rvbatchpost (the page path before 14 Dec) */
   ok(b1.ok && /^[a-f0-9]{32}$/.test(b1.ticket) && b1.n === 2 && G.puts.length === p0, 'his confirm: a batch ticket for 2, nothing posted yet');
   let q = await m('rvbatchpost', { ticket: b1.ticket, id: E1, text: items([E1])[0].text + ' And a free month.' });
   ok(!q.ok && q._status === 403 && q.why === 'ticket' && G.puts.length === p0, 'words changed after the ticket: refused, nothing posted');
@@ -258,19 +259,19 @@ try {
   ok(!existsSync(join(RVD, 'tickets', 'batch-' + b1.ticket + '.json')) && (await m('rvbatchpost', { ticket: b1.ticket, ...items([E2])[0] }))._status === 403, 'every one used: the ticket is gone, it can’t be used again');
   const LG2 = readFileSync(join(RVD, 'posts.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).slice(-2);
   ok(LG2.every((x) => x.ok && x.by === 'Test Admin' && x.batch === true && x.stars === 5) && LG2[1].text === items([E2])[0].text, 'posts.jsonl: each batch post logged like a single one (who, when, exact words), marked batch');
-  const b2 = await m('rvbatch', { items: items([E3, E4, E5]), approve: true }); G.reviews.find((x) => x.reviewId === 'R-E3').reviewReply = { comment: 'answered in Google' };
+  const b2 = await m('rvbatch', { items: items([E3, E4, E5]), approve: true, hold: true }); G.reviews.find((x) => x.reviewId === 'R-E3').reviewReply = { comment: 'answered in Google' };
   q = await m('rvbatchpost', { ticket: b2.ticket, ...items([E3])[0] });
   ok(!q.ok && q.skip && q.why === 'replied' && G.puts.length === p0 + 2, 'answered on Google meanwhile: Google asked first, skipped, the batch goes on');
   G.refuse = ['R-E4']; q = await m('rvbatchpost', { ticket: b2.ticket, ...items([E4])[0] }); G.refuse = [];
   ok(!q.ok && q.stop && q.why === 'google' && /refuses this one/.test(q.error) && store().items[E4].lastError, 'Google refuses one: stop, with Google’s reason');
   q = await m('rvbatchpost', { ticket: b2.ticket, ...items([E5])[0] });
   ok(!q.ok && q._status === 403 && G.puts.length === p0 + 3 && store().items[E5].state === 'waiting' && store().items[E4].state === 'waiting', 'after a refusal the ticket is torn up: the rest stay waiting, nothing more posted');
-  const b3 = await m('rvbatch', { items: items([E5]), approve: true }); const bf = join(RVD, 'tickets', 'batch-' + b3.ticket + '.json');
-  const bj = JSON.parse(readFileSync(bf, 'utf8')); bj.at -= 700; writeFileSync(bf, JSON.stringify(bj));
-  ok((await m('rvbatchpost', { ticket: b3.ticket, ...items([E5])[0] }))._status === 403 && G.puts.length === p0 + 3, 'a batch ticket over 10 minutes old: refused');
-  const b4 = await m('rvbatch', { items: items([E5]), approve: true }); ok((await m('rvbatchstop', { ticket: b4.ticket })).ok && (await m('rvbatchpost', { ticket: b4.ticket, ...items([E5])[0] }))._status === 403, 'Stop tears the ticket up');
+  const b3 = await m('rvbatch', { items: items([E5]), approve: true, hold: true }); const bf = join(RVD, 'tickets', 'batch-' + b3.ticket + '.json');
+  const bj = JSON.parse(readFileSync(bf, 'utf8')); bj.at -= 1900; writeFileSync(bf, JSON.stringify(bj));
+  ok((await m('rvbatchpost', { ticket: b3.ticket, ...items([E5])[0] }))._status === 403 && G.puts.length === p0 + 3, 'a batch ticket over 30 minutes old: refused (14 Dec: 30 minutes, was 10)');
+  const b4 = await m('rvbatch', { items: items([E5]), approve: true, hold: true }); ok((await m('rvbatchstop', { ticket: b4.ticket })).ok && (await m('rvbatchpost', { ticket: b4.ticket, ...items([E5])[0] }))._status === 403, 'Stop tears the ticket up');
   G.reviews.find((x) => x.reviewId === 'R-E1').starRating = 'FOUR';   /* a stand-in for a review whose stars changed on Google since the list */
-  const b5 = await m('rvbatch', { items: items([E5]), approve: true });
+  const b5 = await m('rvbatch', { items: items([E5]), approve: true, hold: true });
   const st5 = spawnSync('php', [join(PRIV, 'gbp-reviews.php'), 'post', E5, 'x', '--stars=4'], { input: 'x', encoding: 'utf8', env: ENV });
   ok(/"why":"ticket"/.test(st5.stdout) && (await m('rvbatchstop', { ticket: b5.ticket })).ok, 'the server tool still wants a ticket with --stars');
   ok(readdirSync(join(RVD, 'tickets')).filter((f) => !f.startsWith('batch-')).length === 0, 'no single tickets left behind');
@@ -336,7 +337,7 @@ try {
   for (const [n, c] of [...TEAM2, ...OTHERS]) ok((await c('rvteam', { on: true }))._status === 403 && (await c('rvteam', { cap: 500 }))._status === 403, `${n} can’t turn it on or change the limit`);
   ok((await cc('rvteam'))._status === 403 && (await cc('rvteam', { on: true }))._status === 403, 'Claude Check can’t read or turn it on');
   const asT = dphp(['as', 'Test Admin', 'rvteam'], JSON.stringify({ on: true }));
-  ok(asT.status !== 0 && /never through J\.A\.R\.V\.I\.S\./.test(asT.stdout) && !existsSync(TEAMF), 'php desk.php as (J.A.R.V.I.S.): refused, the switch untouched');
+  ok(asT.status !== 0 && /never through J\.A\.R\.V\.I\.S\.|not one of the desk actions J\.A\.R\.V\.I\.S\. runs/.test(asT.stdout) && !existsSync(TEAMF), 'php desk.php as (J.A.R.V.I.S.): refused, the switch untouched');
   ok((await m('rvteam', { on: true }, { 'X-View-As': 'Test Seller' }))._status === 403 && (await m('rvteam', { on: true }, { 'X-View-As': 'Cammie' }))._status === 403 && !existsSync(TEAMF), 'Matthew while seeing someone else’s desk: refused');
   ok((await m('rvteam', { on: 'yes' }))._status === 400 && (await m('rvteam', { cap: 0 }))._status === 400 && (await m('rvteam', { cap: '9' }))._status === 400 && !existsSync(TEAMF), 'anything but true or false, or a limit outside 1-500: refused');
 
@@ -380,7 +381,7 @@ try {
   sw = await m('rvteam', { cap: day.posted + 1 }); ok(sw.ok && sw.day.left === 1 && JSON.parse(readFileSync(join(RVD, 'reviews-cap.json'), 'utf8')).cap === day.posted + 1, 'Matthew sets the limit (reviews-cap.json): 1 left');
   q = await m('rvbatch', { items: items([T2, T4]), approve: true });
   ok(!q.ok && q._status === 429 && /Only 1 left today/.test(q.error) && G.puts.length === pc, 'a batch bigger than what is left: refused, nothing posted');
-  const b6 = await m('rvbatch', { items: items([T2]), approve: true }); ok(b6.ok && b6.n === 1, 'a batch of what is left: its ticket');
+  const b6 = await m('rvbatch', { items: items([T2]), approve: true, hold: true }); ok(b6.ok && b6.n === 1, 'a batch of what is left: its ticket');
   await m('rvteam', { cap: day.posted });
   q = await m('rvbatchpost', { ticket: b6.ticket, ...items([T2])[0] });
   ok(!q.ok && q.why === 'cap' && q.stop && q.error === 'Daily limit reached (' + day.posted + '). The rest stay waiting for tomorrow.' && G.puts.length === pc && store().items[T2].state === 'waiting' && !existsSync(join(RVD, 'tickets', 'batch-' + b6.ticket + '.json')), 'the limit reached mid-batch: stops cleanly ("Daily limit reached (N). The rest stay waiting for tomorrow."), the ticket torn up, the rest waiting');
@@ -433,6 +434,89 @@ try {
   for (const [n, c] of [...TEAM2, ['Scott Wilson', SC]]) ok(!(await c('me')).tiles.some((t) => t.k === 'reviews') && await allRefused(c), `Off again: ${n} gets nothing`);
   ok(/"why":"ticket"/.test((await cli(['post', T6, ticket(T6, 'Thanks!', 'Cammie')], 'Thanks!')).out), 'Off again: the server tool refuses Cammie’s ticket');
   ok(errors.length === errs1, 'no page errors for the team' + (errors.length > errs1 ? ': ' + errors.slice(errs1).join(' | ') : ''));
+
+  /* 14 Dec 2026 (Matthew: "if i click send 75 do i need to stay on the page for all 75 to finish", then yes: move the batch to the server):
+     his one confirm writes the ticket and the SERVER posts them (php desk.php rvbatchrun, detached); the page only follows. */
+  console.log('The 5-star batch on the server (14 Dec)');
+  const SV = [...Array(15)].map((_, i) => ['R-S' + (i + 1), 'Sam' + (i + 1) + ' Sample', 'Great courts ' + (i + 1) + '.']);
+  SV.forEach(([id, who, words]) => G.reviews.push(rv(id, 'FIVE', words, who, { day: 9 })));
+  s = await cli(['sync', '--no-alert']); ok(s.j.ok && s.j.drafted === 15, 'fifteen more 5-star reviews read and drafted');
+  const SH = SV.map(([id]) => hid(id)), sItems = (ids) => ids.map((h) => ({ id: h, text: 'Thank you so much! See you soon! (' + h.slice(0, 6) + ')' }));
+  const bstat = (tk) => { try { return JSON.parse(readFileSync(join(RVD, 'tickets', 'bstat-' + tk + '.json'), 'utf8')); } catch { return null; } };
+  const tfile = (tk) => join(RVD, 'tickets', 'batch-' + tk + '.json');
+  const until = async (f, ms = 20000) => { for (let i = 0; i < ms; i += 100) { if (await f()) return true; await sleep(100); } return false; };
+  const dphpA = (args) => new Promise((res) => { const p = spawn('php', [join(WEB, 'api/desk.php'), ...args], { env: denv }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.on('close', (code) => res({ code, out })); });   /* async: the stand-ins live in this process */
+  const postedTo = (from, h) => G.puts.slice(from).filter((x) => x.status === 200 && x.path.endsWith('/reviews/' + SV[SH.indexOf(h)][0] + '/reply')).length;
+  await m('rvteam', { cap: 75 });
+  /* who: the same as the batch itself */
+  ok((await sl('rvbatchstatus', { ticket: 'a'.repeat(32) }))._status === 403 && (await cc('rvbatchstatus', { ticket: 'a'.repeat(32) }))._status === 403 && (await m('rvbatchstatus', { ticket: 'a'.repeat(32) }, { 'X-View-As': 'Test Seller' }))._status === 403, 'rvbatchstatus: a seller, Claude Check and X-View-As get 403');
+  const ass = dphp(['as', 'Test Admin', 'rvbatchstatus'], JSON.stringify({ ticket: 'a'.repeat(32) })); ok(ass.status !== 0 && /never through J\.A\.R\.V\.I\.S\.|not one of the desk actions J\.A\.R\.V\.I\.S\. runs/.test(ass.stdout), 'php desk.php as (J.A.R.V.I.S.): rvbatchstatus refused');
+  ok((await m('rvbatchstatus', { ticket: 'a'.repeat(32) }))._status === 404, 'a batch that is not his: 404');
+  /* A: it keeps going with no page at all */
+  let g0 = G.puts.length; const bA = await m('rvbatch', { items: sItems(SH.slice(0, 3)), approve: true });
+  ok(bA.ok && bA.server === true && bA.batch && bA.batch.state === 'running' && bA.batch.n === 3, 'his confirm: the ticket, and the server starts posting (running, 0 of 3)');
+  const tA = Date.now(); const goneA = await until(() => bstat(bA.ticket)?.state === 'done');
+  ok(goneA && G.puts.length === g0 + 3 && SH.slice(0, 3).every((h) => postedTo(g0, h) === 1) && G.puts.slice(g0).every((x, i) => x.comment === sItems([SH[i]])[0].text), `with no further request from the page, the server posted all 3, each once, its exact words, in order (${Date.now() - tA} ms)`);
+  const LGA = readFileSync(join(RVD, 'posts.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).slice(-3);
+  ok(LGA.every((x) => x.ok && x.by === 'Test Admin' && x.batch === true && x.stars === 5) && !existsSync(tfile(bA.ticket)) && SH.slice(0, 3).every((h) => store().items[h].state === 'posted'), 'posts.jsonl: logged as before (his name, batch); the ticket is gone');
+  const tsA = (LGA[2].at - LGA[0].at); ok(tsA >= 1, `paced: about one a second (${tsA} s from the first to the third)`);
+  let st = await m('rvbatchstatus', { ticket: bA.ticket }); ok(st.ok && st.batch.state === 'done' && st.batch.posted === 3 && st.batch.left === 0 && st.day && st.day.posted > 0, 'rvbatchstatus: done, 3 posted');
+  let lst = await m('rvlist'); ok(lst.batch && lst.batch.ticket === bA.ticket && lst.batch.state === 'done' && (await cc('rvlist')).batch === undefined, 'rvlist carries his last batch (just ended); Claude Check gets none');
+  /* B: Stop halts it */
+  G.delay = 900; g0 = G.puts.length; const bB = await m('rvbatch', { items: sItems(SH.slice(3, 7)), approve: true });
+  ok(bB.ok && (await m('rvbatch', { items: sItems([SH[14]]), approve: true }))._status === 409, 'one batch at a time: a second Post while it runs is refused (409)');
+  await until(() => G.puts.length >= g0 + 1, 10000);
+  const sp = await m('rvbatchstop', { ticket: bB.ticket }); const gS = G.puts.length;
+  ok(sp.ok && !existsSync(tfile(bB.ticket)), 'Stop: the ticket is torn up');
+  ok(await until(async () => (await m('rvbatchstatus', { ticket: bB.ticket })).batch.state === 'stopped', 10000), 'the worker sees it before the next one and ends: stopped');
+  await sleep(3000); G.delay = 0;
+  st = (await m('rvbatchstatus', { ticket: bB.ticket })).batch;
+  ok(G.puts.length <= gS + 1 && G.puts.length - g0 < 4 && st.posted === G.puts.length - g0 && st.posted + (st.left) === 4 && SH.slice(3, 7).filter((h) => store().items[h].state === 'waiting').length === 4 - st.posted, `after Stop nothing more went (${st.posted} posted, ${st.left} still waiting)`);
+  /* C: the daily limit stops the worker cleanly */
+  g0 = G.puts.length; const bC = await m('rvbatch', { items: sItems(SH.slice(7, 9)), approve: true, hold: true });
+  const today = (await m('rvlist')).day; await m('rvteam', { cap: today.posted + 1 });   /* the limit lowered after his confirm: 1 left */
+  writeFileSync(join(RVD, 'tickets', 'bstat-' + bC.ticket + '.json'), JSON.stringify({ by: 'Test Admin', at: Math.floor(Date.now() / 1000), n: 2, order: SH.slice(7, 9), res: {}, state: 'running', beat: Math.floor(Date.now() / 1000), kick: Math.floor(Date.now() / 1000) }));
+  { const t = JSON.parse(readFileSync(tfile(bC.ticket), 'utf8')); ok(t.texts[SH[7]] === sItems([SH[7]])[0].text && t.order.join() === SH.slice(7, 9).join() && t.by === 'Test Admin', 'the ticket carries the exact words and their order for the server'); }
+  await dphpA(['rvbatchrun', bC.ticket]);
+  st = bstat(bC.ticket);
+  ok(st.state === 'cap' && G.puts.length === g0 + 1 && postedTo(g0, SH[7]) === 1 && store().items[SH[8]].state === 'waiting' && !existsSync(tfile(bC.ticket)) && /Daily limit reached/.test(st.error), 'the limit reached mid-batch: the server posts what is left today (1), stops cleanly, the rest wait');
+  await m('rvteam', { cap: 75 });
+  /* D: two workers on one batch: still each once */
+  g0 = G.puts.length; const bD = await m('rvbatch', { items: sItems(SH.slice(9, 11)), approve: true, hold: true });
+  writeFileSync(join(RVD, 'tickets', 'bstat-' + bD.ticket + '.json'), JSON.stringify({ by: 'Test Admin', at: Math.floor(Date.now() / 1000), n: 2, order: SH.slice(9, 11), res: {}, state: 'running', beat: Math.floor(Date.now() / 1000), kick: Math.floor(Date.now() / 1000) }));
+  G.delay = 300; await Promise.all([dphpA(['rvbatchrun', bD.ticket]), dphpA(['rvbatchrun', bD.ticket]), dphpA(['rvbatchrun', bD.ticket])]); G.delay = 0;
+  ok(G.puts.length === g0 + 2 && postedTo(g0, SH[9]) === 1 && postedTo(g0, SH[10]) === 1 && bstat(bD.ticket).state === 'done', 'the worker started three times at once: each reply posted exactly once (the lock, and each review once on the ticket)');
+  await dphpA(['rvbatchrun', bD.ticket]); ok(G.puts.length === g0 + 2, 'and once more after it ended: nothing');
+  /* E: a worker that died is started again from the page's check */
+  g0 = G.puts.length; const bE = await m('rvbatch', { items: sItems([SH[11]]), approve: true, hold: true }); const old = Math.floor(Date.now() / 1000) - 60;
+  writeFileSync(join(RVD, 'tickets', 'bstat-' + bE.ticket + '.json'), JSON.stringify({ by: 'Test Admin', at: old + 30, n: 1, order: [SH[11]], res: {}, state: 'running', beat: old, kick: old }));
+  st = (await m('rvbatchstatus', { ticket: bE.ticket })).batch;
+  ok(st.state === 'running' && await until(() => bstat(bE.ticket)?.state === 'done', 10000) && G.puts.length === g0 + 1 && postedTo(g0, SH[11]) === 1, 'a batch whose worker is gone: the next check starts it again, and it finishes (once)');
+  /* F: a ticket not in his name: the worker posts nothing */
+  g0 = G.puts.length; const bF = await m('rvbatch', { items: sItems([SH[12]]), approve: true, hold: true });
+  { const t = JSON.parse(readFileSync(tfile(bF.ticket), 'utf8')); t.by = 'Test Seller'; writeFileSync(tfile(bF.ticket), JSON.stringify(t)); }
+  writeFileSync(join(RVD, 'tickets', 'bstat-' + bF.ticket + '.json'), JSON.stringify({ by: 'Test Seller', at: Math.floor(Date.now() / 1000), n: 1, order: [SH[12]], res: {}, state: 'running', beat: 0, kick: 0 }));
+  await dphpA(['rvbatchrun', bF.ticket]);
+  ok(G.puts.length === g0 && bstat(bF.ticket).state === 'stopped' && !existsSync(tfile(bF.ticket)) && store().items[SH[12]].state === 'waiting', 'a batch ticket in anyone else’s name: the worker posts nothing and tears it up');
+  /* G: the page: Post, leave, come back to "Posting: x of N", then Done */
+  const errs2 = errors.length;
+  await send('Page.navigate', { url: ORIGIN + '/reviews/#five' });
+  await waitFor(`!!document.querySelector('#batch .brow')&&!document.getElementById('bgo').disabled`, 'the batch view (server batch)');
+  const pick = [SH[12], SH[13], SH[14]];
+  ok(await js(`(()=>{document.getElementById('buntick').click();const w=${JSON.stringify(pick)};let k=0;document.querySelectorAll('#batch .brow').forEach(r=>{if(w.includes(r.getAttribute('data-id'))){const c=r.querySelector('input');c.checked=true;c.dispatchEvent(new Event('change'));k++}});return k===3&&document.getElementById('bgo').textContent==='Post 3 ticked replies'})()`), 'three ticked');
+  G.delay = 2000; g0 = G.puts.length; const d3 = dialogs.length;
+  await js(`document.getElementById('bgo').click()`);
+  await waitFor(`/^Posting: \\d of 3\\./.test(document.getElementById('bmsg').textContent)&&!document.getElementById('bstop').hidden`, 'Posting: x of 3 on the page');
+  ok(/The server posts them, so you can leave this page\.$/.test(dialogs[d3] || ''), 'the confirm says the server posts them and he can leave');
+  await shot('reviews-batch-server.png');
+  await send('Page.navigate', { url: ORIGIN + '/home/' }); await sleep(1200);
+  await send('Page.navigate', { url: ORIGIN + '/reviews/' });
+  await waitFor(`!!document.getElementById('bjob')&&/^Posting the 5-star batch: \\d of 3\\./.test(document.getElementById('bjob').textContent)`, 'back on the page: Posting the 5-star batch: x of 3');
+  ok(await js(`document.getElementById('tab-five').getAttribute('aria-selected')==='true'&&/^Posting: \\d of 3\\./.test(document.getElementById('bmsg').textContent)&&document.getElementById('bgo').disabled&&[...document.querySelectorAll('#batch .brow')].filter(r=>r.querySelector('input').checked).every(r=>${JSON.stringify(pick)}.includes(r.getAttribute('data-id')))`), 'came back: the batch view, "Posting: x of 3", only its own rows ticked, Post off while it runs');
+  await shot('reviews-batch-server-back.png');
+  await waitFor(`/^Done\\. 3 posted\\./.test(document.getElementById('bmsg').textContent)`, 'Done. 3 posted.', 30000); G.delay = 0;
+  ok(G.puts.length === g0 + 3 && pick.every((h) => postedTo(g0, h) === 1) && await js(`!document.getElementById('bjob').textContent&&document.getElementById('bstop').hidden`), 'all 3 posted once while the page was away and back');
+  ok(errors.length === errs2, 'no page errors on the server batch' + (errors.length > errs2 ? ': ' + errors.slice(errs2).join(' | ') : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {
   try { ws && ws.close(); } catch {} try { chrome && chrome.kill(); } catch {} try { server && server.kill(); } catch {}

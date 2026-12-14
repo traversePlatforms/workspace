@@ -23,6 +23,7 @@ For Matthew only. The **5-star batch** tab lists every 5-star review waiting for
 1. Read them. Change any box (it saves when you leave it). **Untick all** and **Tick all** set every tick at once.
 2. Untick any you don't want to post.
 3. Tap **Post N ticked replies** and confirm. They post one after the other. If Google refuses one, it stops there and the rest stay waiting.
+4. The server posts them, so you can leave the page. Come back any time to see "Posting: x of N", or tap **Stop**.
 
 ![The 5-star batch: 1 Untick all and Tick all, 2 a tick per reply, 3 Post the ticked replies.](shots/r2-batch.png)
 

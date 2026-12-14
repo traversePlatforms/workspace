@@ -414,6 +414,10 @@ if (PHP_SAPI === 'cli') {
         echo json_encode($r), "\n"; exit(isset($r['error']) ? 1 : 0); }
     if ($cmd === 'autoclose') { $sl = getenv('DESK_AC_SLEEP'); $r = acRun(!in_array('--no-qb', $argv, true), $sl !== false && $sl !== '' ? (int) $sl : 75);
         if (!in_array('--quiet', $argv, true) || $r['welcome'] || $r['agree'] || $r['stop'] || $r['errors']) echo (in_array('--quiet', $argv, true) ? date('Y-m-d H:i') . ' ' : ''), json_encode($r), "\n"; exit(0); }
+    /* 14 Dec 2026 (Matthew: "if i click send 75 do i need to stay on the page for all 75 to finish", then yes: the batch on the server): the
+       5-star batch's worker, php desk.php rvbatchrun <ticket>. Started by his Post tap (desk-reviews.php rvBatchKick); it only runs a batch
+       ticket his own confirm wrote, one worker per batch (its lock), and posts nothing a batch ticket does not allow (rvBatchRun) */
+    if ($cmd === 'rvbatchrun') exit(rvBatchRun($name));
     /* who makes proposals (2026-12-08): php desk.php propmake "Name" on|off (More has the same switch) */
     if ($cmd === 'propmake' && $name !== '' && in_array($argv[3] ?? '', ['on', 'off'], true)) {
         $who = null; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0) $who = (string) $a['name'];
