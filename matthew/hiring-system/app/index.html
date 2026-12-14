@@ -83,6 +83,11 @@ body.demo .modal>.card{overflow:hidden}
 input:not([type=checkbox]):not([type=radio]),select,header select{min-height:42px}a.tel{display:inline-flex;align-items:center;min-height:40px}a.small{display:inline-block;padding:10px 0}
 .qn button{min-height:40px;padding:4px 12px}.qn{gap:6px}.stars button{min-height:40px;min-width:36px}a[data-open]{display:inline-block;padding:10px 0}}
 @media (max-width:560px){.row>span:not(.row){flex-shrink:1;min-width:0}}
+/* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): on a touch screen a tick box's
+   whole line is 40px to tap, the report's Download CSV link too, and boxes use 16px type so an iPhone does not zoom in when one is tapped */
+@media (pointer:coarse){label.row:has(>input[type=checkbox]){min-height:40px;align-items:center}label.row>input[type=checkbox]{width:20px;height:20px}
+a[href*="csv=1"]{display:inline-flex;align-items:center;min-height:40px}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}}
 /* 12 Dec 2026: the Traverse homes' Home button (shared/tools/home-btn.mjs) */
 /* tv-home-btn */
 a.tv-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#13294b;color:#fff;border:1.5px solid #d6400c;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
