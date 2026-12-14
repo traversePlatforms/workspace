@@ -42,9 +42,9 @@
   }
   function drawList() {
     var c = L.can, h = head('Ads · ' + X.client.name);
-    h += '<div class="box"><h3>Monthly cap</h3><p style="margin:0">' + money(L.cap) + ' a month' + (L.capSet ? ' <small class="empty">(set by ' + esc(L.capBy) + ', ' + esc(X.when(L.capAt)) + ')</small>' : ' <small class="empty">(the starting figure; Matthew sets his own)</small>') + '</p>'
-      + '<p class="empty" style="margin:4px 0 0">In ' + esc(L.month) + ' the running ads could spend up to <b>' + money(L.monthMost) + '</b>. Start and budget raises that would pass the cap are refused.</p>'
-      + (c.start ? '<div class="acts"><input type="text" inputmode="decimal" id="capv" aria-label="Monthly cap in dollars" style="max-width:140px" value="' + (L.cap / 100) + '"><button class="btn small ghost" id="capgo">Set the cap</button></div>' : '<p class="empty" style="margin:4px 0 0">Only Matthew can start an ad, raise a budget or change the cap.</p>') + '</div>';
+    /* 14 Dec (Matthew: "We dont need to set a cap for peak. When we make the ad through the post calendar we will see the monthly weekly or daily budget"): no cap box; what the running ads could spend this month stays */
+    h += '<div class="box"><h3>Spending this month</h3><p class="empty" style="margin:0">In ' + esc(L.month) + ' the running ads could spend up to <b>' + money(L.monthMost) + '</b>.' + (L.cap > 0 ? ' Monthly cap ' + money(L.cap) + '.' : '') + '</p>'
+      + (c.start ? '' : '<p class="empty" style="margin:4px 0 0">Only Matthew can start an ad or raise a budget.</p>') + '</div>';
     if (!L.token) h += '<div class="bad">The ads connection isn\'t on the server yet, so nothing can be sent to Meta. Drafts can still be written.</div>';
     if (c.make) h += '<div class="acts" style="margin:0 0 10px"><button class="btn" id="adnew">+ New ad</button><button class="btn ghost" id="adref">Refresh numbers</button></div>';
     else h += '<div class="acts" style="margin:0 0 10px"><button class="btn ghost" id="adref">Refresh numbers</button></div>';
@@ -113,7 +113,7 @@
     if ($('adpause')) $('adpause').onclick = function () { var b = this; if (!confirm('Pause "' + a.name + '"? It stops spending now. Only Matthew can start it again.')) return; b.disabled = true; X.api('adpause', { id: id }).then(function (j) { return done(j, 'Paused.'); }).catch(err(b)); };
     if ($('adstart')) $('adstart').onclick = function () { startConfirm(a); };
     if ($('bgo')) {
-      var tot = function () { var dv = parseFloat($('bdaily').value) || 0, n = days(a.start, $('bend').value); $('btot').textContent = n > 0 ? '$' + dv + ' × ' + n + ' days = at most ' + money(Math.round(dv * 100) * n) : ''; };
+      var tot = function () { var dv = parseFloat($('bdaily').value) || 0, n = days(a.start, $('bend').value); $('btot').textContent = n > 0 ? '$' + dv + ' a day (about ' + money(Math.round(dv * 100) * 7) + ' a week, ' + money(Math.round(dv * 30.4) * 100) + ' a month) × ' + n + ' days = at most ' + money(Math.round(dv * 100) * n) : ''; };
       $('bdaily').oninput = tot; $('bend').oninput = tot; tot();
       $('bgo').onclick = function () { var b = this, dv = parseFloat($('bdaily').value); if (!confirm('Change "' + a.name + '" to $' + dv + ' a day until ' + dlabel($('bend').value) + '? ' + $('btot').textContent + '.')) return; b.disabled = true; X.api('adbudget', { id: id, daily: dv, end: $('bend').value }).then(function (j) { return done(j, 'Budget saved.'); }).catch(err(b)); };
     }
@@ -121,7 +121,7 @@
   function startConfirm(a) {
     var others = L.monthMost, d = document.createElement('div'); d.className = 'adconf'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'adcft');
     d.innerHTML = '<div class="box"><h3 id="adcft">Start spending on "' + esc(a.name) + '"?</h3><p style="margin:0">' + money(a.daily) + ' a day × ' + a.days + ' days, ' + esc(dlabel(a.start)) + ' to ' + esc(dlabel(a.end)) + '.</p>'
-      + '<p class="big">The most it can spend: ' + money(a.most) + '</p><p class="empty" style="margin:0 0 8px">Meta can go a little over the daily budget on a busy day, not over the week\'s total. Monthly cap ' + money(L.cap) + '; the running ads could already spend up to ' + money(others) + ' in ' + esc(L.month) + '.'
+      + '<p class="big">The most it can spend: ' + money(a.most) + '</p><p class="empty" style="margin:0 0 8px">' + money(a.daily) + ' a day is about ' + money(a.daily * 7) + ' a week and ' + money(Math.round(a.daily * 30.4 / 100) * 100) + ' a month. Meta can go a little over the daily budget on a busy day, not over the week\'s total. The running ads could already spend up to ' + money(others) + ' in ' + esc(L.month) + (L.cap > 0 ? ' (monthly cap ' + money(L.cap) + ')' : '') + '.'
       + (a.review && a.review.state === 'review' ? ' Meta is still reviewing it: it starts once approved.' : a.review && a.review.state === 'notyet' ? ' Meta reviews it once you start it (usually within a day); it runs once approved.' : '') + '</p>'
       + '<label class="f" for="adsaid">Your words <small>(optional, kept in the log)</small></label><input type="text" id="adsaid" maxlength="300">'
       + '<div class="acts"><button class="btn flag" id="adcfgo">Start spending</button><button class="btn ghost" id="adcfno">Cancel</button></div></div>';
@@ -178,7 +178,7 @@
       presetOn = {}; el().querySelectorAll('[data-pp]').forEach(function (c) { if (c.checked) presetOn[c.getAttribute('data-pp')] = +el().querySelector('[data-pr="' + c.getAttribute('data-pp') + '"]').value; });
       el().querySelectorAll('[data-cr]').forEach(function (s) { custom[+s.getAttribute('data-cr')].radius = +s.value; });
     }
-    function total() { read(); var n = days(F.start, F.end), t = document.getElementById('ftot'); t.textContent = F.daily > 0 && n > 0 ? '$' + (F.daily / 100) + ' a day × ' + n + ' days = at most ' + money(F.daily * n) : 'Type a daily budget and pick the dates.'; }
+    function total() { read(); var n = days(F.start, F.end), t = document.getElementById('ftot'); t.textContent = F.daily > 0 && n > 0 ? '$' + (F.daily / 100) + ' a day (about ' + money(F.daily * 7) + ' a week, ' + money(Math.round(F.daily * 30.4 / 100) * 100) + ' a month) × ' + n + ' days = at most ' + money(F.daily * n) : 'Type a daily budget and pick the dates.'; }
     var tmr = null;
     function search(input, box, action, pick) {
       input.oninput = function () { clearTimeout(tmr); var q = input.value.trim(); if (q.length < 2) { box.innerHTML = ''; return; }

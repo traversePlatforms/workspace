@@ -36,7 +36,7 @@ const PC_AD_PLACES = [   /* the Golden Ring ad's four places (25 Nov 2026, Matth
 const PC_AD_CTAS = ['LEARN_MORE' => 'Learn more', 'SIGN_UP' => 'Sign up', 'BOOK_TRAVEL' => 'Book now', 'CONTACT_US' => 'Contact us', 'BUY_TICKETS' => 'Get tickets', 'SHOP_NOW' => 'Shop now'];
 const PC_AD_GOALS = ['lpv' => ['LANDING_PAGE_VIEWS', 'Landing page views'], 'clicks' => ['LINK_CLICKS', 'Link clicks']];
 const PC_AD_INTERESTS = [['id' => '6003446666731', 'name' => 'Pickleball']];   /* the one offered without a search */
-const PC_AD_CAP_DEFAULT = 30000;   /* $300 a month, in cents: a placeholder until Matthew sets his own */
+const PC_AD_CAP_DEFAULT = 0;   /* no cap (Matthew 14 Dec: "We dont need to set a cap for peak. When we make the ad through the post calendar we will see the monthly weekly or daily budget"); 0 = off */
 const PC_AD_DAILY_MAX = 50000;     /* $500 a day: a typo guard, not a plan */
 const PC_AD_DAYS_MAX = 120;
 const PC_AD_SYNC_PAGE = 120;       /* the Ads screen reads Meta at most this often */
@@ -130,7 +130,8 @@ function pcAdMonthMost(array $ad, string $ym, ?string $from = null): int {
 }
 /** null when $cand (running from $from) fits under the cap with every other running ad; else the refusal in plain words */
 function pcAdCapCheck(array $A, array $cand): ?string {
-    $cap = pcAdSettings()['cap']; $from = max((string) $cand['start'], pcAdToday());
+    $cap = pcAdSettings()['cap']; if ($cap <= 0) return null;   /* no cap set: nothing to check */
+    $from = max((string) $cand['start'], pcAdToday());
     foreach (pcAdMonths($from, (string) $cand['end']) as $ym) {
         $mine = pcAdMonthMost($cand, $ym, $from); $others = 0; $names = [];
         foreach ((array) $A['ads'] as $x) if ($x['id'] !== $cand['id'] && ($x['state'] ?? '') === 'active') { $n = pcAdMonthMost($x, $ym); if ($n > 0) { $others += $n; $names[] = $x['name'] . ' ' . pcMoney($n); } }

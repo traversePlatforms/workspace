@@ -160,18 +160,17 @@ Peak's calendar can also run a post as a paid Facebook and Instagram ad. Nothing
 
 **Ads** lists every ad with its status: Draft, Paused, In review, Active, Rejected (with Meta's reason) or Ended. The filter shows Running, Paused, Drafts or Ended. Open one to see its numbers from Meta: spent, reach, impressions, link clicks, landing page views, CTR and cost per click, with the time they were read.
 
-![Phone: the Ads list and the monthly cap.](shots/ads-list.png)
+![Phone: the Ads list.](shots/ads-list.png)
 
 ![Phone: an ad's numbers.](shots/ads-results.png)
 
-> Only Matthew can start an ad, start it again after a pause, change its budget or end date, or change the monthly cap. He sees the daily amount, the days and the most it can spend before it starts.
+> Only Matthew can start an ad, start it again after a pause, or change its budget or end date. He sees the daily amount, about how much that is a week and a month, the days and the most it can spend before it starts.
 
 ![Phone: 1 Start spending (Matthew only).](shots/ads-start.png)
 
 ![Phone: 1 the confirm, with the most it can spend.](shots/ads-confirm.png)
 
 - **Pause** stops spending at once. Matthew and the club's approver can pause.
-- The **monthly cap** (starts at $300) is checked on every start and budget change: if the running ads could spend more than the cap in a month, it is refused.
 
 ![Phone: 1 Pause, on a running ad.](shots/ads-pause.png)
 

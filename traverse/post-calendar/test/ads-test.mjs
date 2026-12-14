@@ -122,7 +122,7 @@ try {
   const pd = await call('matthew', 'data', undefined, '&client=peak'); ok(pd.clients[0].ads === true, 'Peak\'s client says ads are on');
 
   /* ---- the list, the searches ---- */
-  let L = await call('viewer', 'ads'); ok(L.ok && L.ads.length === 0 && L.cap === 30000 && !L.capSet && !L.can.make && !L.can.start && !L.can.pause, 'a viewer sees the (empty) Ads list, the $300 default cap, and can do nothing');
+  let L = await call('viewer', 'ads'); ok(L.ok && L.ads.length === 0 && L.cap === 0 && !L.capSet && !L.can.make && !L.can.start && !L.can.pause, 'a viewer sees the (empty) Ads list, no cap (Matthew 14 Dec: no cap for Peak), and can do nothing');
   L = await call('matthew', 'ads'); ok(L.can.make && L.can.start && L.can.pause && L.places.cos.name === 'Colorado Springs' && L.ctas.LEARN_MORE, 'Matthew can make, start and pause; the four preset places and the buttons are offered');
   L = await call('cammie', 'ads'); ok(L.can.make && !L.can.start && L.can.pause, 'Cammie can make and pause, not start');
   L = await call('home', 'ads'); ok(L.can.make && !L.can.start && L.can.pause, 'Cammie from the Peak home screen: same');
@@ -191,6 +191,7 @@ try {
 
   /* ---- the cap ---- */
   ok((await call('matthew', 'adstart', { id: A1.id, confirm: conf })).ok, 'Matthew starts it again');
+  ok((await call('matthew', 'adcap', { cap: 300 })).ok, 'a cap can still be set on the server (no longer in the page)');
   const a2 = await call('cammie', 'adsave', form({ daily: 25, start: day(1), end: day(20), headline: 'Second ad', send: true })); ok(a2.ok && a2.ad.state === 'built', 'a second ad is made, paused');
   calls = [];
   const s2 = await call('matthew', 'adstart', { id: a2.ad.id, confirm: { daily: a2.ad.daily, days: a2.ad.days, most: a2.ad.most } });

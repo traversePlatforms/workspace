@@ -84,7 +84,7 @@ try {
     await signIn('M');
     await c.tap(`document.getElementById('adsbtn')`, 1500); await c.waitFor(`!!document.querySelector('#adsheet .adcard')`, 'ads list');
     ok(await c.js(`document.querySelectorAll('#adsheet .adcard').length`) === (tag === 'phone' ? 3 : 4), tag + ': the Ads list shows every ad (three, then the one the phone run made)');
-    ok(await c.js(`!!document.getElementById('capgo')`), tag + ': Matthew sees Set the cap');
+    ok(!(await c.js(`!!document.getElementById('capgo')`)) && /Spending this month/.test(await c.js(`document.body.textContent`)), tag + ': no cap box (Matthew 14 Dec), Spending this month instead');
     await fits(tag + ' list'); await big(`document.querySelector('#adsheet .adcard')`, tag + ': an ad in the list');
     if (tag === 'phone') await c.shot('ads-list.png', { maxW: 780, scroll: false });
     else await c.shot('ads-list-tablet.png', { maxW: 1100, scroll: false });
@@ -105,7 +105,7 @@ try {
     if (tag === 'phone') await pos(`document.querySelector('#adsheet .box')`).then(() => c.shot('ads-start.png', { maxW: 780, scroll: false, area: `[...document.querySelectorAll('#adsheet .box')].slice(0, 1)`, marks: [{ el: `document.getElementById('adstart')`, n: 1, pad: 2 }] }));
     await c.tap(`document.getElementById('adstart')`, 600);
     const conf = await c.js(`(()=>{const d=document.querySelector('.adconf');return d?d.textContent:''})()`);
-    ok(/\$10 a day × 14 days/.test(conf) && /most it can spend: \$140/.test(conf) && /cap \$300/.test(conf), tag + ': the confirm shows the daily amount, the days, the most it can spend and the cap: ' + conf.slice(0, 160));
+    ok(/\$10 a day × 14 days/.test(conf) && /most it can spend: \$140/.test(conf) && /about \$70 a week and \$304 a month/.test(conf), tag + ': the confirm shows the daily amount, a week, a month, the days and the most it can spend: ' + conf.slice(0, 160));
     await fits(tag + ' confirm');
     if (tag === 'phone') await c.shot('ads-confirm.png', { maxW: 780, area: `document.querySelector('.adconf .box')`, marks: [{ el: `document.getElementById('adcfgo')`, n: 1, pad: 2 }] });
     await c.tap(`document.getElementById('adcfno')`, 400); ok(!(await c.js(`!!document.querySelector('.adconf')`)), tag + ': Cancel closes it and nothing starts');
@@ -126,7 +126,7 @@ try {
     await c.tap(`document.getElementById('runad')`, 1500); await c.waitFor(`!!document.getElementById('ftext')`, 'the ad form');
     ok(await c.js(`/Friday night open play/.test(document.getElementById('ftext').value)&&document.getElementById('flink').value==='https://example.com/open-play'&&!!document.querySelector('#adsheet .adpv img')`), tag + ': the form starts from the post\'s words, link and picture');
     await c.js(`(()=>{document.getElementById('fhead').value='Friday open play';document.getElementById('fdaily').value='12';document.getElementById('fdaily').dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
-    ok(/\$12 a day × 14 days = at most \$168/.test(await c.js(`document.getElementById('ftot').textContent`)), tag + ': the form shows the most it can spend as you type');
+    ok(/\$12 a day \(about \$84 a week, \$365 a month\) × 14 days = at most \$168/.test(await c.js(`document.getElementById('ftot').textContent`)), tag + ': the form shows the most it can spend as you type');
     await c.js(`(()=>{const i=document.getElementById('fcity');i.value='Boulder';i.dispatchEvent(new Event('input'));return 1})()`); await c.waitFor(`!!document.querySelector('#fcityhits [data-hit]')`, 'city search');
     await c.tap(`document.querySelector('#fcityhits [data-hit]')`, 500);
     ok(/Boulder, Colorado/.test(await c.js(`document.querySelector('.adplaces').textContent`)), tag + ': a city from the search is added with its miles');
