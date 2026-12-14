@@ -259,6 +259,10 @@ build|guide` (the only tools the build session has). Only `PC_OB_APPS` (peak) ha
   again keep it). The Peak desk's Design studio reads the guide and the kit on every J.A.R.V.I.S. design (assistant-private/design-chat.php)
   and says "following Cammie's brand guide". Peak's Emails app redrafts every email to it once per sha (outbox `auto/public/brand.php`,
   started by `tools/peak-golive-watch.sh`, which now keeps running after going live for this one check).
+- **Peak's tagline (14 Dec 2026, Matthew: "the new tagline for peak is Learn. Play. CONNECT. Belong."):** set by Peak, not an
+  interview answer: `PC_OB_TAGLINES` in onboard.php puts it in the kit (`tagline`, outside the sha, so it never starts a redraft) and in the
+  guide's standing rules; the build prompt and the Design studio say to write it exactly so. The designed card (`tools/peak-card/`) now
+  shows the Fit logo with the tagline set in type, CONNECT in cyan, because Peak's own Slogan logo file has it in all capitals.
 
 ## Designed cards: Change photo, and photos on a change request (19 Nov 2026)
 

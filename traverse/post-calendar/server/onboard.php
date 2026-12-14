@@ -313,6 +313,7 @@ function pcObGuideMd(array $A, string $company, array $plan): string {
     $L[] = '- Where: ' . implode(' and ', array_map(fn($t) => $t === 'fb' ? 'Facebook' : 'Instagram', $plan['targets']));
     foreach ($plan['notes'] as $n) $L[] = '- ' . $n;
     $L[] = ''; $L[] = '## Standing rules (Matthew)'; $L[] = '';
+    if (pcObTagline() !== '') $L[] = '- Tagline: ' . pcObTagline() . ' Write it exactly so (CONNECT in capitals, the other words as shown, all four in this order), never shortened or all capitals.';
     $L[] = '- Real photos only (hers, or Peak\'s own from the Peak Drive), or designed cards in Peak\'s colours. Never AI-made pictures: no AI people, courts or scenes.';
     $L[] = '- Every post is a draft until she approves it. Nothing is published, scheduled out or sent from a draft.';
     $L[] = '- No invented facts: no prices, dates, names, scores or numbers she did not give. Where a fact is missing, write around it or leave a [bracketed] gap for her.';
@@ -324,6 +325,9 @@ function pcObGuideMd(array $A, string $company, array $plan): string {
    answers, nothing invented. brand-guide.md stays the whole guide; this is the part a tool needs as data. sha = her answers' fingerprint, so
    an app can tell when she changed her answers and finished again. */
 const PC_OB_FONTS = ['Golos Text', 'Inter', 'Montserrat', 'Bebas Neue', 'Great Vibes', 'Cormorant Garamond'];   /* the fonts the Design studio has */
+const PC_OB_TAGLINES = ['peak' => 'Learn. Play. CONNECT. Belong.'];   /* 14 Dec 2026 (Matthew: "the new tagline for peak is Learn. Play. CONNECT. Belong."): set by Peak, not an interview answer, so it is outside the sha */
+/** the company's tagline as it must be written, or '' */
+function pcObTagline(): string { return PC_OB_TAGLINES[PC_COMPANY] ?? ''; }
 function pcObKit(array $A, string $company): array {
     $say = fn(string $q, string $k = 'a') => pcObSay($A, $q, $k);
     $look = pcObOwn($A, 'q16', 'look') . ' ' . pcObOwn($A, 'q16', 'logo') . ' ' . pcObOwn($A, 'q21');
@@ -336,7 +340,7 @@ function pcObKit(array $A, string $company): array {
         'words' => ['love' => $say('q11', 'love'), 'never' => $say('q11', 'never')], 'captions' => $caps,
         'audience' => $say('q5'), 'action' => $say('q6'), 'oneThing' => $say('q7'),
         'look' => ['logo' => $say('q16', 'logo'), 'style' => $say('q16', 'look'), 'colours' => $hex, 'fonts' => $fonts, 'prefer' => $say('q15')],
-        'photos' => ['who' => $say('q17'), 'likes' => $notes('q13'), 'dislikes' => $notes('q14')], 'offLimits' => $say('q20'), 'anythingElse' => $say('q21'),
+        'photos' => ['who' => $say('q17'), 'likes' => $notes('q13'), 'dislikes' => $notes('q14')], 'offLimits' => $say('q20'), 'anythingElse' => $say('q21'), 'tagline' => pcObTagline(),
         'rules' => ['Real photos only (hers or Peak\'s own); never AI-made pictures.', 'No invented facts: no prices, dates, names or numbers she did not give; a missing fact stays a [bracketed] gap.']];
 }
 /** finish: the guide and plan written (live: brand/; preview: brand-preview/). Returns [guide, plan, first time?] */

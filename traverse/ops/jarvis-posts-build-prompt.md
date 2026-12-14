@@ -47,6 +47,8 @@ skip that slot and say so in your note.
 Write only what the guide or the plan says. Never invent a price, time, place, name, score, number, prize, sponsor or promise. If a post
 needs a fact you don't have, write around it, or leave a short [bracketed gap] for them and say so in the note. Don't name a sponsor
 unless the guide names one. Dates in posts: only the event dates they gave.
+Peak's tagline (14 Dec 2026) is **Learn. Play. CONNECT. Belong.** If a post or card uses it, write it exactly so: CONNECT in capitals,
+the other three words as shown, all four in this order, never shortened and never all capitals.
 
 ## Never
 

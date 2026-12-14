@@ -14,7 +14,7 @@ NAVY = '#1F3D67'; CYAN = '#23C5E2'; INK = '#231F20'; BG = '#F3F5F7'; MUTED = '#5
 F = "Inter, 'Segoe UI', Arial, Helvetica, sans-serif"; HF = "'Golos Text', 'Segoe UI', Arial, Helvetica, sans-serif"
 LOGO_BLACK = 'https://traverseplatforms.com/outbox-092b0f/auto/a.php?w=peak&amp;f=peak-logo-fit-black.png'
 LOGO_WHITE = 'https://peakpickleball.us/[IMAGE: Peak logo, Logo Fit White, on solid navy #1F3D67 (not transparent), 480 x 46 px shown at 240 x 23]'
-TAG = 'Learn. Play. Connect. Belong.'; SIGN = '— The Peak Pickleball Team'
+TAG = 'Learn. Play. CONNECT. Belong.'; SIGN = '— The Peak Pickleball Team'
 ADDR = 'Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725'
 
 def esc(t): return html.escape(t, quote=False)
@@ -109,7 +109,7 @@ def card(e):
         '<tr><td style="padding:0;line-height:0;font-size:0">%s</td></tr>' % img(hk, 600, 320, IMG[hk][0].split(',')[0]),
         '<tr><td align="center" bgcolor="%s" style="background:%s;padding:28px 30px 30px"><p style="margin:0;font:700 13px/1.4 %s;letter-spacing:3px;color:%s">%s</p><h1 style="margin:10px 0 0;font:900 32px/1.12 %s;color:#FFFFFF;letter-spacing:.5px">%s</h1></td></tr>' % (NAVY, NAVY, F, CYAN, esc(eb), HF, esc(hl)),
         '<tr><td style="background:#FFFFFF;padding:30px 34px 10px">\n%s\n<p style="margin:16px 0 0;font:700 16px/1.5 %s;color:%s">%s</p></td></tr>' % (blocks_html(e['body'], True), F, INK, SIGN.replace('— ', '')),
-        '<tr><td align="center" bgcolor="%s" style="background:%s;padding:22px 20px;border-radius:0 0 12px 12px;font:800 16px/1.4 %s;letter-spacing:2px;color:#FFFFFF">LEARN. PLAY. CONNECT. <span style="color:%s">BELONG.</span></td></tr>' % (INK, INK, HF, CYAN),
+        '<tr><td align="center" bgcolor="%s" style="background:%s;padding:22px 20px;border-radius:0 0 12px 12px;font:800 16px/1.4 %s;letter-spacing:2px;color:#FFFFFF">Learn. Play. <span style="color:%s">CONNECT.</span> Belong.</td></tr>' % (INK, INK, HF, CYAN),
     ]
     return '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:12px">\n%s\n</table>' % '\n'.join(rows)
 

@@ -634,3 +634,11 @@ h3 { font-weight: 750; }
   .class-dates .btn { width: 100%; }
   .map-box iframe { height: 300px; }
 }
+
+/* 14 Dec 2026 (Matthew: "the new tagline for peak is Learn. Play. CONNECT. Belong."): Peak's tagline, written exactly so, quiet under the
+   logo in the hero (Home) and in every footer. CONNECT carries the cyan accent; the line is never set in all capitals. */
+.tagline { font-family: var(--head); font-weight: 600; font-size: .95rem; letter-spacing: .08em; color: #e8eef5; margin: 0; }
+.tagline span { color: var(--cyan); font-weight: 700; }
+.hero .slogan + .hero-tagline { margin: -14px 0 24px; }
+.foot-logo + .foot-tagline { margin: -8px 0 16px; font-size: .88rem; }
+@media (max-width: 700px) { .hero .slogan + .hero-tagline { margin: -16px 0 20px; font-size: .85rem; } }

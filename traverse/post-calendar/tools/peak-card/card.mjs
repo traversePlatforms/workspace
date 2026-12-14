@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /* A Peak designed card for the brand guide build (2026-12-11), made like the Christmas card (matthew/clients/peak-pickleball/christmas-card-2026-12/):
- * HTML drawn by headless Chrome at 1080 x 1350, Peak's own fonts (Golos Text, Inter), navy #1F3D67 and cyan #23C5E2, Peak's logo. Words only, or
+ * HTML drawn by headless Chrome at 1080 x 1350, Peak's own fonts (Golos Text, Inter), navy #1F3D67 and cyan #23C5E2, Peak's logo.
+ * 14 Dec 2026: Peak's tagline is Learn. Play. CONNECT. Belong. (Matthew); Peak's own Slogan logo file shows it in all capitals, so the card
+ * now carries the Fit logo with the tagline set in type under it, CONNECT in cyan. Words only, or
  * words over a REAL photo (hers or Peak's Drive photo) in the top band. No AI picture anywhere: the only image a card holds is the photo given.
  *   node card.mjs <spec.json> <out.jpg>
  * spec: {"headline": "...", "kicker": "...", "body": "...", "footer": "...", "photo": "<a .jpg in the same folder as spec.json>", "theme": "navy"|"cyan"|"light"}
@@ -23,7 +25,7 @@ if (!headline) refuse('a card needs a headline');
 const theme = ['navy', 'cyan', 'light'].includes(S.theme) ? S.theme : 'navy';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 const W = mkdtempSync(join(tmpdir(), 'peakcard-'));
-for (const f of ['logo-slogan-white.png', 'golos-text-latin.woff2', 'inter-latin.woff2']) copyFileSync(join(HERE, f), join(W, f));
+for (const f of ['logo-fit-white.png', 'golos-text-latin.woff2', 'inter-latin.woff2']) copyFileSync(join(HERE, f), join(W, f));
 let photo = '';
 if (S.photo) {
   const p = resolve(dirname(resolve(specF)), String(S.photo));
@@ -49,13 +51,14 @@ html,body{margin:0;padding:0}body{width:1080px;height:1350px;overflow:hidden}
 .body{font:500 40px/1.35 Inter,Arial,sans-serif;color:${C.soft}}
 .foot{position:absolute;left:90px;right:90px;bottom:100px;display:flex;align-items:center;justify-content:space-between;gap:30px}
 .foot span{font:700 32px/1.2 Inter,Arial,sans-serif;color:${C.ink}}
-.foot img{height:${theme === 'navy' ? 86 : 0}px}
-.logochip{display:${theme === 'navy' ? 'none' : 'block'};background:#1F3D67;border-radius:18px;padding:14px 22px}.logochip img{height:70px;display:block}
+.brand{display:flex;flex-direction:column;align-items:flex-end;gap:12px;flex:none}.brand img{width:340px;height:auto;display:block}
+.tag{font:600 24px/1 Golos,Arial,sans-serif;letter-spacing:.08em;color:#ffffff;white-space:nowrap}.tag b{font-weight:700;color:#23C5E2}
+.logochip{background:#1F3D67;border-radius:18px;padding:18px 24px}.logochip img{width:300px}.logochip .tag{font-size:21px}
 </style></head><body><div class="card" id="card">
 <div class="ring" style="width:900px;height:900px;right:-420px;top:-380px"></div><div class="ring" style="width:620px;height:620px;left:-360px;bottom:-260px"></div>
 ${photo ? '<div class="ph"></div>' : ''}
 <div class="words" id="words">${kicker ? `<div class="kick">${esc(kicker)}</div>` : ''}<div class="head" id="head">${esc(headline)}</div><div class="bar"></div>${body ? `<div class="body">${esc(body)}</div>` : ''}</div>
-<div class="foot"><span>${esc(footer)}</span>${theme === 'navy' ? '<img src="logo-slogan-white.png">' : '<div class="logochip"><img src="logo-slogan-white.png"></div>'}</div>
+<div class="foot"><span>${esc(footer)}</span><div class="brand${theme === 'navy' ? '' : ' logochip'}"><img src="logo-fit-white.png"><div class="tag">Learn. Play. <b>CONNECT.</b> Belong.</div></div></div>
 </div><script>document.fonts.ready.then(function(){var w=document.getElementById('words'),bad=w.scrollHeight>w.clientHeight+2||w.scrollWidth>w.clientWidth+2;
 [].forEach.call(w.children,function(c){if(c.scrollWidth>c.clientWidth+2)bad=true});document.body.setAttribute('data-fit',bad?'no':'yes')});</script></body></html>`;
 writeFileSync(join(W, 'card.html'), html);
