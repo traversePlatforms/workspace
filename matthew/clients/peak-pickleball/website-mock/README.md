@@ -62,6 +62,13 @@ Shared header (logo, menus, "Try a free class" and "Book now"), footer (address,
 - **FAQ:** aligned to the live FAQ (walk-in play, lockers and showers, pets, paying a year up front added); FAQPage schema rebuilt from the answers with no bracket (25). Matthew signs off on every answer before launch.
 - Every page's banner now reads "Prices and rules from peakpickleball.us, Peak's CourtReserve and Tyler's answers (checked 14 Dec 2026)".
 
+## Peak's new tagline (14 Dec 2026, later)
+
+Matthew: "the new tagline for peak is Learn. Play. CONNECT. Belong. Can you make this headline apply across everything". The line is set in type, exactly so (CONNECT in capitals, in cyan; never all capitals, which is why Peak's own Slogan logo file, all capitals, is not used): under the logo in the Home hero (`.hero-tagline`) and under the logo in every page's footer (`.foot-tagline`), Golos Text 600, quiet pale grey. CSS at the end of `css/site.css`, version `?v=20261214` on every page.
+
+- `node tests/check-pages.mjs`: all 13 pages pass. Headless Chrome at 1440 and 390, Home hero and the Visit footer, looked at by eye: `tests/2026-12-14-tagline-*.jpg`.
+- Deploy: the live files matched commit 1bed5642 first; backup `~/upload-backups/peak-site-mock-site.before-tagline-1214.tar.gz` (0600, images/fonts/video left out); 13 HTML pages and `css/site.css` uploaded (modes kept: pages 0600, CSS 0644); md5 of all 14 on the server matches local. Signed out: the sign-in form; signed in: all 14 match by md5 over HTTPS, unknown path 404.
+
 ## Checks run (14 Dec 2026)
 
 - `node tests/check-pages.mjs`: all 13 pages pass. Headless Chrome at 1440 and 390 on Sponsors, Events, Memberships, FAQ, Leagues, Coaches, Book, Visit and Free class: no sideways overflow, no console errors.
