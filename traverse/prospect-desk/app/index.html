@@ -227,6 +227,13 @@ a.tv-home[hidden]{display:none!important}
   .tcchip,.nxname,.lnk{min-height:40px}
   select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
 }
+/* 14 Dec 2026 (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): on a touch screen the phone,
+   email and website lines under How to reach them are 40px to tap, and boxes use 16px type so an iPhone does not zoom in on a tap */
+@media (pointer:coarse){
+  .ct a{display:flex;align-items:center;min-height:40px}
+  select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]){font-size:16px}
+  .signin input{font-size:28px}
+}
 </style>
 </head>
 <body>
