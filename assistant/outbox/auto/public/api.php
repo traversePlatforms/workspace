@@ -155,7 +155,9 @@ if ($action === 'state') {
         'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails']), 'phones' => count($S['phones']), 'smsIds' => count($S['smsIds'])], 'blasts' => $blasts, 'audWho' => OA_AUD_WHO, 'audVisit' => OA_AUD_VISIT, 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
         'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid])))),
         /* the side-by-side Approvals (10 Dec 2026): ok = this sign-in has it; the team's switch is told to Matthew only */
-        'review' => ['ok' => oaReviewOk($U, $wid)] + (!empty($U['super']) && isset(OA_REVIEW_TEAM[$wid]) ? ['team' => OA_REVIEW_TEAM[$wid], 'on' => oaReviewTeamOn($wid), 'by' => (string) (oaReviewTeamConf($wid)['by'] ?? ''), 'at' => (int) (oaReviewTeamConf($wid)['at'] ?? 0), 'mayFlip' => obOwnLogin()] : [])]);
+        'review' => ['ok' => oaReviewOk($U, $wid)] + (!empty($U['super']) && isset(OA_REVIEW_TEAM[$wid]) ? ['team' => OA_REVIEW_TEAM[$wid], 'on' => oaReviewTeamOn($wid), 'by' => (string) (oaReviewTeamConf($wid)['by'] ?? ''), 'at' => (int) (oaReviewTeamConf($wid)['at'] ?? 0), 'mayFlip' => obOwnLogin()] : []),
+        /* the brand redraft (14 Dec 2026, brand.php): told to Matthew only, in Settings */
+        'brand' => !empty($U['super']) && isset(OA_BRAND_WS[$wid]) ? oaBrandStatus($wid) + ['mayRun' => obOwnLogin()] : null]);
 }
 /* ---- the side-by-side comparison of one email (10 Dec 2026, peak-email-approve): two versions, each built exactly as Outbox would send it
    (oaMessage, the workspace's first sample person, nothing recorded: tracking is added only at delivery), with its subject and preview
@@ -327,6 +329,18 @@ if ($action === 'reviewteam') {
     if (!oaW('ws/' . $wid . '/review-team.json', ['on' => $B['on'], 'by' => $by, 'at' => $now])) fail('Not saved.', 500);
     oaLog($wid, ['by' => $by, 'what' => 'Approvals for ' . implode(', ', OA_REVIEW_TEAM[$wid]) . ' switched ' . ($B['on'] ? 'ON (the side-by-side view, approve, notes and edit)' : 'off')]);
     out(['ok' => true, 'on' => $B['on']]);
+}
+/* Rebuild from the brand guide (14 Dec 2026): every email of this workspace redrafted to the brand guide again, as new versions (brand.php).
+   Matthew's own login only (never Claude Check's code, never while looking through someone's eyes: that refuses every POST above). It runs
+   on the server, detached from this request; Settings shows how far it is. Nothing sends. */
+if ($action === 'brandrun') {
+    if (empty($U['super']) || !obOwnLogin()) fail('Only Matthew, on his own login, starts this.', 403);
+    if (!isset(OA_BRAND_WS[$wid])) fail('This workspace has no brand guide.', 404);
+    if (!oaBrandGuide($wid)) fail('There is no finished brand guide yet: it comes from the brand interview in Posts.', 409);
+    if (oaBrandRunning($wid)) fail('A redraft is already running.', 409);
+    if (!oaBrandKick($wid, true, (string) $by)) fail('Could not start it. Try again.', 500);
+    oaLog($wid, ['by' => $by, 'what' => 'Rebuild from the brand guide: every email redrafted again (new versions; nothing sends)']);
+    out(['ok' => true]);
 }
 if ($action === 'wson') {
     $need('settings'); $W['on'] = !empty($B['on']); oaWsSave($W); oaLog($wid, ['by' => $by, 'what' => $W['on'] ? 'workspace switched ON (shadow runs; nothing sends)' : 'workspace switched off']); out(['ok' => true, 'on' => $W['on']]);

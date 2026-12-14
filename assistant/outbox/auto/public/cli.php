@@ -20,7 +20,13 @@ declare(strict_types=1);
      php cli.php daily <ws> [days]            per automation, per day: would send / left out (counts only)
      php cli.php design <ws> <automation> <email no., 1 = first> <file.html> [file.txt] [note]
                                               loads a finished design as a new FULL-DESIGN version of that email (sanitized; the
-                                              draft's own footer is left out, Outbox adds the real one). State unchanged; nothing sends. */
+                                              draft's own footer is left out, Outbox adds the real one). State unchanged; nothing sends.
+     php cli.php brand <ws> status            the brand redraft (14 Dec 2026, brand.php): the guide, the run, how many emails are on it;
+                                              the first line says "brand: none | pending | running | done" for the cloud computer
+     php cli.php brand <ws> run [--force] [--only <automation>[:<email no.>]] [--max N] [--by "Name"]
+                                              redraft every email to the brand guide as new versions (one model call an email; once per
+                                              guide; --force: every email again). Nothing sends.
+     php cli.php brand <ws> notified          the cloud computer has told Matthew about the finished run */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/lib.php';
 $a = $argv; $cmd = $a[1] ?? '';
@@ -40,6 +46,26 @@ if ($cmd === 'design') {
     $r = oaLoadDesign((string) ($a[2] ?? ''), (string) ($a[3] ?? ''), max(0, (int) ($a[4] ?? 1) - 1), (string) file_get_contents($f), $tf !== '' && is_file($tf) ? (string) file_get_contents($tf) : '', 'Outbox (design loaded)', (string) ($a[7] ?? 'full design from ' . basename($f)));
     if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(3); }
     echo "version {$r['v']} (full design, {$r['bytes']} bytes of HTML), state {$r['state']}, subject: {$r['subject']}\n"; exit(0);
+}
+if ($cmd === 'brand') {
+    $ws = (string) ($a[2] ?? ''); $sub = (string) ($a[3] ?? 'status');
+    if (!isset(OA_BRAND_WS[$ws]) || !oaWs($ws)) { fwrite(STDERR, "usage: brand <" . implode('|', array_keys(OA_BRAND_WS)) . "> status|run|notified\n"); exit(2); }
+    $opt = function (string $k) use ($a) { $i = array_search($k, $a, true); return $i === false ? null : (string) ($a[$i + 1] ?? ''); };
+    if ($sub === 'status') {
+        $S = oaBrandStatus($ws); $R = $S['run'];
+        echo 'brand: ', !$S['guide'] ? 'none' : ($S['running'] ? 'running' : ($S['pending'] ? 'pending' : 'done')), "\n";
+        if ($S['guide']) echo 'guide ', $S['guide']['sha'], ' finished ', date('Y-m-d H:i', $S['guide']['at']), ' by ', $S['guide']['by'] ?: '?', '; ', $S['redrafted'], ' of ', $S['emails'], " emails are on it\n";
+        if ($R) { echo 'run for ', $R['sha'], ': started ', date('Y-m-d H:i', $R['started']), ' by ', $R['by'], $R['force'] ? ' (all again)' : '', ', ', $R['ended'] ? 'ended ' . date('Y-m-d H:i', $R['ended']) : 'not ended', ', ', $R['done'], ' redrafted, ', count($R['failed']), ' not kept, ', count($R['skipped']), ' left as they were, $', number_format($R['usd'], 2), $R['notified'] ? ', Matthew told' : '', "\n";
+            foreach ($R['failed'] as $f) echo '  not kept: ', $f['email'], ' (', $f['why'], ")\n"; foreach ($R['skipped'] as $f) echo '  left as it was: ', $f['email'], ' (', $f['why'], ")\n"; }
+        exit(0);
+    }
+    if ($sub === 'run') {
+        $r = oaBrandRun($ws, ['force' => in_array('--force', $a, true), 'only' => (string) ($opt('--only') ?? ''), 'max' => (int) ($opt('--max') ?? 0), 'by' => (string) ($opt('--by') ?? 'command line')]);
+        if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(3); }
+        echo 'redrafted ', $r['done'], ', not kept ', count($r['failed']), ', left as they were ', count($r['skipped']), ', still to do ', $r['left'], ', $', number_format($r['usd'], 2), $r['ended'] ? ', run ended' : '', "\n"; exit(0);
+    }
+    if ($sub === 'notified') { $R = oaBrandRunRead($ws); if (!$R) { fwrite(STDERR, "no run\n"); exit(2); } $R['notified'] = obNow(); oaW('ws/' . $ws . '/brand-run.json', $R); echo "ok\n"; exit(0); }
+    fwrite(STDERR, "brand <ws> status|run|notified\n"); exit(2);
 }
 if ($cmd === 'tick') { $r = oaTick($a[2] ?? null); foreach ($r as $w => $n) echo "$w: $n would send today (shadow, nothing sent)\n"; if (!$r) echo "no workspace is on\n"; exit(0); }
 if ($cmd === 'ingest') {

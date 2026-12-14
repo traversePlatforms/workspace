@@ -573,6 +573,17 @@ function drawApprovals2() {
     + '<section class="sec"><h2>Approved</h2>' + (R.length ? R.map(a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Approved by <b>' + esc(a.approved.by) + '</b>, ' + esc(when(a.approved.at)) + '. Waiting for a sender.</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div></article>').join('') : '<p class="soft">None.</p>') + '</section>';
   $('#view').innerHTML = h;
 }
+/* the brand redraft (14 Dec 2026, brand.php): Matthew only. When the brand guide interview in Posts is finished, every email gets a new version
+   in its words; Rebuild does it again (his own login only). */
+function brandGuidePanel() {
+  const B = V.brand; if (!B) return '';
+  const R = B.run, st = !B.guide ? 'No guide yet' : B.running ? 'Redrafting now' : B.pending ? 'Waiting to start' : 'Done';
+  return '<section class="panel"><div class="hd"><h2>Brand guide</h2><span class="r"><b>' + esc(st) + '</b></span></div><div class="bd">'
+    + '<p class="soft" style="font-size:13px;margin-bottom:8px">' + (B.guide ? 'From the brand interview in Posts, finished ' + esc(when(B.guide.at)) + (B.guide.by ? ' by ' + esc(B.guide.by) : '') + '. <b>' + nf(B.redrafted) + ' of ' + nf(B.emails) + '</b> emails are redrafted to it.' : 'When the brand interview in Posts is finished, every email here gets a new version in its voice and look, waiting in Approvals. Until then nothing changes.') + ' Links, merge fields, pictures, facts and the footer stay as they are. Nothing sends.</p>'
+    + (R ? '<p class="soft tiny" style="margin-bottom:8px">Last run: ' + esc(when(R.started)) + ' by ' + esc(R.by) + (R.force ? ' (every email again)' : '') + ', ' + nf(R.done) + ' redrafted' + (R.failed.length ? ', ' + R.failed.length + ' not kept (left as they were)' : '') + (R.skipped.length ? ', ' + R.skipped.length + ' skipped' : '') + ', $' + Number(R.usd || 0).toFixed(2) + (R.ended ? '' : ', not finished') + '.</p>'
+      + (R.failed.length ? '<ul class="gate">' + R.failed.slice(0, 12).map(f => '<li><span><b>' + esc(f.email) + '</b>: ' + esc(f.why) + '</span></li>').join('') + '</ul>' : '') : '')
+    + (B.mayRun ? '<button class="btn" id="s-bg"' + (!B.guide || B.running ? ' disabled' : '') + '>Rebuild from the brand guide</button>' : '<p class="hint">Only your own login starts a rebuild.</p>') + '</div></section>';
+}
 const CMP = {o: 0, n: 0, view: window.matchMedia && matchMedia('(max-width:900px)').matches ? 'phone' : 'desktop', tab: 'new', key: ''};
 async function drawCompare(aid, si) {
   const a = byId(aid), s = a && a.steps[si];
@@ -798,6 +809,7 @@ function drawSettings() {
       + '<p class="soft" style="font-size:13px;margin-bottom:8px">Off (the default): only you see the side-by-side Approvals; ' + esc(V.review.team.join(', ')) + ' gets the old page and cannot approve. On: ' + esc(V.review.team.join(', ')) + ' gets the side-by-side view, Approve and Decline, notes and Edit, in ' + esc(V.ws.name) + ' only. Approving never turns sending on.</p>'
       + '<button class="sw' + (V.review.on ? ' on' : '') + (V.review.mayFlip ? '' : ' ro') + '" role="switch" aria-checked="' + V.review.on + '" id="s-rt" aria-label="Approvals for ' + esc(V.review.team.join(', ')) + '"' + (V.review.mayFlip ? '' : ' disabled') + '><span></span></button>'
       + (V.review.by ? ' <span class="soft tiny">Last switched by ' + esc(V.review.by) + ', ' + esc(when(V.review.at)) + '</span>' : '') + (V.review.mayFlip ? '' : '<p class="hint">Only your own login changes this: sign out of Outbox and in again with your own code.</p>') + '</div></section>' : '')
+    + brandGuidePanel()
     + brandKit(1).replace('panel wide', 'panel') + '<section class="panel wide"><div class="hd"><h2>Activity</h2></div><div class="bd" id="logb"><p class="soft tiny">Loading…</p></div></section></div>';
   $('#view').innerHTML = h;
   const v = id => ($(id) || {}).value;
@@ -807,6 +819,7 @@ function drawSettings() {
       rules: {capOn: $('#s-capon').checked, capN: +v('#s-capn'), capDays: +v('#s-capd'), serviceExempt: $('#s-svc').checked, quietFrom: +v('#s-qf'), quietTo: +v('#s-qt')},
       brand: {logo: v('#s-logo'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
   if ($('#s-rt') && V.review.mayFlip) $('#s-rt').onclick = async () => { const on = !V.review.on; if (!confirm(on ? 'Switch on Approvals for ' + V.review.team.join(', ') + '? They get the side-by-side view, Approve and Decline, notes and Edit. Nothing sends either way.' : 'Switch it off? ' + V.review.team.join(', ') + ' goes back to the old Approvals page and cannot approve.')) return; try { await post('reviewteam', {on}); await load(true); drawSettings(); toast(on ? 'On for ' + V.review.team.join(', ') + '.' : 'Off.') } catch (e) { fail(e) } };
+  if ($('#s-bg')) $('#s-bg').onclick = async () => { if (!confirm('Redraft every email again to the brand guide? Each one gets a new version (the one before is kept and can be put back), automations that were approved wait for approval again, and it costs a few cents an email. Nothing sends.')) return; try { await post('brandrun', {}); toast('Started. It takes a while: each email is one J.A.R.V.I.S. answer.'); setTimeout(async () => { await load(true); if (location.hash.startsWith('#/settings')) drawSettings() }, 4000) } catch (e) { fail(e) } };
   if ($('#s-on')) $('#s-on').onclick = async () => { try { await post('wson', {on: !W.on}); await load(true); drawSettings(); toast(W.on ? 'Switched off.' : 'Switched on: the shadow runs. Nothing sends.') } catch (e) { fail(e) } };
   if ($('#x-save')) $('#x-save').onclick = async () => { try { await post('settings', {settings: {sending: {adapter: v('#x-ad'), coldAdapter: v('#x-cad'), fromName: v('#x-fn'), fromEmail: v('#x-fe'), replyTo: v('#x-rt'), domain: v('#x-dom'), mailFrom: v('#x-mf'), region: v('#x-rg'), configurationSet: v('#x-cs'), mailbox: v('#x-mb'), coldMailbox: v('#x-cmb')}}}); await load(true); drawSettings(); toast('Saved. Nothing sends.') } catch (e) { fail(e) } };
   if ($('#x-on')) $('#x-on').onclick = async () => { try { await post('sendswitch', {on: !S.on}); await load(true); drawSettings(); toast(S.on ? 'Sending switched off.' : 'Sending switched on (this build still sends nothing).') } catch (e) { fail(e) } };

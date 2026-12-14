@@ -85,6 +85,8 @@ An open automation shows its trigger, who it goes to, the email type and **How i
 
 > Only the workspace's approver approves. Approving does not turn sending on.
 
+When Cammie finishes the brand guide interview in Posts, J.A.R.V.I.S. redrafts every email to it. Each one is a new version waiting here, side by side with the one before (kept: **Restore** puts it back), and anything already approved waits for approval again. Links, facts, pictures and the footer stay the same, and nothing sends.
+
 View only shows the same page with no buttons.
 
 ![View only: 1 the role under your name. No Approve, no comments.](shots/e-viewer.png)

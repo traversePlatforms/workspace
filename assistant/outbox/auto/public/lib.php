@@ -31,6 +31,7 @@ require_once __DIR__ . '/render.php';
 require_once __DIR__ . '/send.php';
 require_once __DIR__ . '/connectors.php';
 require_once __DIR__ . '/tracking.php';   /* opens and clicks (7 Dec 2026, PK-45) */
+require_once __DIR__ . '/brand.php';   /* the brand redraft (14 Dec 2026): Peak's emails redrafted to Cammie's brand guide */
 
 const OA_PATH = OB_PATH . '/auto';
 const OA_ROLES = ['owner', 'editor', 'approver', 'viewer'];
