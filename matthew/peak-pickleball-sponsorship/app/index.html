@@ -1032,6 +1032,25 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   .gmail .inbox2 .inrow:not(.open) .inqa{display:flex;position:static;flex-wrap:wrap;gap:6px;padding:0 14px 10px 52px;background:none}
   .gmail .inqa .qa{min-height:40px;padding:6px 14px}
 }
+/* 14 Dec 2026, phone and tablet scan (Matthew: "Make sure that everything weve done built and run works well on phone and tablet. So just do
+   a full scan of th system"):
+   - the J.A.R.V.I.S. button sat on the last row of every page (the To contact table's Next, To contact on Home, Past tours): room under it
+   - a proposal sheet's bottom bar stopped 5% above the screen's bottom with the form showing under it: the sheet now runs to the bottom
+   - Look only (See through their eyes) in the light look: the bar's buttons were white words on a white button
+   - More, Settings was wider than a phone (an email subject box held its column open); Packages squeezed the name to four letters
+   - Report blocks with All time / Monthly / Weekly squeezed their own heading to nothing on a phone: the buttons go under it
+   - Proposals: a long step ("Invoice the rest of the first payment") and price ran off the row on a phone; they wrap */
+@media screen{main{padding-bottom:96px}}
+@media screen and (max-width:640px){main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
+.sheet-bg:has(> .sheet.dsimp),.sheet-bg:has(> .sheet.dealb){padding-bottom:0}
+.vabar .btn.ghost:not([aria-pressed="true"]){background:rgba(255,255,255,.14)}
+.setgrid{grid-template-columns:minmax(0,1fr)}.setgrid input,.setgrid textarea,.setgrid select{max-width:100%}
+.tpled{grid-template-columns:minmax(0,1fr)}.tpled select{max-width:100%}.tpled .th input{min-width:0}
+.blk>.bh:has(.perseg)>h2{flex-shrink:0}.blk>.bh:has(.perseg){flex-wrap:wrap}
+@media (max-width:640px){
+  .pkrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.pkrow input:first-child{grid-column:1/-1}
+  .prowb{grid-template-columns:minmax(40%,1fr) minmax(0,max-content)}.prowb .tag{white-space:normal;text-align:right}
+}
 </style>
 </head>
 <body>

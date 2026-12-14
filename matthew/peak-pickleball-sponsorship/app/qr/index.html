@@ -69,7 +69,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .cols{display:grid;grid-template-columns:1fr;gap:14px}
 @media (min-width:900px){.cols{grid-template-columns:minmax(0,1fr) 380px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 12px;font-size:14.5px}.kv dt{color:var(--soft)}.kv dd{margin:0;word-break:break-all}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 12px;font-size:14.5px}.kv dt{color:var(--soft)}.kv dd{margin:0;overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
 .stats div{background:var(--chip);border-radius:12px;padding:10px}.stats b{display:block;font:800 21px var(--disp)}.stats span{font-size:12.5px;color:var(--soft)}
@@ -97,6 +97,10 @@ details summary{cursor:pointer;color:var(--soft);font-size:14px;margin-top:8px}
 table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days td{padding:2px 12px 2px 0}
 /* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
 @media (pointer:coarse){.chips button{min-height:40px}}
+/* 14 Dec 2026, phone and tablet scan (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): room under
+   the last row for the J.A.R.V.I.S. button, which sat on it; a code's details break long links anywhere but no longer split a name
+   ("Matthew Sharp / e") */
+@media screen{main{padding-bottom:96px}}
 </style>
 </head>
 <body>
