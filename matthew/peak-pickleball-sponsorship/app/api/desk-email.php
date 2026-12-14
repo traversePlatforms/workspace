@@ -167,6 +167,17 @@ function dmSend(string $w, array $R, array $b, string $me, array $extra = []): a
     $d = dmIn($b); if (isset($d['error'])) return ['ok' => false, 'error' => $d['error']];
     $no = dmMayGet($R, $d['to']); if ($no !== '') return ['ok' => false, 'error' => 'Not sent: ' . $no . '.'];
     if ($d['book'] && !bkConf()['on']) return ['ok' => false, 'error' => 'Booking links are off, so the booking link would not work. Take {book} out, or ask Matthew to turn booking links on.'];
+    /* 14 Dec 2026 (Matthew: "Can we also add to the tour function, that when someone cant make the tour that in the option where it says move
+       so you can move to a different date, also make it so that you can send them a new booking link from there as well so they can pick a
+       date that works the best for them"): rebook = the tour this link replaces. When they book through it, that tour moves to the time they
+       pick (book-lib.php bkBook) instead of a second tour being added. */
+    $rb = clean($b['rebook'] ?? '', 20);
+    if ($rb !== '') {
+        $t = null; foreach (toursOf($w) as $x) if ((string) $x['tid'] === $rb) $t = $x;
+        if (!$t || (string) ($t['lead'] ?? '') !== (string) $R['id']) return ['ok' => false, 'error' => 'That tour is no longer on the desk.'];
+        if (!$d['book']) return ['ok' => false, 'error' => 'Keep {book} in the message: it is the link they pick the new time from.'];
+        $extra['rebook'] = $rb;
+    }
     $mb = tmMailbox(); if (!$mb['ok']) return ['ok' => false, 'error' => 'It can\'t send right now: ' . $mb['why'] . '.'];
     $re = null; if ($d['re'] !== '') { $re = dmReOf($R, $d['re']); if (!$re) return ['ok' => false, 'error' => 'That email of theirs is no longer on the card, so this can\'t go as a reply. Close it and write a new email instead.']; }
     $d['re'] = $re ?? '';
@@ -174,7 +185,7 @@ function dmSend(string $w, array $R, array $b, string $me, array $extra = []): a
     /* contracts (2026-11-30, desk-contracts.php): $extra may set the signature and reply address (the automatic ones sign as Peak Partnerships),
        copy others (cc, as Reply all does) and mark it transactional (tx: Peak's address in the footer, no opt-out line, as tour confirmations) */
     if (isset($extra['sig'])) $mine['sig'] = (string) $extra['sig']; if (isset($extra['replyto'])) $mine['replyto'] = (string) $extra['replyto'];
-    withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d + array_intersect_key($extra, ['for' => 1, 'otpl' => 1, 'oh' => 1, 'cc' => 1, 'tx' => 1])]));
+    withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d + array_intersect_key($extra, ['for' => 1, 'otpl' => 1, 'oh' => 1, 'cc' => 1, 'tx' => 1, 'rebook' => 1])]));
     return ['ok' => true, 'ref' => $ref] + dmDeliver($w, $id, $ref, $me);
 }
 /** send (or send again) the email kept on the card under $ref; the touch once it went. Never throws. */

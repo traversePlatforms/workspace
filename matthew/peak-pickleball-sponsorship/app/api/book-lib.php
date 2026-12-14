@@ -349,7 +349,8 @@ function bkParse(array $q): ?array {
         if (!hash_equals(bkSig('m|' . $m[1], 12), $m[2])) return null; $x = bkMsg($m[1]); if (!$x) return null;
         [$w, $R, $d] = $x; $by = (string) ($d['by'] ?? '');
         return ['src' => 'm', 'key' => 'm=' . $q['m'], 'host' => in_array($by, $hosts, true) ? $by : '', 'w' => $w, 'id' => (string) $R['id'], 'email' => (string) ($d['to'] ?? ''),
-            'name' => (string) ($d['name'] ?? ''), 'company' => (string) $R['name'], 'ref' => $m[1], 'sentAt' => (int) ($d['sentAt'] ?? 0), 'off' => !empty($R['off'])];
+            'name' => (string) ($d['name'] ?? ''), 'company' => (string) $R['name'], 'ref' => $m[1], 'sentAt' => (int) ($d['sentAt'] ?? 0), 'off' => !empty($R['off']),
+            'rebook' => (string) ($d['rebook'] ?? ''), 'dmAt' => (int) ($d['at'] ?? 0)];   /* 14 Dec: a link sent from a tour's Move, for a new time */
     }
     if (isset($q['o']) && preg_match('/^([A-Za-z0-9_-]{10,1200})\.([0-9a-f]{16})$/', (string) $q['o'], $m)) {
         if (!hash_equals(bkSig('o|' . $m[1]), $m[2])) return null;
@@ -421,9 +422,17 @@ function bkBook(array $ctx, array $in): array {
     $cal = bkCalState($c);   /* read (or kept) before the lock, so the lock never waits on Microsoft */
     $res = withLock(function () use ($c, $sm, $ctx, $w, $known, $name, $email, $company, $note, $host, $by, $ref) {
         foreach (['sponsor', 'expo'] as $x) sync($x, true);
+        /* 14 Dec 2026 (Matthew: "when someone cant make the tour ... send them a new booking link from there as well so they can pick a date
+           that works the best for them"): the link came from a tour's Move (Send them a booking link instead). That tour, still on and not yet
+           marked, moves to the time they pick: no second tour, and its invite goes again as an update (same calendar event, next version).
+           Once only: a later booking through the same email is an ordinary one. */
+        $rb = null;
+        if (($ctx['rebook'] ?? '') !== '' && $known) foreach (toursOf($w) as $t)
+            if ((string) $t['tid'] === $ctx['rebook'] && (string) ($t['lead'] ?? '') === $ctx['id'] && (string) ($t['out'] ?? '') === '' && (int) ($t['rbd'] ?? 0) < (int) ($ctx['dmAt'] ?? 0)) $rb = $t;
         /* one at a time: the same visitor already booked, or the slot no longer free */
         foreach (['sponsor', 'expo'] as $x) foreach (toursOf($x) as $t) {
             if (($t['ref'] ?? '') === $ref) return ['ok' => true, 'dup' => true, 'tid' => $t['tid'], 'w' => $x, 'date' => $t['date'], 'time' => $t['time'], 'mins' => (int) ($t['mins'] ?? 30), 'meet' => bkMeetFor($x, $t)];
+            if ($rb && $t['tid'] === $rb['tid']) continue;   /* the tour this booking replaces */
             if (($t['src'] ?? '') === 'link' && strtolower((string) ($t['email'] ?? '')) === $email && (string) $t['date'] >= date('Y-m-d', bkNow()))
                 return ['ok' => false, 'code' => 'mine', 'why' => 'You already have a time: ' . date('l, F j', (int) strtotime($t['date'])) . ' at ' . date('g:i a', (int) strtotime($t['date'] . ' ' . $t['time'])) . '.', 'date' => $t['date'], 'time' => $t['time'], 'meet' => bkMeetFor($x, $t)];
         }
@@ -450,6 +459,18 @@ function bkBook(array $ctx, array $in): array {
             if (!in_array($email, recEmails($R), true)) $rows[] = ['t' => $T['contact'], 'id' => $id, 'contact' => ['name' => $name, 'email' => $email, 'phone' => ''] + ($w === 'expo' ? ['role' => '', 'notes' => 'Booked from link'] : ['pos' => '']), 'by' => $by, 'at' => $now];
         }
         $mail = tmConf()['on'];
+        if ($rb) {   /* the old tour takes the new time (14 Dec) */
+            $tid = (string) $rb['tid'];
+            $rows[] = ['t' => $T['tourmove'], 'tid' => $tid, 'date' => $sm[1], 'time' => $sm[2], 'by' => $by, 'at' => $now, 'rbd' => $now, 'rbFrom' => [(string) $rb['date'], (string) $rb['time']],
+                'ref' => $ref, 'who' => $name, 'email' => $email, 'src' => 'link', 'host' => $host, 'from' => $ctx['src'], 'mail' => $mail || isset($rb['tmSent']), 'calhost' => $calhost ?: null]
+                + ($note !== '' ? ['note' => trim(preg_replace('/\s*They wrote: .*$/s', '', (string) ($rb['note'] ?? '')) . ' They wrote: ' . $note)] : []);
+            if ($host !== '' && ownerOpen($owner) && in_array($host, owners($w), true)) $rows[] = rowOwner($w, $id, $host, $host, $now);
+            commit($w, $rows);
+            $oh = is_array($rb['calhost'] ?? null) ? $rb['calhost'] : null;
+            return ['ok' => true, 'dup' => false, 'tid' => $tid, 'w' => $w, 'id' => $id, 'new' => false, 'date' => $sm[1], 'time' => $sm[2], 'mins' => (int) ($rb['mins'] ?? $c['mins']), 'mail' => $mail, 'calhost' => $calhost,
+                'meet' => $calhost ? $calhost['name'] : $c['meet'], 'moved' => [(string) $rb['date'], (string) $rb['time']],
+                'oldHost' => $oh && (!$calhost || strtolower((string) $oh['email']) !== strtolower((string) $calhost['email'])) ? $oh : null];
+        }
         $rows[] = ['t' => $T['tour'], 'tid' => $tid = bin2hex(random_bytes(5)), 'id' => $id, 'lead' => $id, 'date' => $sm[1], 'time' => $sm[2], 'who' => $name,
             'note' => 'Booked from ' . ($host !== '' ? $host . '’s booking link' : 'the Peak booking link') . ($note !== '' ? '. They wrote: ' . $note : ''),
             'email' => $email, 'mins' => (int) $c['mins'], 'mail' => $mail, 'by' => $by, 'at' => $now, 'auto' => 1, 'src' => 'link', 'host' => $host, 'ref' => $ref, 'from' => $ctx['src']]
@@ -466,6 +487,8 @@ function bkBook(array $ctx, array $in): array {
     /* the tour confirmation and its invite, when that switch is on */
     $res['tm'] = $res['mail'] ? tmSend($res['w'], $res['tid'], $host !== '' ? $host : BK_GENERIC_HOST, false) : ['state' => 'off', 'why' => '', 'to' => ''];
     /* the tour host (Scott's calendar 2026-12-02; Brandon or Nneka by their weekly hours since 4 Dec) gets the invite too, so it lands on their calendar */
+    /* a moved tour (14 Dec): a different tour host this time gets the old invite withdrawn first */
+    if (!empty($res['oldHost'])) $res['ohm'] = tmHostSend($res['w'], $res['tid'], true, $res['oldHost']);
     $res['hm'] = $calhost ? tmHostSend($res['w'], $res['tid'], false) : ['state' => 'none', 'why' => '', 'to' => ''];
     /* from the Peak email sender's {book}: its own log hears of it too (its counts and rates) */
     if ($ctx['src'] === 'o' && tmLoad() === '') {
@@ -477,8 +500,9 @@ function bkBook(array $ctx, array $in): array {
     $R = recs($res['w'])[$res['id']] ?? ['name' => $company];
     $when = date('D M j', (int) strtotime($res['date'])) . ', ' . date('g:i a', (int) strtotime($res['date'] . ' ' . $res['time']));
     $from = ['p' => $host . '’s booking link', 'm' => 'the booking link in ' . $host . '’s email', 'o' => 'the Peak email ({book})', 'g' => 'the general Peak booking link'][$ctx['src']] ?? 'a booking link';
-    $res['notify'] = bkNotify('Peak: ' . $R['name'] . ' booked a visit, ' . $when . ($host !== '' ? ' (with ' . $host . ')' : ''),
-        $name . ' (' . $email . ') at ' . $R['name'] . ' booked from ' . $from . ".\n\n"
+    $mv = !empty($res['moved']) ? date('D M j', (int) strtotime($res['moved'][0])) . ', ' . date('g:i a', (int) strtotime($res['moved'][0] . ' ' . $res['moved'][1])) : '';
+    $res['notify'] = bkNotify('Peak: ' . $R['name'] . ($mv !== '' ? ' picked a new tour time, ' : ' booked a visit, ') . $when . ($host !== '' ? ' (with ' . $host . ')' : ''),
+        $name . ' (' . $email . ') at ' . $R['name'] . ' booked from ' . $from . ".\n" . ($mv !== '' ? 'Their tour moved from ' . $mv . ' to the new time (the same tour, not a second one).' . "\n" : '') . "\n"
         . 'Visit to Peak: ' . $when . ' Mountain time, ' . $res['mins'] . " minutes.\n" . 'Host: ' . ($host !== '' ? $host : 'nobody yet (a general link): pick one on the desk') . "\n"
         . 'List: ' . ($res['w'] === 'expo' ? 'Expo leads' : 'Sponsors') . ($res['new'] ? ' (a new lead, marked Booked from link)' : '') . "\n" . ($note !== '' ? 'They wrote: ' . $note . "\n" : '')
         . 'Confirmation email: ' . (['sent' => 'sent to ' . $email, 'off' => 'not sent (tour confirmation emails are off)', 'failed' => 'NOT sent: ' . ($res['tm']['why'] ?? ''), 'blocked' => 'not sent: ' . ($res['tm']['why'] ?? ''), 'dup' => 'sent'][$res['tm']['state']] ?? 'not sent')

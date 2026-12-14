@@ -4111,6 +4111,72 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var go = el('button', 'btn small', label || 'Book the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tour', { id: r.id, lead: r.id, date: d.value, time: h.value, mins: +ln.value, who: who.value, email: em.value.trim(), mail: tick.want(), note: nt.value }).then(function (j) { (pre && pre.full ? bkToast : tmToast)('Tour booked', j); if (j && j.ok && done) done(); }); }); f.appendChild(go);
     into.appendChild(f); return f;
   }
+  /* ---- 14 Dec 2026 (Matthew: "Can we also add to the tour function, that when someone cant make the tour that in the option where it says
+     move so you can move to a different date, also make it so that you can send them a new booking link from there as well so they can pick
+     a date that works the best for them"): in a tour's Move, Send them a booking link instead. It is a desk email (dmsend, the Write an email
+     path: Peak Partnerships, signed by you, {book} = your booking link for this email) carrying rebook = this tour. When they pick a time
+     from it, this same tour moves to that time (book-lib.php bkBook): no second tour, and their invite goes again as an update. ---- */
+  function rebookLine(t, r) {
+    if (t.rbd && t.rbFrom) { var dn = el('div', 'tmline'); dn.setAttribute('data-rebook', 'done'); dn.appendChild(el('span', null, 'They picked this time from the booking link ' + when(t.rbd) + ' (it was ' + fmtDay(t.rbFrom[0]) + ' at ' + fmtTime(t.rbFrom[1]) + ').')); return dn; }
+    var D = (r.dmails || []).filter(function (x) { return x.rebook === t.tid && +x.at > +(t.rbd || 0); }).sort(function (a, b) { return b.at - a.at; })[0];
+    if (!D) return null;
+    var line = el('div', 'tmline' + (D.state === 'sent' ? '' : D.state === 'sending' ? '' : ' bad')); line.setAttribute('data-rebook', D.state === 'sent' ? 'wait' : D.state);
+    line.appendChild(el('span', null, D.state === 'sent' ? 'Booking link sent to ' + D.to + ' ' + when(D.sentAt || D.at) + ', waiting for them to pick a new time. When they do, this tour moves to it.'
+      : D.state === 'sending' ? 'Booking link sending to ' + D.to + '…' : 'Booking link not sent to ' + D.to + (D.why ? ': ' + D.why : '') + '. Retry is on the card, under Write an email.'));
+    return line;
+  }
+  function rebookBox(t, r, f) {
+    var C = DMC(), B = BKC(), look = readOnly() || (vaAs() && !vaWrite());
+    var why = look ? 'Look only: nothing is sent from here.' : !C.on ? 'Desk emails are off. They turn on once Matthew says go.' : !B.on ? 'Booking links are off for now.' : '';
+    var op = el('button', 'btn small ghost', 'Send them a booking link instead'); op.type = 'button'; op.setAttribute('data-act', 'tprebook');
+    var wrap = el('div', 'rebook'); wrap.appendChild(el('div', 'fuhint', 'Can’t make it? Send them your booking link and they pick a time that works for them. This tour moves to it.'));
+    wrap.appendChild(op); f.appendChild(wrap);
+    if (why) { op.disabled = true; op.title = why; wrap.appendChild(el('div', 'fuhint', why)); return; }
+    var box = el('div', 'tplbox rbbox'); box.hidden = true; wrap.appendChild(box);
+    op.addEventListener('click', function () {
+      op.hidden = true; box.hidden = false;
+      var P = (r.people || []).filter(function (p) { return p.email && !p.dnc; }), tem = String(t.email || '').toLowerCase();
+      if (tem && !P.some(function (p) { return String(p.email).toLowerCase() === tem; })) P.unshift({ name: t.who || '', email: t.email });
+      var to = el('select'); to.className = 'rbto'; to.setAttribute('aria-label', 'Send to');
+      P.forEach(function (p, i) { var o = el('option', null, (p.name && p.name !== 'general inbox' ? p.name + ' · ' : '') + p.email); o.value = String(i); to.appendChild(o); });
+      var o2 = el('option', null, P.length ? 'Someone else (type below)' : 'Type their email below'); o2.value = ''; to.appendChild(o2);
+      var pi = -1; P.forEach(function (p, i) { if (pi < 0 && tem && String(p.email).toLowerCase() === tem) pi = i; }); to.value = pi >= 0 ? String(pi) : P.length ? '0' : '';
+      var tn = el('input'); tn.placeholder = 'Their name'; tn.className = 'rbname'; tn.setAttribute('aria-label', 'Their name'); tn.value = t.who || '';
+      var te = el('input'); te.type = 'email'; te.placeholder = 'Their email'; te.className = 'rbemail'; te.setAttribute('aria-label', 'Their email');
+      var two = el('div', 'two'); two.appendChild(tn); two.appendChild(te);
+      var who = function () { var p = P[+to.value]; return to.value !== '' && p ? { name: p.name && p.name !== 'general inbox' ? p.name : '', email: p.email } : { name: tn.value.trim(), email: te.value.trim() }; };
+      var sj = el('input'); sj.className = 'rbsub'; sj.setAttribute('aria-label', 'Subject'); sj.value = 'A new time for your Peak tour';
+      var bd = el('textarea'); bd.className = 'rbbody'; bd.rows = 5; bd.setAttribute('aria-label', 'Message');
+      var greet = function () { var n = who().name; return 'Hi ' + (n ? first(n) : 'there') + ',\n\n'; };
+      bd.value = greet() + 'Sorry the time didn’t work. Pick a new time that suits you here: {book}';
+      to.addEventListener('change', function () { two.hidden = to.value !== ''; if (/^Hi [^\n]*,\n\n/.test(bd.value)) bd.value = bd.value.replace(/^Hi [^\n]*,\n\n/, greet()); });
+      two.hidden = to.value !== '';
+      box.appendChild(el('label', 'lab', 'To')); box.appendChild(to); box.appendChild(two);
+      box.appendChild(el('label', 'lab', 'Subject')); box.appendChild(sj); box.appendChild(el('label', 'lab', 'Message')); box.appendChild(bd);
+      var mine = C.mine || {};
+      box.appendChild(el('div', 'fuhint', '{book} turns into your booking link when it sends. Signed: ' + String(mine.sig || me()).split('\n').join(' · ') + '. It goes as ' + FROML() + '.'));
+      var acts = el('div', 'acts'), pv = el('button', 'btn small ghost', 'Preview'), sd = el('button', 'btn small', 'Send the booking link'), x = el('button', 'lnk', 'Close');
+      pv.type = sd.type = x.type = 'button'; pv.setAttribute('data-act', 'rbpreview'); sd.setAttribute('data-act', 'rbsend');
+      acts.appendChild(pv); acts.appendChild(sd); acts.appendChild(x); box.appendChild(acts);
+      var pre = el('pre', 'eodpre'); pre.hidden = true; box.appendChild(pre);
+      if (C.ready === false) box.appendChild(el('div', 'fuhint', 'Peak email can’t send right now (' + (C.why || 'not connected') + '): it would show as not sent, with a Retry.'));
+      x.addEventListener('click', function () { box.hidden = true; op.hidden = false; box.textContent = ''; });
+      var body = function () { var w = who(); return { id: r.id, to: w.email, name: w.name, subject: sj.value, text: bd.value, rebook: t.tid }; };
+      pv.addEventListener('click', function () {
+        api('dmpreview', Object.assign({ world: S.world }, body())).then(function (j) {
+          if (!j.ok) { toast(j.error || 'No preview.'); return; }
+          pre.hidden = false; pre.textContent = 'To: ' + (j.name ? j.name + ' <' + j.to + '>' : j.to) + '\nFrom: ' + (j.fromName ? j.fromName + ' <' + j.from + '>' : j.from) + '\nSubject: ' + j.subject + '\n\n' + j.text.replace(/\S*\?m=dm0000000000-\w+/, '[your booking link for this email]') + (j.can ? '\n\n(This one would not go: ' + j.can + '.)' : '');
+        });
+      });
+      sd.addEventListener('click', function () {
+        var w = who(); if (!w.email) { toast('Pick who it goes to, or type their email.'); return; }
+        if (bd.value.indexOf('{book}') < 0) { toast('Keep {book} in the message: it is the link they pick the new time from.'); return; }
+        if (!confirm('Send your booking link to ' + (w.name ? w.name + ' (' + w.email + ')' : w.email) + ' now? When they pick a time, this tour moves to it.')) return;
+        sd.disabled = true;
+        save('dmsend', body()).then(function (j) { if (!j || !j.ok) { sd.disabled = false; return; } if (j.state === 'sent') toast('Booking link sent to ' + j.to + '. The tour moves when they pick a time.'); else dmToast(j); });
+      });
+    });
+  }
   function tourCard(t, mode, opt) {
     opt = opt || {}; var pnl = !!opt.panel;   /* 13 Dec: in the tour panel, which has its own heading, who is coming and actions */
     var r = rec(t.lead) || { name: 'A removed company', stage: '' }, c = el('div', 'card');
@@ -4118,7 +4184,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!pnl) c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
     if (t.src === 'link') { var lt = el('span', 'tag good', 'Booked from ' + (t.host ? t.host + '’s link' : 'the general link' + (mode === 'up' ? ', no host yet' : ''))); lt.setAttribute('data-src', 'link'); c.appendChild(lt); }
     if (t.calhost && t.calhost.name) { var gl2 = c.appendChild(el('p', 'soft tourhost', (t.calhost.name === me() ? 'You give' : t.calhost.name + ' gives') + ' this tour' + (t.calhost.k === 'cal' ? ' (outside the weekly tour hours, from their calendar)' : '') + '; they get the calendar invite.')); gl2.setAttribute('data-tourhost', t.calhost.name); }   /* 4 Dec */
-    if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); var rl = rsvLine(t); if (rl) c.appendChild(rl); }
+    if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); var rl = rsvLine(t); if (rl) c.appendChild(rl); var rbl = rebookLine(t, r); if (rbl) c.appendChild(rbl); }
     if (mode === 'done' && !pnl) { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
     var row = el('div', 'seg'); row.style.marginTop = '8px';
     var b = function (txt, fn) { var x = el('button', null, txt); x.type = 'button'; x.addEventListener('click', fn); row.appendChild(x); return x; };
@@ -4134,7 +4200,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var mv = b('Move', function () {
         mv.disabled = true; var f = el('div', 'form inl'); var tw = el('div', 'two'), d = el('input'), h = el('input'); d.type = 'date'; d.min = today(); d.value = t.date; h.type = 'time'; h.step = 900; h.value = t.time; tw.appendChild(d); tw.appendChild(h); f.appendChild(tw);
         var mt = tmTick(r, function () { return { date: d.value, time: h.value, mins: t.mins || 30, who: t.who || '', email: t.email || '' }; }, { verb: 'Send the new time', def: !!t.mail || t.tmSent != null }); f.appendChild(mt.node);
-        var go = el('button', 'btn small', 'Move the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tourmove', { tid: t.tid, date: d.value, time: h.value, mail: mt.want() }).then(function (j) { tmToast('Tour moved', j); }); }); f.appendChild(go); c.appendChild(f);
+        var go = el('button', 'btn small', 'Move the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tourmove', { tid: t.tid, date: d.value, time: h.value, mail: mt.want() }).then(function (j) { tmToast('Tour moved', j); }); }); f.appendChild(go);
+        if (r.id) rebookBox(t, r, f);
+        c.appendChild(f);
       });
       b('Cancel the tour', function () { if (confirm('Cancel the tour with ' + r.name + '?' + (TMC().on && t.tmSent != null && t.email ? ' A cancellation email goes to ' + t.email + ' and the calendar invite is withdrawn.' : ''))) save('tourdel', { tid: t.tid }).then(function (j) { tmToast('Tour cancelled', j); }); });
     }

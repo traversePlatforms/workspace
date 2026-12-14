@@ -301,7 +301,11 @@ function apply(array &$M, string $w, array $r): void {
         /* a move or a cancel is a new version of the tour (seq): its calendar invite goes again with a higher SEQUENCE (2026-11-19) */
         case 'tourdel': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['off'] = true; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; unset($M['tours'][$tid]['rsvp']); $M['tdirty'][$tid] = 1; } return;
         case 'tourout': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['out'] = (string) ($r['out'] ?? ''); $M['tdirty'][$tid] = 1; } return;
-        case 'tourmove': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['date'] = (string) $r['date']; $M['tours'][$tid]['time'] = (string) $r['time']; $M['tours'][$tid]['out'] = ''; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; unset($M['tours'][$tid]['rsvp']); $M['tdirty'][$tid] = 1; } return;   /* a new time: their answer was for the old one (2026-12-02) */
+        case 'tourmove': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['date'] = (string) $r['date']; $M['tours'][$tid]['time'] = (string) $r['time']; $M['tours'][$tid]['out'] = ''; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; unset($M['tours'][$tid]['rsvp']);
+            /* 14 Dec: they picked the new time themselves from a rebook link (book-lib.php bkBook): who, the link and the tour host come with it */
+            foreach (['rbd', 'rbFrom', 'ref', 'who', 'email', 'src', 'host', 'from', 'mail', 'note'] as $f) if (isset($r[$f])) $M['tours'][$tid][$f] = $r[$f];
+            if (array_key_exists('calhost', $r)) { if (is_array($r['calhost'])) $M['tours'][$tid]['calhost'] = $r['calhost']; else unset($M['tours'][$tid]['calhost']); }
+            $M['tdirty'][$tid] = 1; } return;   /* a new time: their answer was for the old one (2026-12-02) */
         /* a tour confirmation email tried (tour-mail.php): the last result stays on the tour; tmSent = the last version whose invite went out */
         case 'tourmail': {
             $tid = (string) ($r['tid'] ?? ''); if (!isset($M['tours'][$tid])) return;
@@ -324,7 +328,7 @@ function apply(array &$M, string $w, array $r): void {
            is written only once it went. */
         case 'dmail': {
             if (!$has) return; $ref = (string) ($r['ref'] ?? ''); if ($ref === '') return;
-            $x = []; foreach (['to', 'name', 'subject', 'text', 'sig', 'replyto', 'tpl', 'fu', 'fuWhat', 'book', 're', 'for', 'otpl', 'oh', 'cc', 'tx', 'quote', 'fwd', 'fatt', 'files', 'via', 'go'] as $f) if (isset($r[$f])) $x[$f] = $r[$f];
+            $x = []; foreach (['to', 'name', 'subject', 'text', 'sig', 'replyto', 'tpl', 'fu', 'fuWhat', 'book', 're', 'for', 'otpl', 'oh', 'cc', 'tx', 'quote', 'fwd', 'fatt', 'files', 'via', 'go', 'rebook'] as $f) if (isset($r[$f])) $x[$f] = $r[$f];
             $M['recs'][$id]['dmails'][$ref] = $x + ['ref' => $ref, 'by' => $by, 'at' => $at, 'state' => 'sending', 'tries' => 0, 'why' => ''];
             $dirty($id); return;
         }

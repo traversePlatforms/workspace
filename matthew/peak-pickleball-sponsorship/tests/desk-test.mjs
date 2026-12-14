@@ -1022,6 +1022,29 @@ try {
     D = await b('data'); R1 = find('sponsor', E1.id);
     ok(/You are booked/.test(out) && D.sponsor.tours.some((t) => t.lead === E1.id && t.src === 'link' && t.host === 'Test Seller' && t.from === 'm') && R1.stage === 'meeting' && R1.dmails[0].views === 1 && R1.dmails[0].booked === 1, 'Robin books from it: on this card (Meeting / tour booked), the seller the host; the card shows the link opened once and booked');
     D = await b('data'); ok(D.book.views >= 1 && D.book.booked >= 2, 'My booking link counts the seller’s visits and bookings: ' + D.book.views + ' and ' + D.book.booked);
+    /* 14 Dec 2026 (Matthew: "when someone cant make the tour ... send them a new booking link from there as well so they can pick a date
+       that works the best for them"): Move, Send them a booking link instead. The email carries rebook = the tour; booking from it moves that
+       tour (no second one), once */
+    {
+      const BT = join(LD, 'book-tries.json'), bt0 = existsSync(BT) ? readFileSync(BT, 'utf8') : null;   /* its two bookings don't count toward the 10-an-hour check below */
+      D = await b('data'); const T0 = D.sponsor.tours.find((t) => t.lead === E1.id && t.src === 'link'); const nT = D.sponsor.tours.filter((t) => t.lead === E1.id).length;
+      const rbm = { world: 'sponsor', id: E1.id, to: 'robin@example.com', name: 'Robin Field', subject: 'A new time for your Peak tour', text: 'Hi Robin,\n\nSorry the time didn’t work. Pick a new time that suits you here: {book}', rebook: T0.tid };
+      ok(/no longer on the desk/.test((await b('dmsend', { ...rbm, rebook: 'ffffffffff' })).error) && /Keep \{book\}/.test((await b('dmsend', { ...rbm, text: 'Hi Robin,\n\nSorry the time didn’t work for you, call us when you can.' })).error), 'rebook: a tour not on the desk, or the message without {book}, is refused');
+      let n1 = GM.calls; r = await b('dmsend', rbm); m = mimeParts(GM.sent[GM.sent.length - 1]);
+      const rbl = (m.text.match(/(http:\/\/127\.0\.0\.1:\d+\/api\/book\.php\?m=dm[0-9a-f]{10}-[0-9a-f]{12})/) || [])[1] || '';
+      D = await b('data'); let RR = find('sponsor', E1.id), dmR = RR.dmails.find((x) => x.ref === r.ref);
+      ok(r.ok && r.state === 'sent' && GM.calls === n1 + 1 && rbl && /Sorry the time didn’t work\. Pick a new time that suits you here: http/.test(m.text) && /Test Seller/.test(m.text) && dmR && dmR.rebook === T0.tid, 'Send them a booking link instead: one desk email to Robin with the seller’s booking link and signature; the card keeps which tour it replaces');
+      const rq = new URL(rbl).search, rp = await page(rq), ns = slotsOf(rp.text).find((x) => x !== T0.date + ' ' + T0.time);
+      const nh = heads().length;
+      out = await book(rq, { slot: ns, name: 'Robin Field', email: 'robin@example.com', note: 'Thursday is better' });
+      D = await b('data'); const TS = D.sponsor.tours.filter((t) => t.lead === E1.id), T1 = TS.find((t) => t.tid === T0.tid);
+      ok(/You are booked/.test(out) && TS.length === nT && T1 && T1.date + ' ' + T1.time === ns && T1.rbFrom[0] === T0.date && T1.rbFrom[1] === T0.time && T1.rbd > 0 && (T1.seq || 0) === (T0.seq || 0) + 1 && /They wrote: Thursday is better/.test(T1.note), 'Robin picks a new time from it: the same tour moves there (no second tour, the next version of its invite), with what they wrote');
+      ok(heads().length === nh + 1 && /picked a new tour time/.test(heads().slice(-1)[0].subject || '') && /the same tour, not a second one/.test(heads().slice(-1)[0].body), 'Matthew’s heads-up says they picked a new time for the same tour');
+      const ns2 = slotsOf((await page(rq)).text).find((x) => x !== ns);
+      out = await book(rq, { slot: ns2, name: 'Robin Field', email: 'robin@example.com', note: '' });
+      D = await b('data'); ok(/You already have a time/.test(out) && D.sponsor.tours.filter((t) => t.lead === E1.id).length === nT && D.sponsor.tours.find((t) => t.tid === T0.tid).date + ' ' + D.sponsor.tours.find((t) => t.tid === T0.tid).time === ns, 'the same link a second time moves nothing and adds nothing (once only)');
+      if (bt0 === null) rmSync(BT, { force: true }); else writeFileSync(BT, bt0);
+    }
     /* refusals */
     n0 = GM.calls;
     ok(/Don't contact/.test((await b('dmsend', { world: 'sponsor', id: TD.id, to: 'dee@example.com', subject: 'Hi', text: 'Hello' })).error) && GM.calls === n0, 'never to someone marked Don’t contact');
@@ -5772,7 +5795,25 @@ try {
     ok(GM.calls === n0 + 1 && await js(`/Tour booked\\. Email sent to casey@example.com/.test(document.getElementById('toast').textContent)`), 'Book the tour: booked, and the toast says the email went');
     ok(await jsUntil(`[...document.querySelectorAll('.detail .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'the card shows it went');
     { const T1 = (await b('data')).sponsor.tours.filter((t) => t.lead === TS.id && t.date >= today())[0]; await tourOpen(T1); }
-    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours'); await click('.tpanel .close', 200);
+    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours');
+    /* 14 Dec 2026: Move has "Send them a booking link instead", to Casey, the words filled in; sent, the tour says it is waiting for them */
+    {
+      const T1 = (await b('data')).sponsor.tours.filter((t) => t.lead === TS.id && t.date >= today())[0], DD = await b('data'), can = DD.deskmail.on && DD.book.on;
+      await clickText('.tpanel button', '/^Move$/', 300);
+      const rb = await jsUntil(`(()=>{const b=document.querySelector('.tpanel [data-act="tprebook"]');return b?{dis:b.disabled,txt:b.textContent}:null})()`);
+      ok(rb && rb.txt === 'Send them a booking link instead' && rb.dis === !can, 'Move: "Send them a booking link instead"' + (can ? '' : ' (off: desk emails or booking links are off)') + (rb ? '' : ': missing'));
+      if (can) {
+        await click('.tpanel [data-act="tprebook"]', 200);
+        ok(await js(`(()=>{const x=document.querySelector('.tpanel .rbbox');const t=x.querySelector('.rbto');return !x.hidden&&/casey@example.com/.test(t.options[t.selectedIndex].textContent)&&x.querySelector('.rbbody').value===${JSON.stringify('Hi Casey,\n\nSorry the time didn’t work. Pick a new time that suits you here: {book}')}})()`), 'its box: to Casey, the short note filled in with {book}');
+        await click('.tpanel [data-act="rbpreview"]', 700);
+        ok(await jsUntil(`(()=>{const p=document.querySelector('.tpanel .rbbox pre.eodpre');return !!p&&!p.hidden&&/To: .*casey@example.com/.test(p.textContent)&&p.textContent.includes('[your booking link for this email]')})()`), 'Preview shows the email with the booking link (nothing sent)');
+        const n1 = GM.calls; await js(`window.__cf=window.confirm;window.confirm=()=>true;1`); await click('.tpanel [data-act="rbsend"]', 1500); await js(`window.confirm=window.__cf;1`);
+        ok(GM.calls === n1 + 1 && await jsUntil(`[...document.querySelectorAll('.tsheet .tmline[data-rebook="wait"]')].some(l=>/Booking link sent to casey@example.com .*waiting for them to pick a new time/.test(l.textContent))`), 'Send: one email; the tour says the booking link went and it is waiting for them to pick');
+        const R = (await b('data')).sponsor.recs.find((r) => r.id === TS.id);
+        ok(R.dmails.some((d) => d.rebook === T1.tid && d.state === 'sent'), 'kept on the card against that tour');
+      }
+      await click('.tpanel .close', 200);
+    }
     ok((await a('tourmailset', { on: false })).tourmail.on === false, 'switched off again');
     await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
     ok(await openCo(TS.id, find('sponsor', TS.id).name), 'the card again');

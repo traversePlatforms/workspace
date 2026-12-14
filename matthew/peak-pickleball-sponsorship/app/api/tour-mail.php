@@ -273,9 +273,10 @@ function tmSend(string $w, string $tid, string $me, bool $cancel): array {
     (name, email). He gets the same invite (same UID) as an attendee, with a short note of who booked and from whose link; a move sends the
     new time and a cancel withdraws it. Internal to Peak, so it goes whether or not the visitor's confirmation emails are on. Once per version
     (ref tc-<tour>-<seq>-h, or -hc for a cancel, checked by the sender's own log). Returns ['state' => sent | dup | failed | none, 'why', 'to'] */
-function tmHostSend(string $w, string $tid, bool $cancel): array {
+/** $host (14 Dec): withdraw the invite of a host the tour no longer has (a rebooked tour whose new time is someone else's), as that host */
+function tmHostSend(string $w, string $tid, bool $cancel, ?array $host = null): array {
     try {
-        $t = tmTourAny($w, $tid); $H = is_array($t['calhost'] ?? null) ? $t['calhost'] : null; $to = $H ? strtolower(trim((string) ($H['email'] ?? ''))) : '';
+        $t = tmTourAny($w, $tid); if ($t && $host) $t['calhost'] = $host; $H = is_array($t['calhost'] ?? null) ? $t['calhost'] : null; $to = $H ? strtolower(trim((string) ($H['email'] ?? ''))) : '';
         if (!$t || !filter_var($to, FILTER_VALIDATE_EMAIL)) return ['state' => 'none', 'why' => '', 'to' => ''];
         $R = recs($w)[(string) ($t['lead'] ?? '')] ?? null; if (!$R) return ['state' => 'failed', 'why' => 'the company is not on the desk', 'to' => $to];
         $l = tmLoad(); if ($l !== '') return ['state' => 'failed', 'why' => $l, 'to' => $to];

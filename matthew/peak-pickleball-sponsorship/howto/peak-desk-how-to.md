@@ -161,6 +161,8 @@ Tap a tour on the calendar. On a computer a panel opens on the right and the cal
 3. **About them**: what kind of business, their website, why they're on the list and the last few things that happened on the card.
 4. **This tour**: the note, the confirmation and their answer, **Add to my calendar**, **Move** and **Cancel the tour**. Once the tour time has passed, **Mark toured** and **Did not show** show here.
 
+**They can't make it?** Tap **Move**, then **Send them a booking link instead**. A short note with your booking link is filled in for you: change the words if you like, then **Send the booking link**. The tour says the link went and that it is waiting for them. When they pick a time, the same tour moves to it and they get the updated invite. No second tour is made.
+
 **Open the full card** opens the company's card. **Close** or Esc shuts the panel.
 
 ![The tour panel: 1 Make a proposal, 2 who is coming, 3 Add to my calendar, Move, Cancel the tour.](shots/06-tour-panel.png)
