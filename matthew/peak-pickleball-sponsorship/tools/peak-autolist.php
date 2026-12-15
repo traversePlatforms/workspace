@@ -34,8 +34,11 @@ if (isset($d['error'])) { $log('import failed: ' . $d['error']); exit(0); }
    which pmImport already honours, so it waits for a person instead of going out. */
 $bad = '/^(first\.?last|firstname|first_last|fname)[._-]?|^(roi|records|medicalrecords|appassistance|careers?|jobs?|hr|recruit\w*|reservations?|booking|customer[._-]?(relations|service|care)|support|help|noreply|no-reply|rewards|ranchrewards|billing|accounts?payable|ap|invoices?|returns|orders?)@/i';
 $S = pmState(); $picks = pmJ('picks.json', []); $held = [];
-foreach (['sponsors', 'expo', PM_HOT] as $k) foreach (pmQueue($S, $k) as $p) if (preg_match($bad, (string) $p['to']) && !isset($picks[$p['org']])) {
-    $picks[$p['org']] = 'hold: ' . strtok((string) $p['to'], '@') . '@ inbox is not a decision-maker (auto-send screen, ' . date('j M') . ')'; $held[] = $p['company'];
+/* Matthew, 15 Dec: "we dont want any dispensaries." */
+$noCo = '/dispensar|cannabis|marijuana|\bthc\b|\bcbd\b|\bweed\b|star buds|epic remedy|native roots|lightshade|terrapin care|green dragon|maggie\'?s farm|silver stem|euflora|the green solution/i';
+foreach (['sponsors', 'expo', PM_HOT] as $k) foreach (pmQueue($S, $k) as $p) if (!isset($picks[$p['org']])) {
+    if (preg_match($noCo, (string) $p['company'])) { $picks[$p['org']] = 'hold: no dispensaries (Matthew, 15 Dec)'; $held[] = $p['company']; continue; }
+    if (preg_match($bad, (string) $p['to'])) { $picks[$p['org']] = 'hold: ' . strtok((string) $p['to'], '@') . '@ inbox is not a decision-maker (auto-send screen, ' . date('j M') . ')'; $held[] = $p['company']; }
 }
 if ($held) { pmW('picks.json', $picks); pmImportSave(BY); $log('screen held ' . count($held) . ': ' . implode(', ', $held)); }
 $parts = [];
