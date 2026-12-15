@@ -29,6 +29,20 @@ the suggestions further down are the 14 Dec draft, kept as they were (they said 
 
 4. Zenith's Machine Placement Agreement: unchanged (as suggested).
 
+On the server (15 Dec): one-page agreement = template version 8, Scott's full agreement = version 9 (the new close), Terms 2026-12-15 published
+at the long dated address and set for new contracts. Open links (Castle Rock c25ddb12446, Traveling Toms c07c6ed59cd) stay on version 6 and
+the 10 December Terms; signed ones keep theirs.
+
+## Move-overs done (15 Dec 2026)
+
+- **Active Nutrition (dabc14738db): made.** QuickBooks repeating invoice Id 10603, "Active Nutrition Protein Smoothie Bar sponsorship
+  dabc14738db", customer 475, $1,500, every 4 weeks on Wednesday from 6 Jan 2027, 17 times, ACH on, card off, QuickBooks emails each one to
+  the billing email on the agreement. Read back from QuickBooks the same day.
+- **Lux & Lav Aesthetics (d3348bf3da6): NOT made, waiting on Matthew.** The desk links no QuickBooks customer for this deal and none is named
+  "Lux & Lav Aesthetics", so the desk would have added a new customer. Their 2 Dec $1,000 card payment is Sales Receipt 1232 on customer
+  "Ball, Natalie" (company field "Elke", no email on file). Which customer the invoices go on is Matthew's (or Nathan's) call; then
+  `php desk.php dealrecur d3348bf3da6 --preview` and `--go`. Due: 5 × $1,000 every 28 days from 30 Dec 2026.
+
 ---
 
 ## The 14 Dec draft (as written then)

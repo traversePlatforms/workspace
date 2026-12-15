@@ -578,3 +578,6 @@ Matthew, 15 Dec: "Bank only" and "Yes, do all of it".
   and the server refuse while QuickBooks already has an active repeating invoice for the same customer (Nathan's by hand included).
 - Tests: the dealrecur block of "QuickBooks autopay, invoice numbers, Win back" in tests/desk-test.mjs (preview, words, read back, the
   existing-invoice stop); the QuickBooks stand-in answers RecurringTransaction queries and GET customer.
+- 15 Dec, done: Active Nutrition's repeating invoice (QuickBooks Id 10603, 17 × $1,500 every 4 weeks from 6 Jan 2027, ACH only). Lux & Lav's
+  is NOT made: the desk links no QuickBooks customer for it (their 2 Dec receipt 1232 is on "Ball, Natalie", company "Elke"); waiting on
+  Matthew to say which customer (drafts/autopay-wording-2026-12-14.md, Move-overs).
