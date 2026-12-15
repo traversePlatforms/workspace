@@ -9,7 +9,7 @@
    when Brandon finishes the three bubbles (each done or skipped), never on the deposit alone. desk-contracts.php item 9 has the whole picture.
 
    The full agreement is Scott's (contracts/scott-standard-sponsorship-agreement-2026-12-11.txt, word for word; the desk's copy with the
-   merge fields is contracts/sponsorship-agreement-FULL-TEMPLATE-scott-2026-12-11.txt), a template version with kind "full" in contracts.json
+   merge fields is contracts/sponsorship-agreement-FULL-TEMPLATE-scott-2026-12-11.txt; since 15 Dec -2026-12-15.txt, 2.1 bank-only QuickBooks autopay), a template version with kind "full" in contracts.json
    (php desk.php cfload full <file> --go "<Matthew's words>"). The simplified version (the short form) is contracts.json "sf" (php desk.php
    cfload sf <file> --go ...); while its first line is a [DRAFT ...] bracket the desk refuses "Sign simplified version" (Skip still works).
    Matthew approved the short form wording on 13 Dec 2026 ("the short form wording is approved"): the approved copy, word for word with

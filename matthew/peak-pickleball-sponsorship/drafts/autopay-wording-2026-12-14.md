@@ -1,6 +1,39 @@
-# Autopay wording and moving sponsors over: DRAFT for Matthew (14 Dec 2026)
+# Autopay wording and moving sponsors over: APPLIED 15 Dec 2026 (drafted 14 Dec 2026)
 
-Nothing here is live. The agreement texts and the Sponsorship Terms are signed legal text, so the desk change left them alone. This file
+**Applied 15 Dec 2026** (Matthew: "Bank only" and "Yes, do all of it"), for NEW agreements only, bank only (ACH after the deposit, no card):
+the desk's one-page agreement is a new template version, Scott's full agreement a new "full" version
+(contracts/sponsorship-agreement-FULL-TEMPLATE-2026-12-15.txt), and the Sponsorship Terms a new version dated 15 December 2026
+(terms-site/2026-12-15.html, contracts/sponsorship-terms-2026-12-15.md; section 2.1 only). Signed agreements and links already sent keep the
+version they went with (each contract keeps its template version `tv` and its Terms). The wording as applied is under "As applied" below;
+the suggestions further down are the 14 Dec draft, kept as they were (they said "bank account or card"; Matthew chose bank only).
+
+## As applied (15 Dec 2026)
+
+1. One-page agreement, payment section:
+
+> - Autopay: The deposit can be paid any way Peak accepts. Peak invoices every payment after the deposit through QuickBooks, on its due date
+>   (every 28 days), payable by bank transfer (ACH) only. Sponsor sets up autopay on the first of those invoices (the "Set up autopay" box on
+>   QuickBooks' payment page), so QuickBooks pays each later invoice from Sponsor's bank account on its due date. Peak never asks for bank
+>   details by email. Sponsor can turn autopay off in QuickBooks or by emailing partnerships@peakpickleball.us; turning it off doesn't cancel
+>   the payments owed under this agreement, and Sponsor then pays each invoice by bank transfer (ACH) by its due date.
+
+2. Sponsorship Terms dated 15 December 2026, 2.1, last sentences:
+
+> Every payment after the first is invoiced through QuickBooks and paid by bank transfer (ACH). Sponsor sets up autopay on the first of those
+> invoices, so QuickBooks pays each later one from Sponsor's bank account on its due date. Peak will never ask for bank details by email.
+
+3. Full agreement, 2.1:
+
+> All payments are invoiced through QuickBooks. The deposit can be paid any way Peak accepts; every payment after it is paid by bank transfer
+> (ACH) through autopay, which Sponsor sets up on the first of those invoices.
+
+4. Zenith's Machine Placement Agreement: unchanged (as suggested).
+
+---
+
+## The 14 Dec draft (as written then)
+
+On 14 Dec nothing here was live. The agreement texts and the Sponsorship Terms are signed legal text, so the desk change left them alone. This file
 has the suggested new wording for Matthew (and Tyler, who owns the agreement) to approve, and what each existing deal would need to move
 to QuickBooks' own autopay. Matthew decides each one; nothing has been sent, invoiced or charged.
 

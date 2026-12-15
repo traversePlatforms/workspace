@@ -19,7 +19,10 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
    invoices allow ACH only (AllowOnlineCreditCardPayment false). */
 /* 14 Dec 2026 (Matthew: "yes do all three", QuickBooks' own autopay): the invoices for the rest, the balance and the repeating ones allow card too
    now, as QuickBooks' autopay takes a card or a bank account; set this false to go back to ACH only on them. */
-const QB_CARD_REST = true;
+/* 15 Dec 2026 (Matthew: "Bank only"): back to the 7 Dec rule. The deposit invoice still takes any method; the rest of the first payment, the
+   balance and every repeating invoice (a plan's, and an agreement of its own's monthly series) take bank transfer (ACH) only, so QuickBooks'
+   Set up autopay on them is a bank autopay. Sponsor-facing words follow this (autopay page, pay-link email, the QR's line). */
+const QB_CARD_REST = false;
 const QB_SCOPE = 'com.intuit.quickbooks.accounting';
 const QB_MINOR = '75';
 function qbMock(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? rtrim((string) getenv('DESK_QBO_MOCK'), '/') : ''; }
@@ -160,8 +163,8 @@ function qbInvoiceNew(array $body): array {
 }
 
 /* ---- autopay is QuickBooks' own (14 Dec 2026, Matthew: "yes do all three"; desk-ach.php's API pulls are off): sponsors get QuickBooks'
-   invoices (a repeating invoice for a plan, one-off invoices otherwise) with bank (ACH) and card payment on, emailed by QuickBooks; they open the
-   first one and tick Set up autopay, and QuickBooks charges each later one itself. The Accounting API can't read whether a sponsor has turned it
+   invoices (a repeating invoice for a plan, one-off invoices otherwise) with bank (ACH) payment on (card too, 14-15 Dec only), emailed by QuickBooks; they open the
+   first one and tick Set up autopay, and QuickBooks charges each later one itself. Since 15 Dec bank (ACH) only after the deposit (QB_CARD_REST). The Accounting API can't read whether a sponsor has turned it
    on, so the desk says so instead of guessing. ---- */
 const QB_AUTOPAY_LINE = 'You’ll get your invoices from QuickBooks. Open the first one and tick Set up autopay, and QuickBooks will pay each one for you.';
 const QB_AUTOPAY_UNKNOWN = 'Autopay: ask the sponsor / see QuickBooks (QuickBooks doesn’t tell the desk whether it’s on).';
@@ -206,33 +209,83 @@ function qbRecurWhyNot(array $D): string {
     return count(array_slice((array) dlCloseVer($D)['schedule'], 1)) >= 2 ? '' : 'Nothing repeats on this plan.';
 }
 /** make it (an admin's tap, dealrecur; never through php desk.php as): the customer and product as Take payment would, then QuickBooks'
-    repeating invoice(s) for the payments left (emailed by QuickBooks on each date, bank and card on), kept as pay.rest */
-function qbDealRecur(array $b, string $me): array {
+    repeating invoice(s) for the payments left (emailed by QuickBooks on each date, bank only since 15 Dec: QB_CARD_REST), kept as pay.rest */
+/* 15 Dec 2026 (Matthew: "Yes, do all of it": Lux & Lav's and Active Nutrition's repeating invoices made through this path, from the server):
+     php desk.php dealrecur <did> --preview              read only: the customer, the product, any repeating invoice QuickBooks already has for
+                                                          that customer, and exactly what would be sent (each RecurringTransaction body)
+     php desk.php dealrecur <did> --go "<his words>"     makes it, as Matthew Sharpe (server), his words kept on pay.rest and in the log
+     php desk.php qbrecurlist <did>                       read only: the customer's repeating invoices as QuickBooks has them (read back)
+   Never through php desk.php as (QuickBooks stays with Matthew; handleIn refuses it). Both refuse while QuickBooks already has an active
+   repeating invoice for the same customer (no double billing): Nathan's own included. */
+function qbDealRecur(array $b, string $me, bool $dry = false, string $go = ''): array {
     $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
     $why = qbRecurWhyNot($D); if ($why !== '') return ['error' => $why, 'code' => 409];
     if (empty(qbOut(false)['on'])) return ['error' => 'QuickBooks isn’t connected.', 'code' => 409];
     $who = dlEmailOf($D); $email = strtolower((string) ($D['signed']['billing'] ?? '')); if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $email = strtolower((string) ($D['pay']['email'] ?? $D['signed']['email'] ?? $who['email']));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'No email for the invoices on this proposal.', 'code' => 409];
-    $c = qbDealCust($D); if (isset($c['error'])) return $c; $cust = $c['id'];
-    if ($cust === '') { $n = qbCustomer((string) $D['company'], $email); if (isset($n['error'])) return $n; $cust = (string) $n['id']; }
+    $c = qbDealCust($D); if (isset($c['error'])) return $c; $cust = $c['id']; $newCust = $cust === '';
+    $ex = $cust !== '' ? qbRecurExisting($cust) : ['list' => []]; if (isset($ex['error'])) return $ex;
+    $live = array_values(array_filter($ex['list'], fn($r) => $r['active']));
+    if ($live && !$dry) return ['error' => 'QuickBooks already has ' . count($live) . ' active repeating invoice' . (count($live) === 1 ? '' : 's') . ' for this customer (' . implode(', ', array_map(fn($r) => $r['name'], $live)) . '). Nothing made.', 'code' => 409];
+    if ($dry) {
+        $cu = []; if (!$newCust) { $g = qbApi('GET', '/customer/' . rawurlencode($cust)); if (isset($g['error'])) return $g; $C = $g['j']['Customer'] ?? [];
+            $cu = ['id' => $cust, 'displayName' => (string) ($C['DisplayName'] ?? ''), 'companyName' => (string) ($C['CompanyName'] ?? ''), 'email' => (string) ($C['PrimaryEmailAddr']['Address'] ?? ''), 'active' => ($C['Active'] ?? true) !== false]; }
+        $I = qbItems(); if (isset($I['error'])) return $I; $item = (string) ($D['pay']['item'] ?? $D['dpay']['item'] ?? '') ?: (string) $I['pick'];
+        $iname = ''; foreach ($I['items'] as $it) if ($it['id'] === $item) $iname = $it['name'];
+        $x = dlCustomMonthly($D) ? qbSeriesRecurring($D, $newCust ? '0' : $cust, $email, $item, true) : qbRestRecurring($D, $newCust ? '0' : $cust, $email, $item, true);
+        return ['ok' => !empty($x['ok']), 'preview' => true, 'did' => $did, 'company' => (string) $D['company'], 'customer' => $newCust ? ['new' => true, 'would add' => (string) $D['company']] : $cu,
+            'customerFrom' => $newCust ? 'none: a new QuickBooks customer would be added' : (preg_match('/^\d+$/', (string) ($D['pay']['cust'] ?? $D['dpay']['cust'] ?? $D['ach']['cust'] ?? '')) ? 'the desk’s own record (pay/dpay/ach cust)' : 'QuickBooks, by the exact name'),
+            'email' => $email, 'item' => ['id' => $item, 'name' => $iname], 'existing' => $ex['list'], 'blocked' => $live ? 'an active repeating invoice exists for this customer' : '', 'make' => $x];
+    }
+    if ($newCust) { $n = qbCustomer((string) $D['company'], $email); if (isset($n['error'])) return $n; $cust = (string) $n['id']; }
     $item = (string) ($D['pay']['item'] ?? $D['dpay']['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = (string) $I['pick']; }
     $x = dlCustomMonthly($D) ? qbSeriesRecurring($D, $cust, $email, $item) : qbRestRecurring($D, $cust, $email, $item);
     if (empty($x['ok']) && empty($x['ids'])) return ['error' => (string) ($x['why'] ?? 'QuickBooks did not make it.'), 'code' => 409];
-    dlLock(function () use ($did, $x, $me, $cust, $email, $item) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did])) return;
-        $P = (array) ($all['deals'][$did]['pay'] ?? []); $was = $P['rest'] ?? null; $P['rest'] = $x + ['by' => $me, 'at' => time(), 'route' => 'qb-autopay'] + (is_array($was) && ($was['kind'] ?? '') === 'autopay' ? ['wasAutopay' => time()] : []);
+    $go = mb_substr(trim($go), 0, 300);
+    dlLock(function () use ($did, $x, $me, $cust, $email, $item, $go) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did])) return;
+        $P = (array) ($all['deals'][$did]['pay'] ?? []); $was = $P['rest'] ?? null; $P['rest'] = $x + ['by' => $me, 'at' => time(), 'route' => 'qb-autopay'] + ($go !== '' ? ['go' => $go] : []) + (is_array($was) && ($was['kind'] ?? '') === 'autopay' ? ['wasAutopay' => time()] : []);
         $P += ['cust' => $cust, 'email' => $email, 'item' => $item]; $all['deals'][$did]['pay'] = $P; dlW('deals.json', $all); });
-    dlLog(['t' => 'qbo-recurring', 'did' => $did, 'by' => $me, 'ok' => !empty($x['ok']), 'n' => count((array) ($x['ids'] ?? []))]);
+    dlLog(['t' => 'qbo-recurring', 'did' => $did, 'by' => $me, 'ok' => !empty($x['ok']), 'n' => count((array) ($x['ids'] ?? []))] + ($go !== '' ? ['go' => $go] : []));
     return ['ok' => !empty($x['ok']), 'rest' => $x];
 }
+/** the repeating invoices QuickBooks has for a customer (read only, 15 Dec 2026): name, active, amount, the schedule, next and last day, how many
+    are left, ACH / card on, the email status, the desk's note */
+function qbRecurExisting(string $cust): array {
+    $x = qbQuery('select * from RecurringTransaction MAXRESULTS 1000'); if (isset($x['error'])) return $x;
+    $out = [];
+    foreach ((array) ($x['rows']['RecurringTransaction'] ?? []) as $R) {
+        $I = is_array($R['Invoice'] ?? null) ? $R['Invoice'] : null; if (!$I || (string) ($I['CustomerRef']['value'] ?? '') !== $cust) continue;
+        $ri = (array) ($I['RecurringInfo'] ?? []); $si = (array) ($ri['ScheduleInfo'] ?? []);
+        $out[] = ['id' => (string) ($I['Id'] ?? ''), 'name' => (string) ($ri['Name'] ?? ''), 'active' => ($ri['Active'] ?? false) === true || ($ri['Active'] ?? '') === 'true', 'type' => (string) ($ri['RecurType'] ?? ''),
+            'customer' => (string) ($I['CustomerRef']['name'] ?? ''), 'amount' => (int) round((float) ($I['TotalAmt'] ?? array_sum(array_map(fn($l) => (float) ($l['Amount'] ?? 0), array_filter((array) ($I['Line'] ?? []), fn($l) => ($l['DetailType'] ?? '') === 'SalesItemLineDetail')))) * 100),
+            'interval' => trim((string) ($si['IntervalType'] ?? '') . ' every ' . (string) ($si['NumInterval'] ?? '') . ' ' . (string) ($si['DayOfWeek'] ?? (isset($si['DayOfMonth']) ? 'day ' . $si['DayOfMonth'] : ''))),
+            'start' => (string) ($si['StartDate'] ?? ''), 'next' => (string) ($si['NextDate'] ?? ''), 'prev' => (string) ($si['PreviousDate'] ?? ''), 'max' => isset($si['MaxOccurrences']) ? (int) $si['MaxOccurrences'] : null,
+            'remaining' => isset($si['RemainingOccurrences']) ? (int) $si['RemainingOccurrences'] : null, 'end' => (string) ($si['EndDate'] ?? ''),
+            'ach' => !empty($I['AllowOnlineACHPayment']), 'card' => !empty($I['AllowOnlineCreditCardPayment']), 'emailStatus' => (string) ($I['EmailStatus'] ?? ''), 'billEmail' => (string) ($I['BillEmail']['Address'] ?? ''),
+            'note' => (string) ($I['PrivateNote'] ?? '')];
+    }
+    return ['ok' => true, 'list' => $out];
+}
+/** php desk.php qbrecurlist <did>: the deal's QuickBooks customer and its repeating invoices (read only) */
+function qbRecurList(string $did): array {
+    $D = dlAll()[$did] ?? null; if (!$D) return ['error' => 'No such proposal.'];
+    if (empty(qbOut(false)['on'])) return ['error' => 'QuickBooks isn’t connected.'];
+    $c = qbDealCust($D); if (isset($c['error'])) return $c; if ($c['id'] === '') return ['ok' => true, 'did' => $did, 'customer' => null, 'list' => []];
+    $g = qbApi('GET', '/customer/' . rawurlencode($c['id'])); $nm = isset($g['error']) ? '' : (string) ($g['j']['Customer']['DisplayName'] ?? '');
+    $x = qbRecurExisting($c['id']); if (isset($x['error'])) return $x;
+    return ['ok' => true, 'did' => $did, 'company' => (string) $D['company'], 'customer' => ['id' => $c['id'], 'displayName' => $nm], 'rest' => $D['pay']['rest'] ?? null, 'list' => $x['list']];
+}
 /** an agreement of its own with a monthly series (Zenith's): one monthly repeating invoice on its day, for the series payments still ahead */
-function qbSeriesRecurring(array $D, string $cust, string $email, string $item): array {
+function qbSeriesRecurring(array $D, string $cust, string $email, string $item, bool $dry = false): array {
     $M = dlCustomMonthly($D); $cu = dlCustom($D); $today = date('Y-m-d'); $left = array_values(array_filter(achSeries($D), fn($x) => (string) $x['due'] >= $today));
     if (!$left || !preg_match('/^\d{1,20}$/', $cust) || !preg_match('/^\d{1,20}$/', $item)) return ['ok' => false, 'why' => !$left ? 'No monthly payment is still ahead.' : 'No QuickBooks customer or product for the repeating invoice.'];
     $did = (string) $D['did']; $amt = round((int) $M['amount'] / 100, 2);
-    $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true, 'EmailStatus' => 'NeedToSend',
+    $body = ['Invoice' => ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => QB_CARD_REST, 'EmailStatus' => 'NeedToSend',
         'Line' => [['Amount' => $amt, 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr('Peak Pickleball ' . $cu['title'] . ', the ' . achSeriesFee($M), 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => $amt]]],
         'PrivateNote' => 'Peak desk deal ' . $did . ', monthly series',
-        'RecurringInfo' => ['Name' => mb_substr($D['company'] . ' monthly ' . $did, 0, 100), 'RecurType' => 'Automated', 'Active' => true, 'ScheduleInfo' => ['IntervalType' => 'Monthly', 'NumInterval' => 1, 'DayOfMonth' => (int) $M['day'], 'StartDate' => (string) $left[0]['due'], 'MaxOccurrences' => count($left)]]]]);
+        'RecurringInfo' => ['Name' => mb_substr($D['company'] . ' monthly ' . $did, 0, 100), 'RecurType' => 'Automated', 'Active' => true, 'ScheduleInfo' => ['IntervalType' => 'Monthly', 'NumInterval' => 1, 'DayOfMonth' => (int) $M['day'], 'StartDate' => (string) $left[0]['due'], 'MaxOccurrences' => count($left)]]]];   /* 15 Dec: bank only (QB_CARD_REST), as the plans */
+    if ($dry) return ['ok' => true, 'dry' => true, 'kind' => 'recurring', 'n' => count($left), 'from' => (string) $left[0]['due'], 'each' => (int) $M['amount'], 'monthly' => true, 'bodies' => [$body]];
+    $r = qbApi('POST', '/recurringtransaction', $body);
     if (isset($r['error'])) return ['ok' => false, 'why' => $r['error'] . ' Set the monthly invoice up in QuickBooks by hand.'];
     $id = (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? '');
     return ['ok' => true, 'kind' => 'recurring', 'id' => $id, 'ids' => [$id], 'runs' => [['n' => count($left), 'each' => (int) $M['amount'], 'from' => (string) $left[0]['due']]], 'n' => count($left), 'from' => (string) $left[0]['due'], 'each' => (int) $M['amount'], 'monthly' => true];
@@ -344,7 +397,7 @@ function qbTakePay(array $b, string $me): array {
 /** the rest as QuickBooks' repeating invoices (monthly plans every 28 days from the deposit's day; quarterly on the 1st): the rest record.
     7 Dec 2026 (Matthew: "yes fix the intro price"): one repeating invoice per run of equal payments, chained by date, so an intro price
     (the first few lower, then the usual) and an odd last payment are billed at their own amounts. 'id' is the first, 'ids' all of them. */
-function qbRestRecurring(array $D, string $cust, string $email, string $item): array {
+function qbRestRecurring(array $D, string $cust, string $email, string $item, bool $dry = false): array {
     $did = (string) $D['did']; $v = dlCloseVer($D); $rest = array_slice($v['schedule'], 1); if (count($rest) < 2) return ['ok' => false, 'why' => 'Nothing repeats on this plan.'];
     if (!preg_match('/^\d{1,20}$/', $cust) || !preg_match('/^\d{1,20}$/', $item)) return ['ok' => false, 'why' => 'No QuickBooks customer or product for the repeating invoice. Set it up in QuickBooks by hand.'];
     $amts = array_values(array_unique(array_column($rest, 'amount')));
@@ -355,20 +408,23 @@ function qbRestRecurring(array $D, string $cust, string $email, string $item): a
        (QuickBooks: weekly, every 4 weeks) from the deposit's day, as the agreement says (desk-contracts.php, 4 Dec); no deposit: from
        today. A start already past moves on 28 days at a time, one payment fewer each time, so the last day stays the agreement's.
        Quarterly stays on the 1st, every three months, as its agreement says. */
-    $runs = qbRestRuns($D, $v, $rest); $ids = []; $out = [];
+    $runs = qbRestRuns($D, $v, $rest); $ids = []; $out = []; $bodies = [];
     foreach ($runs as $i => $R) {
         $sched = $q ? ['IntervalType' => 'Monthly', 'NumInterval' => 3, 'DayOfMonth' => 1, 'StartDate' => $R['from'], 'MaxOccurrences' => $R['n']]
             : ['IntervalType' => 'Weekly', 'NumInterval' => 4, 'DayOfWeek' => date('l', (int) strtotime($R['from'])), 'StartDate' => $R['from'], 'MaxOccurrences' => $R['n']];
         $nm = $D['company'] . ' sponsorship ' . $did; if (count($runs) > 1) $nm = mb_substr($D['company'], 0, 70) . ' sponsorship ' . $did . ' (' . ($i + 1) . ' of ' . count($runs) . ')';
-        $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => QB_CARD_REST, 'EmailStatus' => 'NeedToSend',
+        $body = ['Invoice' => ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => QB_CARD_REST, 'EmailStatus' => 'NeedToSend',
             'Line' => [$line((int) $R['each'], 'Peak Pickleball sponsorship: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . (count($runs) > 1 ? ', part ' . ($i + 1) . ' of ' . count($runs) : ''),
-            'RecurringInfo' => ['Name' => mb_substr($nm, 0, 100), 'RecurType' => 'Automated', 'Active' => true, 'ScheduleInfo' => $sched]]]);
+            'RecurringInfo' => ['Name' => mb_substr($nm, 0, 100), 'RecurType' => 'Automated', 'Active' => true, 'ScheduleInfo' => $sched]]];
+        if ($dry) { $bodies[] = $body; $out[] = $R; continue; }   /* 15 Dec: the preview (qbDealRecur --preview) */
+        $r = qbApi('POST', '/recurringtransaction', $body);
         if (isset($r['error'])) {
             $why = $r['error'] . ' Set the ' . ($q ? 'quarterly' : 'every-28-days') . ' invoice' . (count($runs) > 1 ? 's' : '') . ' up in QuickBooks by hand' . ($ids ? ' (part ' . ($i + 1) . ' of ' . count($runs) . ' on: ' . count($ids) . ' made already)' : '') . '.';
             return $ids ? ['ok' => false, 'why' => $why, 'kind' => 'recurring', 'id' => $ids[0], 'ids' => $ids, 'runs' => $out, 'n' => $n, 'from' => $rest[0]['date'], 'each' => $main] : ['ok' => false, 'why' => $why];
         }
         $ids[] = (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? ''); $out[] = $R;
     }
+    if ($dry) return ['ok' => true, 'dry' => true, 'kind' => 'recurring', 'runs' => $out, 'n' => $n, 'from' => $runs[0]['from'] ?? $rest[0]['date'], 'each' => $main, 'schedule' => array_values($rest), 'bodies' => $bodies];
     return ['ok' => true, 'kind' => 'recurring', 'id' => $ids[0] ?? '', 'ids' => $ids, 'runs' => $out, 'n' => $n, 'from' => $runs[0]['from'] ?? $rest[0]['date'], 'each' => $main, 'odd' => count($amts) > 1 && end($runs)['n'] === 1 && count($runs) > 1 ? (int) end($rest)['amount'] : 0];
 }
 /** the first repeating day and how many are left from it (monthly: every 28 days from the deposit's day, past days skipped) */

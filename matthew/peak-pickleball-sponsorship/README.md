@@ -543,7 +543,7 @@ Matthew, 14 Dec: "yes do all three", after Zenith's first API pull was declined 
   Set up autopay on the first one; QuickBooks pays each later one. The desk's own API eCheck pulls (the ACH autopay section above) are off
   behind `deals/ach-api.json` (missing = off; `{"on": true}` on the server turns them back on): no eCheck for anyone, the autopay link shows
   the QuickBooks words, no new sponsor is offered it, the daily config alert is quiet; every record stays. Sponsor-facing words:
-  `QB_AUTOPAY_LINE` in desk-qbo.php. `QB_CARD_REST` (true) lets the later invoices take a card; false = ACH only again.
+  `QB_AUTOPAY_LINE` in desk-qbo.php. `QB_CARD_REST` (false again since 15 Dec: bank only after the deposit; true lets the later invoices take a card).
 - **QuickBooks invoices on the proposal** (`dealqbinv`, whoever sees the proposal; never through `php desk.php as`): the sponsor's QuickBooks
   invoices with number, amount, dates, paid / part / unpaid / past due and the payments on each. "Autopay: ask the sponsor / see QuickBooks"
   (the API can't read it). **Make the repeating invoice in QuickBooks** (`dealrecur`, an admin; refused through `as`): for a signed sponsor
@@ -558,3 +558,23 @@ Matthew, 14 Dec: "yes do all three", after Zenith's first API pull was declined 
 - Tests: "QuickBooks autopay, invoice numbers, Win back (2026-12-14)" in tests/desk-test.mjs; the QuickBooks stand-in now has custom numbers
   on, preferences, invoice and payment queries and the duplicate-number error. Draft wording for the agreement and the per-deal move-over:
   `drafts/autopay-wording-2026-12-14.md`.
+
+## Bank only, new agreement wording, the two move-overs (2026-12-15)
+
+Matthew, 15 Dec: "Bank only" and "Yes, do all of it".
+
+- **Bank only after the deposit** (the 7 Dec rule back): `QB_CARD_REST` = false in desk-qbo.php. The deposit invoice takes any method; the rest
+  of the first payment, the balance and every repeating invoice (a plan's, and an agreement of its own's monthly series, which had card on by
+  itself) are ACH only. The autopay page, the pay-link email and the QR line say "by bank transfer (ACH)" with no card.
+- **New wording, new agreements only**: the one-page agreement (contracts/sponsorship-agreement-DESK-TEMPLATE.txt) and Scott's full agreement
+  (contracts/sponsorship-agreement-FULL-TEMPLATE-2026-12-15.txt) are new template versions on the server; the Sponsorship Terms dated
+  15 December 2026 (terms-site/2026-12-15.html in peak-terms-data, contracts/sponsorship-terms-2026-12-15.md; 2.1 only) are `CT_TERMS` and
+  the server's `set.terms`. A contract keeps the template version (`tv`) and Terms it was sent with, so signed ones and open links keep their
+  words. drafts/autopay-wording-2026-12-14.md has the wording as applied.
+- **Making QuickBooks' repeating invoice from the server** (never through `as`, which still refuses `dealrecur`):
+  `php desk.php dealrecur <did> --preview` (read only: the customer QuickBooks has, the product, any repeating invoice it already has for
+  that customer, and each RecurringTransaction body exactly as it would be sent), `php desk.php dealrecur <did> --go "<Matthew's words>"`
+  (makes it as "Matthew Sharpe (server)", his words on pay.rest and in the log), `php desk.php qbrecurlist <did>` (read back). Both the tap
+  and the server refuse while QuickBooks already has an active repeating invoice for the same customer (Nathan's by hand included).
+- Tests: the dealrecur block of "QuickBooks autopay, invoice numbers, Win back" in tests/desk-test.mjs (preview, words, read back, the
+  existing-invoice stop); the QuickBooks stand-in answers RecurringTransaction queries and GET customer.

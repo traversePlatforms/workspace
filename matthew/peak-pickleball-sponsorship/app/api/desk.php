@@ -340,6 +340,15 @@ if (PHP_SAPI === 'cli') {
         $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : '';
         $r = ctCustomSet($name, $p, 'Matthew Sharpe', $go); $json($r); exit(empty($r['ok']) ? 1 : 0);
     }
+    /* QuickBooks' repeating invoice for a signed sponsor from the server (15 Dec 2026, Matthew: "Yes, do all of it"; desk-qbo.php qbDealRecur):
+         php desk.php dealrecur <did> --preview  (read only)  |  php desk.php dealrecur <did> --go "<his words>"  |  php desk.php qbrecurlist <did> (read only)
+       Never through as (that path still refuses dealrecur). */
+    if ($cmd === 'dealrecur' && $name !== '') {
+        $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : ''; $dry = in_array('--preview', $argv, true);
+        if (!$dry && mb_strlen($go) < 3) { $json(['ok' => false, 'error' => 'needs --preview, or Matthew\'s words: --go "<what he said>"']); exit(1); }
+        $r = qbDealRecur(['did' => $name], 'Matthew Sharpe (server)', $dry, $dry ? '' : $go); $json($r); exit(empty($r['ok']) ? 1 : 0);
+    }
+    if ($cmd === 'qbrecurlist' && $name !== '') { $r = qbRecurList($name); $json($r); exit(empty($r['ok']) ? 1 : 0); }
     /* a key for a program on this server that writes to the desk (the Peak email sender); kept hashed, printed once */
     if ($cmd === 'servicekey' && $name !== '') {
         $sk = jread('service-keys.json', []); $key = bin2hex(random_bytes(24));

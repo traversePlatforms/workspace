@@ -18,7 +18,7 @@ Starts {start_date} and runs {term}, to {end_date} (the "Term").
 - Sponsorship fee: {fee}, {total} in total for the Term.
 - First payment: {first_payment_terms}.
 - After that: {next_payments}.
-- ACH autopay: The deposit can be paid any way Peak accepts. Every payment after the deposit is deducted automatically by ACH from Sponsor's bank account every 28 days. Peak sets this up; Sponsor only adds its bank account once through the secure link Peak sends (Peak never asks for bank details by email). By signing, Sponsor authorizes these ACH debits until every payment under this agreement is made. Sponsor can cancel the authorization by emailing partnerships@peakpickleball.us at least 3 business days before a payment date. Cancelling doesn't cancel the payments owed under this agreement.
+- Autopay: The deposit can be paid any way Peak accepts. Peak invoices every payment after the deposit through QuickBooks, on its due date (every 28 days), payable by bank transfer (ACH) only. Sponsor sets up autopay on the first of those invoices (the "Set up autopay" box on QuickBooks' payment page), so QuickBooks pays each later invoice from Sponsor's bank account on its due date. Peak never asks for bank details by email. Sponsor can turn autopay off in QuickBooks or by emailing partnerships@peakpickleball.us; turning it off doesn't cancel the payments owed under this agreement, and Sponsor then pays each invoice by bank transfer (ACH) by its due date.
 
 4. Signs
 If signage is part of the sponsorship, Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost. Peak will share the cost with Sponsor before ordering.
