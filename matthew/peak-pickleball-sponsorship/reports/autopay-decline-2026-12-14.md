@@ -176,3 +176,35 @@ Fact-check log: the eCheck's fields, the bank account's state, the QuickBooks pa
 production by read-only GET/query calls on 14 Dec (no bank numbers, tokens, IPs or user agents printed). The cause in "Diagnosis" 3 is
 a hypothesis, unconfirmed until Intuit support answers. Intuit's eCheck reference page couldn't be read as text, so its field
 requirements come from Intuit's own SDK. The autopay limits come from Intuit's help article as fetched 14 Dec.
+
+## 14 Dec 2026, evening: option (b) built (Matthew: "yes do all three")
+
+New facts from Nathan the same day: QuickBooks Payments support says nothing was declined on their side and they can't help (the API eCheck
+never shows in QuickBooks Online). Peak's account takes ACH, limit $400k per rolling 30 days, bank accounts don't need verifying, customers
+pay by the emailed invoice link all the time (Active Nutrition paid that way last week), and Autopay is enabled for every invoice sent.
+Zenith has viewed its emailed invoice twice, unpaid. Nathan couldn't find "invoice 10594": 10594 is QuickBooks' internal Id, and the desk's
+invoices had no number at all (below).
+
+**What changed.**
+- The desk's own API eCheck pulls are off behind a new setting, `peak-desk-data/deals/ach-api.json` (`{"on": true}` turns them back on;
+  missing, the default, = off; set on the server only). While off: the daily run sends no eCheck for anyone (achLive() is false, and achPull
+  refuses on its own too), the autopay link page shows the QuickBooks words with no bank form, the setup and series authorization refuse,
+  new signings make QuickBooks' repeating invoice at once, and the daily "autopay can't run" alert is quiet. eChecks already sent are still
+  read (GET only). All records stay: Zenith's authorization, its declined pull, and its pause.
+- New process: QuickBooks emails the sponsor's invoices (a repeating invoice for a plan, one-off ones otherwise), bank and card on. The
+  sponsor opens the first one and ticks Set up autopay; QuickBooks pays each later one. Sponsors read: "You'll get your invoices from
+  QuickBooks. Open the first one and tick Set up autopay, and QuickBooks will pay each one for you." (signed copy, welcome payment line,
+  start-date email, the desk's pay-link email, the old autopay link page).
+- The proposal has a QuickBooks invoices box: every invoice of the sponsor's QuickBooks customer (number, amount, dated, due, paid, part paid,
+  unpaid, past due), the payments linked to each (day, amount, online or not), read on a tap through the Accounting API. It says
+  "Autopay: ask the sponsor / see QuickBooks", because the API can't read whether autopay is on. An admin can make QuickBooks' repeating
+  invoice for a signed sponsor that has none ("Make the repeating invoice in QuickBooks"; Zenith's monthly fee once its start date is set).
+- Later invoices allow card as well as bank (QuickBooks' autopay takes either), reversing the 7 Dec ACH-only rule; `QB_CARD_REST` in
+  desk-qbo.php puts it back.
+- Invoice numbers: Peak's QuickBooks has custom transaction numbers on, and QuickBooks gives an API-made invoice no number. Every invoice the
+  desk makes now carries DocNumber = the highest numeric invoice number + 1, read fresh before each one, once more on a duplicate-number
+  error (6140). Templates carry none: QuickBooks numbers each invoice it makes from a template itself (checked on Peak's own: 1222 to 1230
+  on 1 Dec). The desk shows numbers, or "no number yet", never the Id. The three unnumbered invoices (10562, 10584 Active Nutrition $750
+  each, paid; 10594 Zenith $2,400, unpaid) were left for Nathan to number.
+- The agreement and Terms still say Peak pulls by ACH (signed legal text, not changed). Suggested wording and what each existing deal needs
+  to move over: `drafts/autopay-wording-2026-12-14.md`.

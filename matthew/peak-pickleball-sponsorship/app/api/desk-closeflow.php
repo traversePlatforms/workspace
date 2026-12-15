@@ -103,7 +103,7 @@ function cfSfBody(string $t): string { $L = explode("\n", str_replace(["\r\n", "
 /** what was paid on the proposal, for {deposit_today} (13 Dec: the amount and how, else "No deposit was taken today.") */
 function cfDepToday(array $D): string {
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0));
-    if (!$P && !empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) return 'Sponsor is paying a deposit of ' . ctMoney((int) $D['dpay']['amount']) . ' by QuickBooks invoice ' . (string) ($D['dpay']['doc'] ?? '') . ', sent ' . ctDay(date('Y-m-d', (int) ($D['dpay']['at'] ?? time()))) . '.';   /* 13 Dec: the bubble's invoice, not paid yet */
+    if (!$P && !empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) return 'Sponsor is paying a deposit of ' . ctMoney((int) $D['dpay']['amount']) . ' by QuickBooks invoice ' . qbDocOf((string) ($D['dpay']['doc'] ?? '')) . ', sent ' . ctDay(date('Y-m-d', (int) ($D['dpay']['at'] ?? time()))) . '.';   /* 13 Dec: the bubble's invoice, not paid yet */
     if (!$P) return 'No deposit was taken today.';
     return implode("\n", array_map(fn($p) => 'Sponsor paid a deposit of ' . ctMoney((int) $p['amount']) . ' by ' . (DL_HOW[(string) ($p['how'] ?? '')] ?? 'other') . ' on ' . ctDay(dlPayDay($p)) . '.', $P));
 }

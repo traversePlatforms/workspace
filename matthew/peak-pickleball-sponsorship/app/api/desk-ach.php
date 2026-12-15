@@ -42,8 +42,23 @@
       sends at most one eCheck per sponsor.
    3. Config: the daily run tells Matthew loudly (J.A.R.V.I.S., his phone, and a desk alert), once a day, when autopay can't run because of
       the settings (achConfigProblem) or a sponsor is paused; tools/qbo-keys.sh merges the keys instead of replacing qbo-app.json. */
+/* 14 Dec 2026 (Matthew: "yes do all three", after Zenith's first pull was declined by Intuit and QuickBooks Payments support could not help):
+   autopay moves to QuickBooks' own route (desk-qbo.php: QuickBooks emails the invoices, the sponsor ticks Set up autopay on the first one and
+   QuickBooks pays each later one). The desk's own API eCheck pulls are OFF behind deals/ach-api.json {"on": false} (the default when the
+   file is missing), set from the server only (php desk.php achapi on|off). While it is off: nothing is ever sent to Intuit's eCheck API for
+   anyone (achLive() is false, and achPull refuses on its own as well), the autopay page shows the QuickBooks words instead of the bank form,
+   no new sponsor is offered it, the signed copy and the other emails tell sponsors about QuickBooks' autopay, and the daily config alert is
+   quiet. eChecks already sent are still only read (GET), so money already moving is recorded. Every record (authorizations, pulls, pauses:
+   Zenith stays paused) is kept as it is. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+
+/** the desk's own API eCheck pulls (14 Dec 2026): off unless deals/ach-api.json says {"on": true} */
+function achApiOn(): bool { $j = dlJ('ach-api.json', []); return is_array($j) && ($j['on'] ?? false) === true; }
+function achApiSet(bool $on, string $me): array {
+    $a = ['on' => $on, 'by' => $me, 'at' => time()]; if (!dlW('ach-api.json', $a)) return ['error' => 'Not saved.', 'code' => 500];
+    dlLog(['t' => 'ach-api', 'on' => $on, 'by' => $me]); return ['ok' => true, 'api' => $a];
+}
 
 const ACH_SCOPE = 'com.intuit.quickbooks.payment';
 const ACH_AUTH_V = 'ach-2026-12-07';
@@ -74,9 +89,10 @@ function achCaptchaOk(string $resp, string $ip): bool {
     return $st === 200 && !empty($j['success']);
 }
 /** autopay can be set up and pulled: connected with the Payments scope, and the switch on (the sandbox needs no switch); production also needs reCAPTCHA */
-function achLive(): bool { return achScope() && (achEnv() === 'sandbox' || (achSwitch()['on'] && achCaptcha() !== null)); }
+function achLive(): bool { return achApiOn() && achScope() && (achEnv() === 'sandbox' || (achSwitch()['on'] && achCaptcha() !== null)); }
 /** the reason it isn't, in words for the desk */
 function achWhyNot(): string {
+    if (!achApiOn()) return 'The desk’s own ACH pulls are off (14 Dec): sponsors pay QuickBooks’ invoices and tick Set up autopay on the first one.';
     if (empty(qbOut(false)['on'])) return 'QuickBooks isn’t connected.';
     if (!achScope()) return 'The QuickBooks connection doesn’t have Payments yet (Nathan approves a new connect link once Intuit adds Payments to the app).';
     if (!achSwitch()['on'] && achEnv() !== 'sandbox') return 'Automatic ACH pulls are off (Matthew’s switch, More, Proposals).';
@@ -318,6 +334,7 @@ function achSyncAlert(string $did): void {
 /** the vendor authorizes the series from the bank on file (api/autopay.php, the same link): $in typed, title, agree, th */
 function achSeriesAuth(string $did, array $in, string $ip, string $ua, string $device): array {
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return ['why' => 'This agreement isn’t signed.'];
+    if (!achApiOn()) return ['why' => QB_AUTOPAY_LINE];   /* 14 Dec 2026 */
     if (!achSeriesNeeds($D)) return ['why' => !empty($D['ach']['series']) ? 'The monthly payments are already authorized.' : 'There is nothing to authorize here.'];
     $typed = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
     if (mb_strlen($typed) < 3) return ['why' => 'Type your full name.']; if (empty($in['agree'])) return ['why' => 'Tick the box to authorize the debits.'];
@@ -368,7 +385,8 @@ function achStartWords(array $D, string $was): array {
     $t .= $was === '' ? 'The Operational Start Date under the ' . $cu['title'] . ' between ' . $co . ' and Peak Pickleball is ' . ctDay($st) . ".\n\n"
         : 'The Operational Start Date under the ' . $cu['title'] . ' between ' . $co . ' and Peak Pickleball is now ' . ctDay($st) . ' (it was ' . ctDay($was) . "), so the dates below replace the ones we sent before.\n\n";
     $t .= 'Under ' . ($M['feeRef'] !== '' ? $M['feeRef'] : 'the agreement') . ', the ' . $M['fee'] . ' of ' . dlUsd($M['amount']) . ' is due on the ' . achOrd($M['day']) . ' of each month for months ' . $M['from'] . ' to ' . ($M['from'] + $M['n'] - 1) . ' of the Initial Term. These are the ' . ($M['n'] === 9 ? 'nine' : (string) $M['n']) . " dates:\n" . implode("\n", $L) . "\n\n";
-    if (!empty($A['on']) && !empty($A['series']) && empty($A['stop']))
+    if (!achApiOn()) $t .= 'Peak will send an invoice for each one from QuickBooks. ' . QB_AUTOPAY_LINE;   /* 14 Dec 2026: QuickBooks' own autopay */
+    elseif (!empty($A['on']) && !empty($A['series']) && empty($A['stop']))
         $t .= 'Each ' . dlUsd($M['amount']) . ' is taken by ACH from your bank account ending ' . ((string) ($A['last4'] ?? '') ?: '····') . ' on its date (a weekend or bank holiday moves it to the next business day), as you authorized.';
     elseif (achSeriesNeeds($D))
         $t .= 'Your ACH authorization so far covers the ' . dlCustomFee($cu) . ' only. To have these taken by ACH from the same bank account, authorize them here:' . "\n" . achUrl($D);
@@ -406,7 +424,7 @@ function achMonthlyOut(array $D): ?array {
 /** $in: typed, title, agree, acct, qbtok (Intuit's token from the browser), words (the text shown, checked against ours) */
 function achSetup(string $did, array $in, string $ip, string $ua, string $device): array {
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return ['why' => 'This agreement isn’t signed.'];
-    if (!achLive()) return ['why' => 'Autopay isn’t open yet. Peak will send your invoices by email.'];
+    if (!achLive()) return ['why' => QB_AUTOPAY_LINE];   /* 14 Dec 2026: QuickBooks' own autopay */
     if (!empty($D['ach']['on'])) return ['why' => 'Autopay is already on.'];
     if (!empty($D['ach']) && !achRedo($D)) return ['why' => 'Autopay can’t be set up from this link now. Email ' . ACH_CANCEL_EMAIL . '.'];
     if (!empty($D['ach']) && achInFlight($D)) return ['why' => 'A payment from your earlier autopay is still processing. Try again in a few days, once it clears.'];   /* 12 Dec 2026 (bug fix 1) */
@@ -542,6 +560,7 @@ function achConfigProblem(): string {
 }
 /** once a day: J.A.R.V.I.S. tells Matthew (his phone) and the desk alerts him, when the settings stop autopay or a sponsor is paused */
 function achConfigAlert(string $today): void {
+    if (!achApiOn()) return;   /* 14 Dec 2026: off on purpose (QuickBooks' own autopay): nothing to say every day */
     $act = achActive(); $why = achConfigProblem();
     $paused = array_values(array_map(fn($D) => (string) $D['company'], array_filter($act, fn($D) => !empty($D['ach']['paused']))));
     $msg = [];
@@ -571,6 +590,7 @@ function achHeldRecurring(array $D, string $today): void {
 }
 /** make the invoice (or use the one already out), then the eCheck */
 function achPull(array $D, array $p, array $P): string {
+    if (!achApiOn()) return 'held';   /* 14 Dec 2026: never an eCheck while the desk's own pulls are off, whoever calls this */
     $did = (string) $D['did']; $k = (string) $p['k']; $amt = (int) $p['amount']; $A = $D['ach']; $v = dlCloseVer($D);
     $P += ['state' => 'inv', 'amount' => $amt, 'tries' => 0, 'due' => (string) $p['due']];
     $inv = (string) ($P['inv'] ?? $p['inv'] ?? '');
@@ -583,14 +603,15 @@ function achPull(array $D, array $p, array $P): string {
             'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ' (autopay by ACH)' . (!empty($p['m']) ? '' : ': ' . $what), 0, 4000),   /* 11 Dec, late: a monthly series item names its month, not the proposal's lines */ 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
             'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', autopay ' . $k];
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $body['BillEmail'] = ['Address' => $email];
-        $x = qbApi('POST', '/invoice', $body); if (isset($x['error'])) { dlLog(['t' => 'ach-invoice-error', 'did' => $did, 'k' => $k]); return 'errors'; }
+        $x = qbInvoiceNew($body); if (isset($x['error'])) { dlLog(['t' => 'ach-invoice-error', 'did' => $did, 'k' => $k]); return 'errors'; }
         $inv = (string) ($x['j']['Invoice']['Id'] ?? ''); if ($inv === '') return 'errors';
-        $P['inv'] = $inv; $P['doc'] = (string) ($x['j']['Invoice']['DocNumber'] ?? ''); $P['invAt'] = time(); achPullSave($did, $k, $P);
+        $P['inv'] = $inv; $P['doc'] = (string) ($x['doc'] ?? $x['j']['Invoice']['DocNumber'] ?? ''); $P['invAt'] = time(); achPullSave($did, $k, $P);
         dlLog(['t' => 'ach-invoice', 'did' => $did, 'k' => $k, 'inv' => $inv, 'amount' => $amt]);
     } else { $P['inv'] = $inv; }
     /* already paid another way (the pay link, a check): nothing is pulled */
     $g = qbApi('GET', '/invoice/' . rawurlencode($inv)); if (isset($g['error'])) return 'errors';
     $bal = (int) round((float) ($g['j']['Invoice']['Balance'] ?? -1) * 100);
+    if ((string) ($P['doc'] ?? '') === '') $P['doc'] = (string) ($p['doc'] ?? '') ?: trim((string) ($g['j']['Invoice']['DocNumber'] ?? ''));   /* 14 Dec: the number QuickBooks shows */
     if ($bal === 0) { $P['state'] = 'skip'; $P['why'] = 'paid another way'; achPullSave($did, $k, $P); dlLog(['t' => 'ach-skip', 'did' => $did, 'k' => $k, 'inv' => $inv]); return 'waiting'; }
     if ($bal > 0 && $bal < $amt) $amt = $bal;
     $P['tries'] = (int) $P['tries'] + 1; $P['amount'] = $amt;
@@ -599,7 +620,7 @@ function achPull(array $D, array $p, array $P): string {
        authorizer's IP from the autopay page as device info, so Intuit's check has more than a typed account to go on */
     $mode = str_starts_with((string) ($A['acct'] ?? ''), 'PERSONAL') ? 'WEB' : 'CCD';
     $ec = ['amount' => number_format($amt / 100, 2, '.', ''), 'bankAccountOnFile' => (string) $A['bank'], 'paymentMode' => $mode,
-        'description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ', QuickBooks invoice ' . ($P['doc'] ?? $inv), 0, 4000)];
+        'description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ', QuickBooks invoice ' . qbDocOf((string) ($P['doc'] ?? '')), 0, 4000)];
     $ip = (string) ($A['auth']['ip'] ?? ''); if (filter_var($ip, FILTER_VALIDATE_IP)) $ec['context'] = ['deviceInfo' => ['ipAddress' => $ip]];
     $x = achApi('POST', '/quickbooks/v4/payments/echecks', $ec, $rid);
     $P['tid'] = (string) ($GLOBALS['qbTid'] ?? '');   /* Intuit's trace id for this call, for QuickBooks support */
@@ -647,7 +668,7 @@ function achRecordPay(string $did, string $k): void {
     $ok = !isset($x['error']); $qp = $ok ? (string) ($x['j']['Payment']['Id'] ?? '') : '';
     achPullSave($did, $k, $ok ? (array_diff_key($P, ['qpayErr' => 1]) + ['qpay' => $qp]) : array_merge($P, ['qpayErr' => ['at' => time(), 'n' => (int) ($P['qpayErr']['n'] ?? 0) + 1]]));
     dlLog(['t' => $ok ? 'ach-qbo-payment' : 'ach-qbo-payment-error', 'did' => $did, 'k' => $k, 'qpay' => $qp]);
-    if (!$ok && (int) ($P['qpayErr']['n'] ?? 0) >= 1) achAlert($did, 'ach-qpay:' . $did . ':' . $k, 'Autopay: ' . $D['company'] . '’s ' . dlUsd((int) $P['amount']) . ' came in by ACH, but QuickBooks did not take the payment record. Receive it against invoice ' . ($P['doc'] ?? $P['inv']) . ' by hand.', true);
+    if (!$ok && (int) ($P['qpayErr']['n'] ?? 0) >= 1) achAlert($did, 'ach-qpay:' . $did . ':' . $k, 'Autopay: ' . $D['company'] . '’s ' . dlUsd((int) $P['amount']) . ' came in by ACH, but QuickBooks did not take the payment record. Receive it against invoice ' . qbDocOf((string) ($P['doc'] ?? '')) . ' by hand.', true);
 }
 /** returned: once more 3 days later; a second return (or a void) pauses autopay for this sponsor */
 function achDeclined(array $D, array $p, array $P): string {
@@ -677,6 +698,7 @@ function achDeclined(array $D, array $p, array $P): string {
 /** what the page gets: no bank id, no IP, no device, no words */
 function achOutOf(array $D): ?array {
     $A = $D['ach'] ?? null; $live = achLive();
+    if (!achApiOn()) return is_array($A) || !empty($D['signed']) ? ['on' => !empty($A['on']), 'api' => false, 'closed' => achWhyNot(), 'paused' => $A['paused'] ?? null, 'stop' => $A['stop'] ?? null, 'last4' => (string) ($A['last4'] ?? ''), 'pays' => [], 'prev' => [], 'owed' => 0] : null;   /* 14 Dec 2026: QuickBooks' own autopay */
     if (!is_array($A)) return !empty($D['signed']) && $live ? ['on' => false, 'url' => achUrl($D)] : (!empty($D['signed']) ? ['on' => false, 'closed' => achWhyNot()] : null);
     $o = ['on' => !empty($A['on']), 'last4' => (string) ($A['last4'] ?? ''), 'acct' => (string) ($A['acct'] ?? ''), 'by' => (string) ($A['auth']['name'] ?? ''), 'at' => (int) ($A['at'] ?? 0), 'env' => (string) ($A['env'] ?? ''),
         'paused' => $A['paused'] ?? null, 'stop' => $A['stop'] ?? null, 'held' => (($D['pay']['rest']['kind'] ?? '') === 'recurring' && empty($D['pay']['rest']['stopped'])), 'url' => achUrl($D), 'closed' => $live ? '' : achWhyNot(), 'pays' => [],

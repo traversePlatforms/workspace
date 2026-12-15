@@ -534,3 +534,27 @@ the Inbox: <why>") and the **Filed for you** folder (the last 30 days). A calend
 when their own words are a short thanks or yes. Anything else stays in To answer: a question mark, a file, more than 40 words, or words that ask, change, cancel or add something.
 Never filed: claimed, put back, Mine, our own team's emails. **Put back** (`inboxunfile`) returns one; it is never filed by itself again. A reply sent from Outlook outside the
 desk changes nothing here.
+
+## Autopay is QuickBooks' own; invoice numbers; Win back (built 2026-12-14)
+
+Matthew, 14 Dec: "yes do all three", after Zenith's first API pull was declined by Intuit (reports/autopay-decline-2026-12-14.md).
+
+- **Autopay**: sponsors pay QuickBooks' emailed invoices (a repeating invoice for a plan, one-off ones otherwise; bank and card on) and tick
+  Set up autopay on the first one; QuickBooks pays each later one. The desk's own API eCheck pulls (the ACH autopay section above) are off
+  behind `deals/ach-api.json` (missing = off; `{"on": true}` on the server turns them back on): no eCheck for anyone, the autopay link shows
+  the QuickBooks words, no new sponsor is offered it, the daily config alert is quiet; every record stays. Sponsor-facing words:
+  `QB_AUTOPAY_LINE` in desk-qbo.php. `QB_CARD_REST` (true) lets the later invoices take a card; false = ACH only again.
+- **QuickBooks invoices on the proposal** (`dealqbinv`, whoever sees the proposal; never through `php desk.php as`): the sponsor's QuickBooks
+  invoices with number, amount, dates, paid / part / unpaid / past due and the payments on each. "Autopay: ask the sponsor / see QuickBooks"
+  (the API can't read it). **Make the repeating invoice in QuickBooks** (`dealrecur`, an admin; refused through `as`): for a signed sponsor
+  without one (also an agreement of its own's monthly series once its start date is set).
+- **Invoice numbers**: Peak uses custom transaction numbers, so every invoice the desk makes gets DocNumber = highest numeric + 1
+  (`qbInvoiceNew`, under qbo-doc.lock, once more on error 6140); templates get none (QuickBooks numbers what it makes from them). People see
+  the number or "no number yet", never QuickBooks' Id.
+- **Win back** (Leads, sponsor side): former sponsors, unowned, for a seller to claim and win back in person. A log row `{"t": "lapsed", "id",
+  "why"}` moves a card there and holds when the database is rebuilt from peak-records.json. The Peak email sender reads list 'winback' as an
+  ordinary lead, so each Win back card is held on its pick list (`peak-mail-data/picks.json`, `"<id>": "hold: ..."`): never an automatic cold
+  email; sellers' own desk emails still work. 14 Dec: the 20 Tyler named (Lapsed per Tyler, 14 Dec).
+- Tests: "QuickBooks autopay, invoice numbers, Win back (2026-12-14)" in tests/desk-test.mjs; the QuickBooks stand-in now has custom numbers
+  on, preferences, invoice and payment queries and the duplicate-number error. Draft wording for the agreement and the per-deal move-over:
+  `drafts/autopay-wording-2026-12-14.md`.

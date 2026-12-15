@@ -277,6 +277,15 @@ function apply(array &$M, string $w, array $r): void {
             $M['recs'][$id]['cedits'][] = ['do' => 'rename', 'at' => $at, 'by' => $by, 'name' => $nw, 'chg' => [['cname', $old, $nw]]];
             $dirty($id); return;
         }
+        /* 14 Dec 2026 (Tyler, Peak's GM, via Matthew: "yes do all three"): a former sponsor goes to Win back (list 'winback'), unowned, so a
+           seller can claim it and win it back in person. A log row, so it holds when the database is rebuilt from Peak's own sponsor list
+           (peak-records.json makes every one of them 'renew' again, then this row moves it back). The Peak email sender reads the cards the
+           same way; it is kept off its automatic emails by a hold on its pick list (peak-mail-data/picks.json), not by anything here. */
+        case 'lapsed': {
+            if (!$has) return; $R = &$M['recs'][$id];
+            $R['lapsed'] = ['at' => $at, 'by' => $by, 'why' => clean($r['why'] ?? '', 200), 'from' => (string) ($R['list'] ?? '')];
+            $R['list'] = 'winback'; $R['owner'] = ''; unset($R); $dirty($id); return;
+        }
         case 'golfmove': if (!$has || ($M['recs'][$id]['list'] ?? '') !== GOLF_LIST) return; $M['recs'][$id]['list'] = ''; $M['recs'][$id]['golfMoved'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'del': if (!$has) return; $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $dirty($id); return;

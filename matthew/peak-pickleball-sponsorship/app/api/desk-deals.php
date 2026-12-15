@@ -225,6 +225,8 @@ function dlOut(): array {
         if (function_exists('achMonthlyOut') && ($mo = achMonthlyOut($D)) !== null) $x['monthly'] = $mo; unset($x['opStart']);   /* 11 Dec, late: the Operational Start Date and the monthly series */
         $x['close'] = dlClose($D, $cts, $CA); unset($x['ip']); if (function_exists('cfIpOut') && $x['close']['flow'] === 'new') $x['ip'] = cfIpOut($D);   /* 13 Dec: the in-person step, without the tick's IP */
         $x['credit'] = dlCredit($D, $TB[(string) ($D['id'] ?? '')] ?? []);
+        /* 14 Dec 2026: the QuickBooks invoices box (read on a tap) once QuickBooks knows the sponsor, and whether the repeating invoice can be made */
+        if (function_exists('qbRecurWhyNot') && (!empty($D['signed']) || !empty($D['pay']['inv']) || !empty($D['dpay']['inv']) || !empty($D['pays']))) { $x['qbList'] = true; if (!empty($D['signed'])) $x['qbRecur'] = ['why' => qbRecurWhyNot($D)]; }
         $o[] = $x;
     }
     usort($o, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
@@ -235,7 +237,8 @@ function dlConfOut(bool $admin): array {
         'terms' => $c['terms'], 'placeholder' => $c['placeholder'], 'plans' => DL_PLANS, 'qbo' => qbOut($admin)]
         + (function_exists('cfTiersOut') ? ['tiers' => cfTiersOut(), 'flow' => cfConfFlow()] : []);   /* 13 Dec 2026: the simplified form's tiers and the Close flow setting */
     if ($admin) { $o['termsBy'] = $c['termsBy']; $o['termsAt'] = $c['termsAt']; $o['qboItem'] = $c['qboItem']; }
-    if ($admin && function_exists('achSwitch')) $o['ach'] = achSwitch() + ['why' => achWhyNot(), 'env' => achEnv(), 'scope' => achScope(), 'captcha' => achCaptcha() !== null];   /* 7 Dec: ACH autopay */
+    $o['cardRest'] = QB_CARD_REST;   /* 14 Dec 2026: the later invoices take a card too */
+    if ($admin && function_exists('achSwitch')) $o['ach'] = achSwitch() + ['api' => achApiOn(), 'why' => achWhyNot(), 'env' => achEnv(), 'scope' => achScope(), 'captcha' => achCaptcha() !== null];   /* 7 Dec: ACH autopay */
     return $o;
 }
 /** the old proposal row's lines (name, price, qty, per), for the Proposals list, the Report and the signed record */
@@ -396,9 +399,9 @@ function dlTerms(array $b, string $me, string $role): array {
         $paid = dlPaidSum($D);
         if ($paid >= (int) $c['totals']['first'] && $paid > 0) { if (empty($D['pay']['paid'])) $D['pay']['paid'] = $now; } elseif (isset($D['pay']['paid'])) unset($D['pay']['paid']);
         /* QuickBooks invoices made for the old terms: flagged, never changed from here */
-        $qb = []; if (!empty($D['pay']['inv']) && empty($D['pay']['paid'])) $qb[] = 'the first-payment invoice ' . ($D['pay']['doc'] ?? $D['pay']['inv']);
+        $qb = []; if (!empty($D['pay']['inv']) && empty($D['pay']['paid'])) $qb[] = 'the first-payment invoice ' . qbDocOf((string) ($D['pay']['doc'] ?? ''));
         if (!empty($D['pay']['rest']['ok']) && empty($D['pay']['rest']['stopped']) && in_array((string) ($D['pay']['rest']['kind'] ?? ''), ['recurring', 'invoice'], true)) $qb[] = (($D['pay']['rest']['kind'] ?? '') === 'recurring' ? 'the repeating invoice' : 'the balance invoice');
-        if (!empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) $qb[] = 'the deposit invoice ' . ($D['dpay']['doc'] ?? $D['dpay']['inv']);
+        if (!empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) $qb[] = 'the deposit invoice ' . qbDocOf((string) ($D['dpay']['doc'] ?? ''));
         if ($qb) { $D['qbStale'] = ['v' => $v, 'at' => $now, 'what' => $qb]; $notes[] = 'qb'; }
         $D['versions'][count($D['versions']) - 1]['change'] = $chg; $ver['change'] = $chg;
         /* the agreement links */
@@ -669,7 +672,7 @@ function dlClose(array $D, array $cts, ?array $A = null): array {
     $a = $v['appr'] ?? null; $held = !$signed && $a && $a['state'] !== 'ok';
     $s1 = ['k' => 'deposit', 'amount' => $dep, 'paid' => $in, 'first' => $first];
     if ($P) $s1 += ['state' => 'done', 'at' => (int) $P[0]['at'], 'day' => dlPayDay($P[0])]; elseif (!$ipDone) $s1['state'] = $held ? 'wait' : 'next';
-    if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => (string) ($D['dpay']['doc'] ?? $D['dpay']['inv']), 'amount' => (int) $D['dpay']['amount']];
+    if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => qbDocOf((string) ($D['dpay']['doc'] ?? '')), 'amount' => (int) $D['dpay']['amount']];
     $w = $D['post']['welcome'] ?? null; if (!is_array($w) || ($w['state'] ?? '') !== 'sent') { $w = null; foreach ($cts as $c) if (($c['did'] ?? '') === $D['did'] && (($c['post']['welcome']['state'] ?? '') === 'sent')) $w = $c['post']['welcome']; }
     if ($flow[0] === 'new' && !$P && $ipDone) $s1 += ['state' => 'done', 'skip' => 1, 'at' => (int) $D['ip']['done']['at']];
     $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? ''), 'outside' => !empty($w['outside'])] : ['state' => ($flow[0] === 'new' ? $ipDone : $s1['state'] === 'done') ? 'next' : 'wait']);
@@ -683,7 +686,7 @@ function dlClose(array $D, array $cts, ?array $A = null): array {
     if (!$signed && $flow[0] === 'new') $s4['amount'] = max(0, $first - ($in ?: (!empty($D['dpay']['inv']) ? (int) $D['dpay']['amount'] : ($ipDone ? 0 : $dep))));   /* the deposit taken, invoiced, or skipped */
     if (!$signed) $s4['state'] = 'wait';
     elseif ($rest === 0) { $s4 += ['state' => 'done', 'how' => $first > $in && !empty($D['dpay']['inv']) ? 'qbo' : 'paid', 'at' => $P ? (int) end($P)['at'] : (int) $D['signed']['at']]; if ($P) $s4['day'] = dlPayDay(end($P)); }
-    elseif (!empty($D['pay']['inv'])) $s4 += ['state' => 'done', 'how' => 'qbo', 'at' => (int) ($D['pay']['at'] ?? 0), 'doc' => (string) ($D['pay']['doc'] ?? $D['pay']['inv']), 'invAmt' => (int) ($D['pay']['amount'] ?? 0), 'by' => (string) ($D['pay']['by'] ?? '')];
+    elseif (!empty($D['pay']['inv'])) $s4 += ['state' => 'done', 'how' => 'qbo', 'at' => (int) ($D['pay']['at'] ?? 0), 'doc' => qbDocOf((string) ($D['pay']['doc'] ?? '')), 'invAmt' => (int) ($D['pay']['amount'] ?? 0), 'by' => (string) ($D['pay']['by'] ?? '')];
     elseif (!empty($D['restInv'])) $s4 += ['state' => 'done', 'how' => 'hand', 'at' => (int) $D['restInv']['at'], 'by' => (string) $D['restInv']['by'], 'invAmt' => (int) $D['restInv']['amount']];
     else $s4['state'] = 'next';
     return ['steps' => [$s1, $s2, $s3, $s4], 'done' => $s1['state'] === 'done' && $s2['state'] === 'done' && $s3['state'] === 'done' && $s4['state'] === 'done',
@@ -749,8 +752,8 @@ function dlMyTick(array $b): array {
 }
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
-const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb', 'dealauto', 'dealctf'];   /* dealauto, dealctf: 8 Dec (desk-auto.php) */
-const DL_ADMIN = ['dealterms', 'dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff'];
+const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb', 'dealauto', 'dealctf', 'dealqbinv'];   /* dealqbinv: 14 Dec, the sponsor's QuickBooks invoices (read only) */   /* dealauto, dealctf: 8 Dec (desk-auto.php) */
+const DL_ADMIN = ['dealterms', 'dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff', 'dealrecur'];   /* dealrecur: 14 Dec, QuickBooks' repeating invoice for a signed sponsor */
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true) && !prMakes($ME, $ROLE)) fail('Deals are for the sellers and admins.', 403);   /* 8 Dec: and whoever may make proposals (Nneka) */
     if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
@@ -779,17 +782,19 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     /* 9 Dec 2026 .8 (Matthew: "only you and i need to be able to change terms"): Change terms is Matthew's own login (moreOk), or J.A.R.V.I.S. as him with his words */
     /* 13 Dec 2026 (Matthew: "Brandon and scott should have full acess to the proposal ... and all functionalities that come with that"): and Brandon and Scott (prAll) */
     if ($action === 'dealterms' && !moreOk($ME, $ROLE) && !($ROLE === 'seller' && in_array($ME, PEAK_LEADS, true) && !defined('DESK_VIA'))) fail('Only Matthew, Brandon or Scott change the terms of a proposal.', 403);
-    if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
+    if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb', 'dealrecur', 'dealqbinv'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
+    if ($action === 'dealrecur' && defined('DESK_VIEWER')) fail('You are looking through someone else’s eyes: do this from your own sign-in.', 403);
     /* 8 Dec 2026 (Matthew): who makes proposals is a per-person setting (prMakes); a proposal someone else made is read only: only its maker,
        Matthew and Brandon (prAll) change it or act on it. Checking whether a deposit is paid (dealpaycheck) is open to everyone who sees it. */
     if ($action === 'dealsave' && !prMakes($ME, $ROLE)) fail('You don’t make proposals on this desk. ' . PR_VIEW_ONLY, 403);
-    if (!in_array($action, ['dealpaycheck'], true)) { $did0 = (string) ($body['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
+    if (!in_array($action, ['dealpaycheck', 'dealqbinv'], true)) { $did0 = (string) ($body['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
         if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403);
         if ($D0 && !prAll($ME, $ROLE) && !prMakes($ME, $ROLE)) fail(PR_VIEW_ONLY, 403); }   /* 8 Dec .3 later: view only, even one they made before */
     $x = match ($action) {
         'dealauto' => acSwitch($body, $ME, $ROLE), 'dealctf' => acFieldsSave($body, $ME, $ROLE),
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealterms' => dlTerms($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
         'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayqb' => qbHandRetry($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
+        'dealqbinv' => qbDealInvoices((string) ($body['did'] ?? '')), 'dealrecur' => qbDealRecur($body, $ME),
         'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
         'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME), 'achstop', 'achresume', 'achrecoff' => achAdmin($action, $body, $ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };

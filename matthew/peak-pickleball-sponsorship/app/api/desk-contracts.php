@@ -924,11 +924,19 @@ function ctWVals(array $D, array $v, string $first, string $company, bool $logo,
     $bought = implode("\n", array_map(fn($l) => '- ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
     $perks = false; foreach ($v['lines'] as $l) if ($l['kind'] === 'ad' && in_array((string) $l['k'], ['starter', 'tier-100', 'tier-250', 'deal'], true)) $perks = true;
     $paid = !empty($D['pay']['link']) && !empty($D['pay']['payOk']);
-    return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v) . (trim((string) ($D['wnote'] ?? '')) !== '' ? "\n\n" . trim((string) $D['wnote']) : ''), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
+    return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v) . (ctQbRoute($D, $v) ? ' ' . QB_AUTOPAY_LINE : '') . (trim((string) ($D['wnote'] ?? '')) !== '' ? "\n\n" . trim((string) $D['wnote']) : ''), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
         'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
         'logo_line' => $logo ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
-        'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : (!empty($D['signed']) && ctAchFirst($D, $v) ? 'It comes out of your bank account by ACH once you set up autopay (the link is in the email with your signed agreement).' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.')),
+        'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : (!empty($D['signed']) && ctAchFirst($D, $v) ? 'It comes out of your bank account by ACH once you set up autopay (the link is in the email with your signed agreement).' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.')) . (empty($D['pay']['paid']) && ctQbRoute($D, $v) ? ' ' . QB_AUTOPAY_LINE : ''),
         'perks_line' => $perks && trim($conf['welcome']['perks']) !== '' ? $conf['welcome']['perks'] . "\n" : ''];
+}
+/** 14 Dec 2026 (Matthew: "yes do all three"): QuickBooks' own autopay (desk-ach.php's pulls off) and something is still to pay under this
+    version: the emails add QB_AUTOPAY_LINE (desk-qbo.php) */
+function ctQbRoute(array $D, array $v): bool {
+    if (!function_exists('achApiOn') || achApiOn()) return false;
+    if (dlCustomMonthly($D)) return true;
+    $in = array_sum(array_column((array) ($D['pays'] ?? []), 'amount'));
+    return count((array) $v['schedule']) > 1 || ($in < (int) $v['totals']['first'] && empty($D['pay']['paid']));
 }
 /** 8 Dec 2026 (Matthew: "fix the email wording for no deposit deals"): a deal with no deposit, nothing paid yet and autopay open: the first payment
     comes out by ACH when the sponsor sets up autopay (desk-ach.php takes it on the first-payment invoice, so never twice), so the emails say that, not "invoice" */
@@ -965,6 +973,7 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
         elseif (is_array($pay) && !empty($pay['paid'])) $p = 'The ' . $fee . ' is paid. Thank you!';
         elseif (is_array($pay) && !empty($pay['payOk']) && !empty($pay['link'])) $p = 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . ". It can be paid online by bank transfer (ACH) here:\n" . $pay['link'];
         else $p = 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . '. Peak will send the invoice for it.';
+        if (ctQbRoute($D, $v) && !(is_array($pay) && !empty($pay['paid']) && !dlCustomMonthly($D))) $p .= "\n\n" . QB_AUTOPAY_LINE;   /* 14 Dec 2026 */
         return ['subject' => 'Your signed ' . $cu['title'] . ' with Peak Pickleball', 'text' => 'Hi ' . ctFirst($s['typed']) . ",\n\nThank you for signing. Here is the signed " . $cu['title'] . ' between ' . $co . " and Peak Pickleball (PDF):\n" . ctPdfUrl($c) . "\n\n" . $p
             . "\n\nSigned " . date('F j, Y', (int) $s['at']) . ' by ' . $s['typed'] . (!empty($c['counter']) ? ', and countersigned ' . date('F j, Y', (int) $c['counter']['at']) . ' by ' . $c['counter']['name'] . ' for Peak Pickleball' : '') . ".\n\nThanks,"];
     }
@@ -979,6 +988,7 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
     /* 7 Dec 2026 (ACH autopay, desk-ach.php): the link to turn on autopay for the payments after this one, once autopay is open */
     elseif (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
         $payTxt .= "\n\nSet up autopay: every payment after this one is taken from your bank account by ACH on its day, as the agreement says. Turn it on here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
+    if (ctQbRoute($D, $v)) $payTxt .= "\n\n" . QB_AUTOPAY_LINE;   /* 14 Dec 2026: QuickBooks' own autopay */
     return ['subject' => 'Your signed Peak Pickleball sponsorship agreement',
         'text' => 'Hi ' . ctFirst($s['typed']) . ",\n\nThank you for signing. Here is your signed sponsorship agreement with Peak Pickleball (PDF):\n" . ctPdfUrl($c) . "\n\n" . $payTxt
             . "\n\nTotal: " . ctMoney((int) $v['totals']['total']) . ' over ' . (int) $v['months'] . ' months, from ' . ctDay((string) $v['start']) . ".\nSigned " . date('F j, Y', (int) $s['at']) . ' by ' . $s['typed'] . ".\n\nThanks,"];

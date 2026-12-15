@@ -43,6 +43,10 @@ $D = achOpen((string) ($q['d'] ?? ''), (string) ($q['token'] ?? ''));
 if (!$D) { http_response_code(404); $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and Peak will send you a new one.</p>' . $phone); }
 $company = achCompany($D);
 $cu = dlCustom($D);   /* 11 Dec 2026: an agreement of its own (desk-contracts.php item 8): its one payment, its title */
+/* 14 Dec 2026 (Matthew: "yes do all three"): autopay is QuickBooks' own now (desk-ach.php, the top). Every link, old or new, says so and asks
+   for nothing: no bank form, no authorization. A sponsor who set up the desk's autopay before is told it no longer takes payments. */
+if (!achApiOn()) $page('Your invoices come from QuickBooks', (!empty($D['ach']['on']) ? '<p style="margin:0 0 12px">Peak no longer takes ' . $h($company) . '’s payments from your bank account through this page, and nothing more will be taken here.</p>' : '')
+    . '<p style="margin:0">' . $h(QB_AUTOPAY_LINE) . '</p><p class="soft" style="margin:12px 0 0">Each invoice comes by email from QuickBooks, for Peak Pickleball. You can pay it by bank transfer (ACH)' . (QB_CARD_REST ? ' or card' : '') . '. Peak never asks for your bank details by email.</p>' . $phone);
 $payRows = function (array $rows) use ($h): string { $o = '<table class="pays">'; foreach ($rows as $r) $o .= '<tr><td>' . $h($r[0]) . '</td><td>' . $h($r[1]) . '</td></tr>'; return $o . '</table>'; };
 $STATE = ['due' => 'Scheduled', 'inv' => 'Scheduled', 'sent' => 'Processing', 'paid' => 'Paid', 'skip' => 'Paid', 'retry' => 'Returned: trying once more', 'failed' => 'Returned', 'stopped' => 'Cancelled', 'owed' => 'Not taken automatically: Peak will be in touch'];
 
@@ -100,7 +104,7 @@ if (!empty($D['ach']) && !$redo) {
         . '<h2>Your authorization</h2><div class="auth">' . $h($A['auth']['words']) . '</div>' . (!empty($A['auth2']['words']) ? '<div class="auth" style="margin-top:10px">' . $h($A['auth2']['words']) . '</div>' : '')
         . '<p style="margin:14px 0 0">To cancel autopay or change the bank account, email ' . ACH_CANCEL_EMAIL . ' at least 3 business days before a payment date.</p>' . $phone);
 }
-if (!achLive()) $page('Autopay isn’t open yet', '<p style="margin:0">Peak will send your invoices by email. Thank you!</p>' . $phone);
+if (!achLive()) $page('Autopay isn’t open yet', '<p style="margin:0">' . $h(QB_AUTOPAY_LINE) . '</p>' . $phone);
 $plan = achPlan($D, achToday()); $todo = array_values(array_filter($plan, fn($p) => empty($p['skip']) && empty($p['owed'])));
 $owedP = array_values(array_filter($plan, fn($p) => empty($p['skip']) && !empty($p['owed'])));   /* 12 Dec 2026 (bug fix 2): due before today: never taken by autopay */
 if (!$todo && !dlCustomMonthly($D)) $page('Nothing left to pay', $owedP ? '<p style="margin:0">Nothing is left for autopay to take under ' . $h($company) . '’s agreement. Peak will be in touch about the payment' . (count($owedP) > 1 ? 's' : '') . ' still owed.</p>' . $phone : '<p style="margin:0">Every payment under ' . $h($company) . '’s agreement is in. Thank you!</p>' . $phone);
