@@ -29,6 +29,15 @@ if (!$adds) { $log('nobody new'); exit(0); }
 $running = []; foreach ($adds as $k => $n) if (($S['lists'][$k]['status'] ?? '') === 'running') $running[] = $k;
 $d = pmImportSave(BY);
 if (isset($d['error'])) { $log('import failed: ' . $d['error']); exit(0); }
+/* 15 Dec 2026: the screen. Overnight 14-15 Dec research added addresses that should never get a sponsor email (a placeholder first.last@,
+   a medical-records inbox, a job-applicant inbox, reservations desks). An address like these is held on the pick list (picks.json, "hold:"),
+   which pmImport already honours, so it waits for a person instead of going out. */
+$bad = '/^(first\.?last|firstname|first_last|fname)[._-]?|^(roi|records|medicalrecords|appassistance|careers?|jobs?|hr|recruit\w*|reservations?|booking|customer[._-]?(relations|service|care)|support|help|noreply|no-reply|rewards|ranchrewards|billing|accounts?payable|ap|invoices?|returns|orders?)@/i';
+$S = pmState(); $picks = pmJ('picks.json', []); $held = [];
+foreach (['sponsors', 'expo', PM_HOT] as $k) foreach (pmQueue($S, $k) as $p) if (preg_match($bad, (string) $p['to']) && !isset($picks[$p['org']])) {
+    $picks[$p['org']] = 'hold: ' . strtok((string) $p['to'], '@') . '@ inbox is not a decision-maker (auto-send screen, ' . date('j M') . ')'; $held[] = $p['company'];
+}
+if ($held) { pmW('picks.json', $picks); pmImportSave(BY); $log('screen held ' . count($held) . ': ' . implode(', ', $held)); }
 $parts = [];
 foreach ($adds as $k => $n) {
     $msg = PM_LISTS[$k] . ' +' . $n;
