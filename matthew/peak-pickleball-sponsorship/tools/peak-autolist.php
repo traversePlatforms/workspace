@@ -36,8 +36,12 @@ $bad = '/^(first\.?last|firstname|first_last|fname)[._-]?|^(roi|records|medicalr
 $S = pmState(); $picks = pmJ('picks.json', []); $held = [];
 /* Matthew, 15 Dec: "we dont want any dispensaries." */
 $noCo = '/dispensar|cannabis|marijuana|\bthc\b|\bcbd\b|\bweed\b|star buds|epic remedy|native roots|lightshade|terrapin care|green dragon|maggie\'?s farm|silver stem|euflora|the green solution/i';
+/* Matthew, 15 Dec: "yes hold the national chains" (Claire filters mega chains out by hand; locally owned franchises such as Anytime Fitness,
+   Barre3, Club Pilates, a local Ameriprise office and My Neighbor Felix keep sending) */
+$natl = '/floor\s*&?\s*(and\s*)?decor|autonation|lazy dog|mimi\'?s cafe|chuy\'?s|fj(ä|a)llr(ä|a)ven|\bpnc\b|\bihop\b|cracker\s*barrel|olive garden|applebee|chili\'?s|walmart|denny\'?s|mcdonald|starbucks|home depot|lowe\'?s|target\b|costco|panera|chick-fil-a|buffalo wild wings|texas roadhouse|red robin|outback steakhouse|cheesecake factory|wells fargo|chase bank|bank of america|u\.?s\.? bank/i';
 foreach (['sponsors', 'expo', PM_HOT] as $k) foreach (pmQueue($S, $k) as $p) if (!isset($picks[$p['org']])) {
     if (preg_match($noCo, (string) $p['company'])) { $picks[$p['org']] = 'hold: no dispensaries (Matthew, 15 Dec)'; $held[] = $p['company']; continue; }
+    if (preg_match($natl, (string) $p['company'])) { $picks[$p['org']] = 'hold: national chain (Matthew, 15 Dec)'; $held[] = $p['company']; continue; }
     if (preg_match($bad, (string) $p['to'])) { $picks[$p['org']] = 'hold: ' . strtok((string) $p['to'], '@') . '@ inbox is not a decision-maker (auto-send screen, ' . date('j M') . ')'; $held[] = $p['company']; }
 }
 if ($held) { pmW('picks.json', $picks); pmImportSave(BY); $log('screen held ' . count($held) . ': ' . implode(', ', $held)); }
