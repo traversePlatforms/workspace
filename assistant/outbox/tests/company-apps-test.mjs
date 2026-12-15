@@ -118,6 +118,15 @@ try {
     const n1 = JSON.parse(jv(['next']).stdout); ok(n1.id === v.ticket.id && n1.app === 'emails' && n1.mode === 'ask' && n1.in === 'peak', 'jv.php emails next: the oldest, with its mode and company');
     const lk = jv(['look', v.ticket.id]); let LJ = null; try { LJ = JSON.parse(lk.stdout); } catch {}
     ok(lk.status === 0 && LJ && LJ.company === 'peak' && LJ.workspaces.length === 1 && LJ.workspaces[0].id === 'peak' && LJ.workspaces[0].automations.length > 0, 'jv.php emails look: the viewer\'s Peak workspace and its automations' + (lk.status ? ' ' + lk.stdout + lk.stderr : ''));
+    /* the sign-in brief (14 Dec 2026, build jv-chips-brief): read only, from the sign-in's own workspaces; blanks in look for "What blanks still need filling?" */
+    ok(LJ && LJ.workspaces[0].automations.every((a) => typeof a.blanks === 'number'), 'jv.php emails look: each automation says how many blanks are left');
+    const bv = await call('peak', 'auto/api.php', 'jvbrief', undefined, 'vw'), be = await call('peak', 'auto/api.php', 'jvbrief', undefined, 'ed');
+    ok(bv.ok && bv.lines.length === 0 && bv.tag === '', 'brief: a viewer is told nothing (it can neither fill nor approve)');
+    const want = LJ ? LJ.workspaces[0].automations.filter((a) => ['Draft', 'Shadow', 'Awaiting approval'].includes(a.state)).reduce((n, a) => n + a.blanks, 0) : -1;
+    const got = (/(\d+) blanks? still to fill in/.exec(be.lines.join(' ')) || [0, 0])[1] | 0;
+    ok(be.ok && got === want && !/waiting for your approval/.test(be.lines.join(' ')) && be.lines.length <= 3, `brief: the editor hears the blanks left in its own workspace (${got} of ${want}), never approvals it cannot give`);
+    ok((await call('peak', 'auto/api.php', 'jvbrief', {}, 'ed'))._status === 405, 'brief: GET only');
+    ok(readFileSync(path.join(PUB, 'outbox-092b0f', 'auto', 'app.js'), 'utf8').includes("chips: ['What’s waiting for approval?', 'What blanks still need filling?'"), 'chips: the Emails page offers What’s waiting for approval? and What blanks still need filling?');
     const tl = jv(['tool', v.ticket.id, 'save'], '{}'); ok(tl.status === 3 && /view only/.test(tl.stdout), 'jv.php emails tool (viewer, ask mode): REFUSED');
     ok(jv(['reply', v.ticket.id, 'matthew'], 'Passed to Matthew.').status === 0, 'jv.php emails reply');
     const n2 = JSON.parse(jv(['next']).stdout); const t2 = jv(['tool', n2.id, 'save'], '{}');

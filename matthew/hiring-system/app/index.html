@@ -104,7 +104,7 @@ a.tv-home[hidden]{display:none!important}
 </head>
 <body>
 <div id="app"></div>
-<script src="jv-chat.js?v=20261214"></script>
+<script src="jv-chat.js?v=20261214b"></script>
 <script>
 'use strict';
 const A = 'api/hire.php';
@@ -164,7 +164,12 @@ function jvMount() {
   if (jvOn || !window.JVChat || !S.me) return; jvOn = true;
   JVChat.mount(JVChat.plain(A, { 'X-Hire': '1' }, { me: () => S.me.owner ? 'Matthew Sharpe' : S.me.name, seenKey: 'hire.jvSeen', app: 'Hiring desk', dark: () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches),
     greeting: S.me.owner ? 'J.A.R.V.I.S. at your service. What do you need on the Hiring desk?' : 'J.A.R.V.I.S. at your service. Ask me how anything on the Hiring desk works. Changes you want made I pass to Matthew.',
-    ctx: () => ({ screen: S.view || '' }) }));
+    ctx: () => ({ screen: S.view || '' }),
+    /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): quick buttons it can answer here (its look is each location's counts; the how-to
+       guide for the rest), and the sign-in brief from their own locations (api/hire.php jvbrief) */
+    chips: () => S.me.owner ? ['Where do things stand?', 'How many are on the call list?', { label: 'Help me with', fill: 'Help me with ' }]
+      : ['Where do things stand?', 'How does the Call Hub work?', 'How do I book an interview?'],
+    brief: 'jvbrief' }));
 }
 /* the remembered location, kept apart for demo and real (their locations differ) */
 const locKey = () => (S.me?.demo ? 'hire.loc.demo' : 'hire.loc');

@@ -71,7 +71,10 @@ function jvMount() {
     dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
     greeting: view ? 'J.A.R.V.I.S. at your service. Ask me anything about these automations and newsletters. This sign-in is view only, so any change you want I pass to Matthew.'
       : 'J.A.R.V.I.S. at your service. Ask me about these automations and newsletters, or what you want changed. Approving, sending and the on/off switches stay with Matthew.',
-    ctx: () => ({screen: 'automations/' + (WS || '') + (location.hash || '')})}));
+    ctx: () => ({screen: 'automations/' + (WS || '') + (location.hash || '')}),
+    /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): quick buttons it can answer for anyone here (its look shows each automation's
+       state and blanks), and the sign-in brief from their own workspaces (api.php jvbrief) */
+    chips: ['What’s waiting for approval?', 'What blanks still need filling?', 'How do the automations work?'], brief: 'jvbrief'}));
 }
 
 /* ---------- loading */

@@ -196,6 +196,28 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => $HANDOFF ? ($jvMode ? '' : 'handoff') : (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + $jvMode); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
     out($x);
 }
+/* J.A.R.V.I.S.'s sign-in brief (14 Dec 2026, Matthew: staff go to J.A.R.V.I.S. first; build jv-chips-brief): 1-3 short lines from the
+   person's own posts, read only, no AI call, only the clients this sign-in sees (inScope): an approver's dated drafts still to approve (a
+   newsletter only on Matthew's own sign-in, the one that approves them), and the change requests still open (for the drafters who answer them,
+   and for an approver as "waiting on the team"). A viewer: nothing (the chat says hello as before). The mode is the chat's own (ask or act),
+   so the page offers only quick buttons that sign-in's J.A.R.V.I.S. can do. */
+if ($action === 'jvbrief') {
+    if ($isPost) fail('GET only.', 405);
+    if ($VIEWAS) out(['ok' => true, 'lines' => [], 'tag' => '', 'role' => $ROLE, 'mode' => 'ask']);
+    $obDone = function_exists('pcObRead') && !empty(pcObRead(false)['done']);
+    $mode = ($VIEWER || ($HANDOFF && (!$obDone || !in_array($ROLE, ['client', 'drafter'], true)))) ? 'ask' : 'act';
+    $S = pcState(); $now = pcNow(); $wait = []; $req = 0;
+    foreach ($S['posts'] as $p) {
+        if ($p['status'] !== 'draft' || !inScope((string) $p['client'])) continue;
+        if (pcOpenRequest($p)) { $req++; continue; }
+        if ($APPROVER && $p['at'] && (int) $p['at'] >= $now && (!pcIsNl($p) || pcNlApprover())) $wait[] = (int) $p['at'];
+    }
+    $L = []; $T = [];
+    if ($wait) { sort($wait); $n = count($wait); $L[] = ($n === 1 ? '1 post is' : $n . ' posts are') . ' waiting for your approval, the first going out ' . pcWall($wait[0], 'D j M') . '.'; $T[] = $n === 1 ? '1 post to approve' : $n . ' posts to approve'; }
+    if ($req && !$VIEWER) { $L[] = $APPROVER ? ($req === 1 ? '1 change request is' : $req . ' change requests are') . ' still being worked on.' : ($req === 1 ? '1 change request' : $req . ' change requests') . ' to answer.';
+        $T[] = $APPROVER ? ($req === 1 ? '1 change in the works' : $req . ' changes in the works') : ($req === 1 ? '1 change request to answer' : $req . ' change requests to answer'); }
+    out(['ok' => true, 'lines' => $L, 'tag' => $L ? $T[0] : '', 'role' => $ROLE, 'mode' => $mode]);
+}
 /* the brand guide interview (2026-12-11, post-calendar-tools/onboard-api.php): hidden behind the calendar's onboarding switch; Matthew's preview */
 if (in_array($action, ['obstate', 'obsave', 'obupload', 'obdel', 'obfile', 'obfinish'], true)) { require dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php')) . '/onboard-api.php'; }
 if ($action === 'data') {

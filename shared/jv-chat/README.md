@@ -83,3 +83,25 @@ reply is waiting, and a speech tag (hello once a visit, "a reply is waiting" whe
 page). The status line is the app's own name (`app:` in each mount: Peak Sponsor Desk, Peak, Peak numbers, Peak QR codes, Review replies,
 Post calendar, Hiring desk; Emails uses its page title "Emails · <company>"). Reduced motion holds everything still. Nothing on the server
 changed. The host caches .js for a year, so the Peak pages and the Hiring desk load `jv-chat.js?v=<date>`: bump it when the file changes.
+
+## Quick buttons and the sign-in brief (14 Dec 2026, build jv-chips-brief)
+Matthew: staff go to J.A.R.V.I.S. first instead of him. Two mount options in `jv-chat.js`:
+- `chips`: quick buttons, an array or a function of `{role, mode, brief}`. `'text'` (or `{label, send}`) sends it exactly as if typed;
+  `{label, fill}` puts `fill` in the box to finish (shown with a pencil and "…"). In an empty conversation they sit under the greeting;
+  once a conversation is on, in a scrolling row above the input. 44 px targets. Each app offers only what that sign-in's J.A.R.V.I.S. can do:
+  Peak desk accounts: Who should I call next? / What's due today? / Log a call… / Draft a follow-up…; Peak research and outreach (their
+  J.A.R.V.I.S. does not discuss the desk): Something's not working…; the home, QR maker, Peak numbers and Review replies pages by role and
+  tiles; Posts by mode (act approver: What's waiting on me? / Draft a post… / Move a post…; act drafter or editor: Which posts need changes?
+  / Draft a post… / Change a post's words…; ask: What's coming up this week? / What's waiting for approval?); Emails: What's waiting for
+  approval? / What blanks still need filling? / How do the automations work? (`jv.php emails look` now gives each automation's `blanks`);
+  Hiring: Where do things stand? / How does the Call Hub work? / How do I book an interview? (the owner: his own set).
+- `brief`: an action name (`jvbrief`) or a function. Each app's `jvbrief` is a read-only GET under the app's own sign-in and who-sees-what,
+  no AI call: `{ok, lines: [1-3 plain lines], tag, role, mode}`. Shown under the greeting in an empty conversation ("For you today") and as
+  the launcher's hello once a visit ("Hi Claire, 2 follow-ups due today"). No lines: the normal greeting.
+  - Peak (`api/desk-brief.php`): follow-ups due today and overdue on their own companies, tours today on their own (never in Matthew's),
+    companies someone on the desk gave them in the last 3 days (the owner rows at the end of the world's log), Inbox emails to answer (their
+    Home tile's count), contracts waiting on their signature, reviews waiting (the review team: 1-3 stars only). Outreach: its follow-ups only.
+  - Posts (`api/cal.php`): dated drafts waiting for an approver's approval (newsletters only on Matthew's own sign-in), open change requests.
+  - Emails (`auto/api.php`): automations waiting for THEIR approval (where they can approve), blanks left (where they can edit or approve).
+  - Hiring (`api/hire.php`): today's interviews at their locations, new applicants to process and people on the Call Hub list (callers and
+    admins); counts only, never a name.

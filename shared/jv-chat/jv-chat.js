@@ -7,13 +7,16 @@
    Each app gives it its own calls:
      JVChat.mount({ call(action, body) -> Promise<json> (no body = GET), fileUrl(id, name), me() -> name, dark() -> bool, ctx() -> {...},
                     seenKey, greeting, offsetPhone (px above the bottom on a phone), app (the app's own name for the status line, or a function
-                    giving it; default: the page's application-name or title), fonts (the fonts' folder; default /jv-help-5e1c2a/fonts/) })
+                    giving it; default: the page's application-name or title), fonts (the fonts' folder; default /jv-help-5e1c2a/fonts/),
+                    chips (quick buttons: an array, or a function of {role, mode, brief} giving one; each 'text' sends it, {label, send} sends
+                    send, {label, fill} puts fill in the box to finish), brief (the sign-in brief: an action name for call(), or a function
+                    giving a Promise of {lines: [...], tag, role, mode}) })
    Server side: the app's actions jvlist / jvsend / jvclose / jvfile (shared/jv-chat/jv-lib.php). Opens itself on #jarvis or #jarvis/<id>.
    The host keeps .js files cached for a year: the Posts deploy and the Emails page stamp this file's address themselves; the Peak pages and the
    Hiring desk load it as jv-chat.js?v=<date>, so bump that date in their index.html files whenever this file changes. */
 (function () {
   'use strict';
-  var NAME = 'J.A.R.V.I.S.', O = null, HC = { el: null, id: null, tick: null, voiceOff: null, dotTick: null, news: false, tagT: null };
+  var NAME = 'J.A.R.V.I.S.', O = null, HC = { el: null, id: null, tick: null, voiceOff: null, dotTick: null, news: false, tagT: null, brief: null, briefP: null, redraw: null };
   var ST = { new: 'Waiting', working: 'Working on it', answered: 'Answered', matthew: 'With Matthew', closed: 'Closed' };
   function q(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   /* 14 Dec 2026 (Matthew: "Go with the same as mine look plus the floating globe launcher"): the look is his own J.A.R.V.I.S. (assistant/jarvis):
@@ -60,7 +63,7 @@
       '.jvhd{position:relative;z-index:1;flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:10px;padding:12px 10px 11px 12px;border-bottom:1px solid #3ee8ff1f;cursor:pointer}',
       '.jvhd>.jvorb{grid-row:1/3}.jvhb{display:flex;align-items:center;gap:4px}',   /* the status line runs under the buttons too, so an app's long name has room */
       '.jvhd::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--jvc),transparent);opacity:.5}',
-      '.jvwm{display:block;min-width:0;white-space:nowrap;overflow:hidden;font:700 17px/1.15 var(--jvdisp);letter-spacing:.3em;color:#eafcff;text-shadow:0 0 16px #3ee8ff88}@media (max-width:420px){.jvwm{font-size:16px;letter-spacing:.22em}}',
+      '.jvwm{display:block;min-width:0;white-space:nowrap;overflow:hidden;font:700 17px/1.15 var(--jvdisp);letter-spacing:.18em;color:#eafcff;text-shadow:0 0 16px #3ee8ff88}@media (max-width:420px){.jvwm{font-size:16px;letter-spacing:.22em}}',
       '.jvstt{grid-column:2/4;display:flex;align-items:center;gap:6px;min-width:0;margin-top:5px;font:500 10px/1.2 var(--jvmono);letter-spacing:.14em;text-transform:uppercase;color:var(--jvmut);white-space:nowrap}',
       '.jvstt i{width:6px;height:6px;border-radius:50%;flex:none;background:var(--jvok);box-shadow:0 0 8px var(--jvok)}.jvsttx{overflow:hidden;text-overflow:ellipsis}.jvthink .jvstt i{background:var(--jvc);box-shadow:0 0 8px var(--jvc)}',
       '.jvbtn{flex:none;min-height:28px;padding:0 7px;font:500 9.5px/1 var(--jvmono);letter-spacing:.08em;text-transform:uppercase;color:#a9e9f7;background:transparent;border:1px solid #3ee8ff38;border-radius:3px;cursor:pointer}.jvbtn:hover{background:#3ee8ff14;color:#fff}',
@@ -92,6 +95,14 @@
       '.jvtb{position:relative;width:88%;height:3px;border-radius:3px;background:#3ee8ff14;overflow:hidden}.jvtb::before{content:"";position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,var(--jvc2),var(--jvc));box-shadow:0 0 8px var(--jvc);animation:jvsweep 1.6s ease-in-out infinite alternate}',
       '.jvnote{flex:none;align-self:center;text-align:center;font-size:12.5px;color:#a9c6d3;padding:6px 12px;border:1px dashed #3ee8ff38;border-radius:4px;background:#03060c99}',
       '.jvold{flex:none;display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid #3ee8ff2a;border-radius:6px;background:#0a1a26cc;color:var(--jvink);cursor:pointer;font:inherit}.jvold:hover{border-color:#3ee8ff77;background:#0c2232cc}',
+      /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): the sign-in brief under the greeting, and the quick buttons (44 px, a scrolling
+         row above the input once a conversation is on; in an empty one they sit under the greeting) */
+      '.jvbrief{display:flex;flex-direction:column;gap:5px;margin-top:2px}.jvbl{display:flex;gap:9px;align-items:baseline;font-size:14.5px;line-height:1.45;color:#eafcff}',
+      '.jvbl::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--jvc);box-shadow:0 0 8px var(--jvc);transform:translateY(-2px)}',
+      '.jvchips{position:relative;z-index:1;flex:none;display:flex;gap:8px;padding:8px 12px 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}.jvchips::-webkit-scrollbar{display:none}.jvchips[hidden]{display:none}',
+      '.jvchipsb{flex:none;align-self:stretch;flex-wrap:wrap;overflow:visible;padding:2px 0 0}',
+      '.jvchip{flex:none;min-height:44px;padding:0 15px;display:inline-flex;align-items:center;gap:7px;font:500 13.5px/1.2 var(--jvsans);color:#d8f6ff;white-space:nowrap;background:#3ee8ff10;border:1px solid #3ee8ff47;border-radius:22px;cursor:pointer;transition:background .15s,border-color .15s}',
+      '.jvchip:hover{background:#3ee8ff24;border-color:#3ee8ff99;color:#fff}.jvchip:disabled{opacity:.5;cursor:default}.jvchip svg{flex:none;color:var(--jvc)}',
       /* the input, as his */
       '.jvtray{position:relative;z-index:1;flex:none;display:flex;gap:8px;padding:8px 14px 0;overflow-x:auto}.jvtray[hidden],.jvrec[hidden]{display:none}',
       '.jvtray1{position:relative;flex:none;width:64px;height:64px;border-radius:6px;overflow:hidden;border:1px solid #3ee8ff44}.jvtray1 img{width:100%;height:100%;object-fit:cover;display:block}',
@@ -267,14 +278,42 @@
     b.addEventListener('mouseenter', function () { tag(HC.news ? 'news' : 'hi', 0); });
     b.addEventListener('mouseleave', function () { tag(null); });
     theme(b); document.body.appendChild(g); document.body.appendChild(b); dot(); clearInterval(HC.dotTick); HC.dotTick = setInterval(dot, 120000);
-    var k = O.seenKey + '.hi'; try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); setTimeout(function () { if (!HC.news) tag('hi', 6000); }, 900); } } catch (e) {}
+    /* hello once a visit; it waits (at most 2.5 s) for the sign-in brief, so the tag can say what is waiting for them */
+    var k = O.seenKey + '.hi', t0 = Date.now(); briefLoad();
+    try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1');
+      Promise.race([HC.briefP, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
+        setTimeout(function () { if (!HC.news && !HC.el) tag('hi', HC.brief && HC.brief.tag ? 8000 : 6000); }, Math.max(0, 900 - (Date.now() - t0))); }); } } catch (e) {}
+  }
+  /* the sign-in brief (14 Dec 2026, Matthew: staff go to J.A.R.V.I.S. first): 1-3 short lines from the person's own data, read once a visit from
+     the app's own read-only action (mount's brief). Nothing to report, or no answer: the normal greeting */
+  function briefLoad() {
+    HC.brief = null; if (!O || !O.brief) { HC.briefP = Promise.resolve(null); return HC.briefP; }
+    var p; try { p = typeof O.brief === 'function' ? O.brief() : O.call(O.brief); } catch (e) { p = null; }
+    HC.briefP = Promise.resolve(p).then(function (j) {
+      if (!j || j.ok === false) return null;
+      var L = (Array.isArray(j.lines) ? j.lines : []).map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3);
+      return { lines: L, tag: L.length && j.tag ? String(j.tag).trim() : '', role: j.role || '', mode: j.mode || '' };
+    }).catch(function () { return null; }).then(function (b) { if (O) HC.brief = b; if (HC.el && HC.redraw) HC.redraw(); return b; });
+    return HC.briefP;
+  }
+  /* the quick buttons for this person now: mount's chips (an array, or a function of what the brief says about them) */
+  function chipList() {
+    var c = O && O.chips, b = HC.brief || {};
+    if (typeof c === 'function') { try { c = c({ role: b.role || '', mode: b.mode || '', brief: HC.brief }); } catch (e) { c = []; } }
+    return (Array.isArray(c) ? c : []).map(function (x) {
+      if (typeof x === 'string') return x.trim().length > 1 ? { label: x.trim(), send: x.trim() } : null;
+      if (!x || !x.label) return null;
+      return x.fill != null ? { label: String(x.label), fill: String(x.fill) } : { label: String(x.label), send: String(x.send || x.label) };
+    }).filter(Boolean).slice(0, 8);
   }
   function tag(kind, ms) {
     var g = document.getElementById('jvtag'); if (!g) return; clearTimeout(HC.tagT);
     if (!kind) { g.classList.remove('on'); return; }
     var f = first(); g.textContent = '';
-    g.appendChild(document.createTextNode(kind === 'news' ? (f ? f + ', a reply is waiting' : 'A reply is waiting') : (f ? 'Hi ' + f + ', need a hand?' : 'Need a hand?')));
-    g.appendChild(q('small', null, kind === 'news' ? 'Tap to read it' : 'Ask ' + NAME));
+    var bt = kind === 'hi' && HC.brief && HC.brief.tag;   /* 14 Dec: the sign-in brief's first thing ("Hi Claire, 2 follow-ups due today") */
+    g.appendChild(document.createTextNode(kind === 'news' ? (f ? f + ', a reply is waiting' : 'A reply is waiting')
+      : bt ? (f ? 'Hi ' + f + ', ' + bt : bt.charAt(0).toUpperCase() + bt.slice(1)) : (f ? 'Hi ' + f + ', need a hand?' : 'Need a hand?')));
+    g.appendChild(q('small', null, kind === 'news' ? 'Tap to read it' : bt && HC.brief.lines.length > 1 ? 'Tap to see the rest' : 'Ask ' + NAME));
     g.classList.add('on'); if (ms) HC.tagT = setTimeout(function () { g.classList.remove('on'); }, ms);
   }
   function dot() {
@@ -303,10 +342,11 @@
     var tray = q('div', 'jvtray'); tray.hidden = true; var picks = picker(tray); pb.addEventListener('click', function () { picks.pick(); });
     var mb = q('button', 'jvround'); mb.type = 'button'; var rstrip = q('div', 'jvrec'); rstrip.hidden = true; var vo = voice(rstrip, mb); HC.voiceOff = vo.off; mb.addEventListener('click', function () { vo.toggle(); });
     ta.addEventListener('paste', function (e) { var fs = [].slice.call((e.clipboardData && e.clipboardData.files) || []); if (fs.length) { e.preventDefault(); picks.add(fs); } });
-    bar.appendChild(pb); bar.appendChild(mb); bar.appendChild(ta); bar.appendChild(sb); w.appendChild(tray); w.appendChild(rstrip); w.appendChild(bar);
+    var crow = q('div', 'jvchips'); crow.hidden = true; crow.setAttribute('role', 'group'); crow.setAttribute('aria-label', 'Quick questions');
+    bar.appendChild(pb); bar.appendChild(mb); bar.appendChild(ta); bar.appendChild(sb); w.appendChild(crow); w.appendChild(tray); w.appendChild(rstrip); w.appendChild(bar);
     document.body.appendChild(w); document.body.classList.add('jvchat-on');
     var cur = null, fresh = false, listing = false, me = O.me();
-    var close = function () { clearInterval(HC.tick); if (HC.voiceOff) { HC.voiceOff(); HC.voiceOff = null; } if (HC.el) HC.el.remove(); HC.el = null; document.body.classList.remove('jvchat-on'); if (/^#jarvis/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); dot(); };
+    var close = function () { HC.redraw = null; clearInterval(HC.tick); if (HC.voiceOff) { HC.voiceOff(); HC.voiceOff = null; } if (HC.el) HC.el.remove(); HC.el = null; document.body.classList.remove('jvchat-on'); if (/^#jarvis/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); dot(); };
     cx.addEventListener('click', close);
     hd.addEventListener('click', function (e) { if (!e.target.closest('button')) close(); });
     var bubble = function (cls, who, text, at, refresh, files, tid, photos, audio) {
@@ -325,6 +365,13 @@
       var sp = q('div', 'jvsp'), sbx = q('div', 'jvsb'); sbx.insertAdjacentHTML('beforeend', orb(150)); sbx.appendChild(q('span', null, busy ? lab : 'Standing by')); sp.appendChild(sbx); body.appendChild(sp);
       var hr = new Date().getHours(), tod = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       bubble('them', NAME, tod + '. ' + (O.greeting || 'J.A.R.V.I.S. at your service. Tell me what you need changed, and I’ll see to it.'));
+      var ch = chipList();
+      if (!t && HC.brief && HC.brief.lines.length) {   /* the sign-in brief, under the greeting, in an empty conversation */
+        var bb = q('div', 'jvmsg them'), bl = q('div', 'jvbrief'); bb.appendChild(q('div', 'jvwho', 'For you today'));
+        HC.brief.lines.forEach(function (x) { bl.appendChild(q('div', 'jvbl', x)); }); bb.appendChild(bl); body.appendChild(bb);
+      }
+      if (!t && ch.length) { var cb = q('div', 'jvchips jvchipsb'); cb.setAttribute('role', 'group'); cb.setAttribute('aria-label', 'Quick questions'); chipsInto(cb, ch); body.appendChild(cb); }
+      crow.textContent = ''; crow.hidden = !t || !ch.length; if (t && ch.length) chipsInto(crow, ch);
       if (t) {
         var mf = first();
         t.msgs.forEach(function (m, i) { var cls = m.jarvis ? 'them' : (m.mine ? 'me' : 'other'); bubble(cls, m.jarvis ? NAME : (m.mine ? mf : m.from), m.text, m.at, m.jarvis && m.refresh && i === t.msgs.length - 1, m.files, t.id, m.photos, m.audio); });
@@ -341,9 +388,23 @@
       }
       body.scrollTop = body.scrollHeight;
     };
+    /* a quick button sends its words exactly as if typed; one that only starts a sentence puts it in the box to finish */
+    var PEN = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
+    var chipsInto = function (box, ch) {
+      ch.forEach(function (c, i) {
+        var b = q('button', 'jvchip' + (c.fill != null ? ' fill' : '')); b.type = 'button'; b.setAttribute('data-chip', String(i));
+        if (c.fill != null) { b.insertAdjacentHTML('beforeend', PEN); b.title = 'Starts the message for you to finish'; }
+        b.appendChild(document.createTextNode(c.label + (c.fill != null && !/…$/.test(c.label) ? '…' : '')));
+        b.addEventListener('click', function () { useChip(c); }); box.appendChild(b);
+      });
+    };
+    var useChip = function (c) {
+      if (c.fill != null) { ta.value = c.fill; ta.dispatchEvent(new Event('input')); ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} return; }
+      if (sb.disabled) return; ta.value = c.send; send();
+    };
     er.addEventListener('click', function () {
       if (listing) { listing = false; er.textContent = 'Earlier'; draw(cur); return; }
-      listing = true; er.textContent = 'Back'; body.textContent = ''; w.classList.remove('jvthink'); status('Earlier chats'); body.appendChild(q('div', 'jvnote', 'Loading earlier conversations…'));
+      listing = true; er.textContent = 'Back'; body.textContent = ''; crow.hidden = true; w.classList.remove('jvthink'); status('Earlier chats'); body.appendChild(q('div', 'jvnote', 'Loading earlier conversations…'));
       O.call('jvlist').then(function (j) {
         if (!listing || !HC.el) return; body.textContent = ''; var ts = (j && j.ok && j.tickets) || [];
         if (!ts.length) { body.appendChild(q('div', 'jvnote', 'No earlier conversations.')); return; }
@@ -382,7 +443,7 @@
     sb.addEventListener('click', send);
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     ta.addEventListener('input', function () { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; });
-    HC.id = openId || null; HC.load = load; draw(null); load();
+    HC.id = openId || null; HC.load = load; HC.redraw = function () { if (HC.el === w && !listing) draw(cur); }; draw(null); load();
     clearInterval(HC.tick); HC.tick = setInterval(function () { if (!document.hidden) load(); }, 15000);   /* 29 Nov: no reads while the tab is hidden; coming back reads at once (below) */
     setTimeout(function () { try { ta.focus(); } catch (e) {} }, 50);
     fitKb();
@@ -412,6 +473,6 @@
       }, fileUrl: function (id, n) { return u('jvfile') + '&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); } };
       for (var x in (rest || {})) o[x] = rest[x]; return o;
     },
-    unmount: function () { clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); var g = document.getElementById('jvtag'); if (g) g.remove(); clearTimeout(HC.tagT); document.body.classList.remove('jvchat-on'); O = null; }
+    unmount: function () { HC.brief = null; HC.briefP = null; HC.redraw = null; clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); var g = document.getElementById('jvtag'); if (g) g.remove(); clearTimeout(HC.tagT); document.body.classList.remove('jvchat-on'); O = null; }
   };
 })();

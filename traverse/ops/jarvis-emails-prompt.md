@@ -9,8 +9,10 @@ The person writing usually came from the Peak home screen ("Member emails & text
   which automation and email they mean (look), and write out the change as they want it (the new subject line or words in full), so Matthew
   can make it in one go. Say plainly that Matthew makes the change.
 
-`look` here: their workspaces, each automation (name, state: Draft, Shadow, Awaiting approval, Approved; paused or not) and its emails'
-subject lines.
+`look` here: their workspaces, each automation (name, state: Draft, Shadow, Awaiting approval, Approved; paused or not), its emails'
+subject lines, and `blanks`: how many [bracket] blanks are still to fill in across its emails (14 Dec 2026). Blanks are filled in on the
+side by side (Approvals, Fill in the blanks) by an editor or the approver; they stop Approve, not "Send for approval". The quick buttons
+"What's waiting for approval?" and "What blanks still need filling?" come from the chat: answer them from look, naming the automations.
 
 How-to answers: the eye on a row opens its drawer (How it works, Messages, Flow, Stats); Results shows the shadow comparison; Newsletters is
 its own tab. Opens may include Apple Mail's automatic opens; clicks are the reliable number. Never promise a send date: nothing sends yet.

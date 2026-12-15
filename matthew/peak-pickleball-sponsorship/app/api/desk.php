@@ -121,6 +121,7 @@ require_once __DIR__ . '/desk-reviews.php';   /* Review replies: Peak's Google r
 require_once __DIR__ . '/desk-cosign.php';    /* Contracts in the Peak app: To sign, Signed, Out for signature (2026-12-10) */
 require_once __DIR__ . '/desk-tours-home.php'; /* Tours on the Peak home screen, read only (2026-12-11) */
 require_once __DIR__ . '/desk-design.php';    /* Design studio, Matthew only (2026-12-10 .6 demo, real from .7) */
+require_once __DIR__ . '/desk-brief.php';     /* J.A.R.V.I.S.'s sign-in brief: 1-3 lines from the person's own data (2026-12-14) */
 
 /* owner-signin/owner.php beside public_html (12 Dec 2026): his passkey sign-in on the Traverse home opens this app as him (handle()).
    OWNER_SIGNIN: the tests' copy (command line and php's test server only) */
@@ -672,6 +673,8 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD]
         + (defined('DESK_VIEWER') ? ['viewing' => true] : []) + (inIsOwner($REAL) && !defined('DESK_VIA') ? ['canView' => true] : []);   /* 11 Dec: the home's See someone's home, Matthew only */   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
+    /* 14 Dec 2026 (build jv-chips-brief): the chat's sign-in brief, read only, the person's own (desk-brief.php); the page only, never php desk.php as */
+    if ($action === 'jvbrief') { if ($isPost) fail('GET only.', 405); return jvBrief($ME, $ROLE); }
     if ($action === 'homego') return homeGo($isPost, $body, $ME, $ROLE);   /* 5 Dec night: a view-only handoff to Member emails & texts or Posts (desk-qr.php); the page only, never php desk.php as */
     if ($action === 'homedocs') return homeDocs($isPost, $ME);   /* 9 Dec: Documents, Matthew only (desk-qr.php homeDocs); the page only, never php desk.php as */
     if (in_array($action, RV_ACTIONS, true)) return rvAction($action, $isPost, $body, $ME, $ROLE);   /* 9 Dec: Review replies (desk-reviews.php); the page only, never php desk.php as */

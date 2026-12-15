@@ -318,12 +318,13 @@ Your profile also has **Questions and venues**, the open questions for Peak and 
 
 ## 10. The chat button: J.A.R.V.I.S.
 
-The round blue button at the bottom right of every screen opens a chat with J.A.R.V.I.S., the desk's assistant. On a phone it sits just above the tabs.
+The glowing globe at the bottom right of every screen opens a chat with J.A.R.V.I.S., the desk's assistant. On a phone it sits just above the tabs. When you open the desk it says what is waiting for you ("Hi Jordan, 2 follow-ups due today"); the chat lists the rest under its greeting.
 
 1. Type what you need. You can add up to 4 photos or a voice note of up to 2 minutes.
 2. The answer comes back in the chat, and as an alert if you have alerts on.
 3. J.A.R.V.I.S. can do much of your own desk work for you (it is marked "via J.A.R.V.I.S." on the card) and fix small problems.
 4. It will not send email, change prices, packages or proposals, or touch signed deals. Those go to Matthew.
+5. Quick buttons save typing: "Who should I call next?" and "What's due today?" ask straight away; "Log a call…" and "Draft a follow-up…" (with a pencil) start the message for you to finish.
 
 You see only your own chats.
 

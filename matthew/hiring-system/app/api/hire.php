@@ -264,6 +264,30 @@ function handle(string $action, bool $isPost, array $b): array {
         if (isset($x['error'])) fail((string) $x['error'], (int) $x['code']);
         unset($x['ok']); return $x;
     }
+    /* J.A.R.V.I.S.'s sign-in brief (14 Dec 2026, Matthew: staff go to J.A.R.V.I.S. first; build jv-chips-brief): 1-3 short lines, read only,
+       counts only (never an applicant's name), from the locations this sign-in works in and what their roles there let them see: new
+       applicants to process and the people on the Call Hub's list now (callers and admins), and today's interviews (anyone who sees the location).
+       Nothing waiting: no lines, and the chat says hello as before. */
+    if ($action === 'jvbrief') {
+        if ($isPost) fail('GET only.', 405);
+        $new = 0; $call = 0; $iv = []; $now = time();
+        foreach (array_keys(myRoles($me)) as $lid) {
+            if (!may($me, $lid, 'view')) continue;
+            $tz = tzOf(loc($lid)); $d0 = (new DateTime('today', $tz))->getTimestamp(); $d1 = (new DateTime('tomorrow', $tz))->getTimestamp();
+            if (may($me, $lid, 'work')) {
+                $new += (int) (one("SELECT COUNT(*) n FROM applicants WHERE loc_id = ? AND status = 'new'", [$lid])['n'] ?? 0);
+                $call += (int) (one("SELECT COUNT(*) n FROM applicants WHERE loc_id = ? AND status IN ('" . implode("','", ON_CALL_LIST) . "') AND (next_at IS NULL OR next_at <= ?)", [$lid, $now])['n'] ?? 0);
+            }
+            foreach (all("SELECT start FROM interviews WHERE loc_id = ? AND status = 'booked' AND start >= ? AND start < ? ORDER BY start", [$lid, max($d0, $now - 3600), $d1]) as $r) $iv[] = [(int) $r['start'], $tz];
+        }
+        $Ln = []; $Tg = [];
+        if ($iv) { usort($iv, fn($x, $y) => $x[0] <=> $y[0]); $n = count($iv); $at = (new DateTime('@' . $iv[0][0]))->setTimezone($iv[0][1])->format('g:i a');
+            $Ln[] = ($n === 1 ? '1 interview today' : $n . ' interviews today') . ($n === 1 ? ', at ' : ', the next at ') . $at . '.'; $Tg[] = ($n === 1 ? '1 interview today' : $n . ' interviews today'); }
+        if ($new) { $Ln[] = ($new === 1 ? '1 new applicant' : $new . ' new applicants') . ' to process.'; $Tg[] = ($new === 1 ? '1 new applicant' : $new . ' new applicants') . ' to process'; }
+        if ($call) { $Ln[] = ($call === 1 ? '1 person' : $call . ' people') . ' on the Call Hub list.'; $Tg[] = ($call === 1 ? '1 person' : $call . ' people') . ' to call'; }
+        $rs = []; foreach (myRoles($me) as $x) foreach ($x as $r) $rs[$r] = 1;
+        return ['lines' => $Ln, 'tag' => $Ln ? $Tg[0] : '', 'role' => implode(',', array_keys($rs))];
+    }
     $L = $b['loc'] ?? null;
 
     /* ---- reads ---- */

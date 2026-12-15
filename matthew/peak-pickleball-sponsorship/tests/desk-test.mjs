@@ -1946,6 +1946,53 @@ try {
     await as('Test Admin', 'templates', { world: 'sponsor', reset: true });   /* the starters back for the screens below */
   }
 
+  console.log('J.A.R.V.I.S. sign-in brief (14 Dec 2026, build jv-chips-brief: 1-3 lines from the person\'s OWN data, read only)');
+  {
+    const dT = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });   /* the server's today (Colorado) */
+    const yT = new Date(Date.now() - 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const free = (await a('data')).sponsor.recs.filter((r) => !r.owner && !(r.touches || []).length && !(r.next && r.next.date) && !r.off && r.name);
+    const G = free[0], G2 = free[1], MO = free[2];
+    ok(!!(G && G2 && MO), 'brief: three untouched companies to work with');
+    /* the admin gives G to Second Seller; G is due today, G2 (also hers) is overdue; a tour today on G */
+    ok((await a('owner', { world: 'sponsor', id: G.id, owner: 'Second Seller' })).ok && (await a('owner', { world: 'sponsor', id: G2.id, owner: 'Second Seller' })).ok, 'brief: two companies given to Second Seller by the admin');
+    await a('next', { world: 'sponsor', id: G.id, date: dT, what: 'brief: call back' }); await a('next', { world: 'sponsor', id: G2.id, date: yT, what: 'brief: late' });
+    const tG = await c2('tour', { world: 'sponsor', id: G.id, lead: G.id, date: dT, time: '23:50', who: 'Brief test' });
+    const r2 = await c2('jvbrief'), all2 = (r2.lines || []).join(' | ');
+    ok(r2.ok && r2.lines.length >= 1 && r2.lines.length <= 3 && /due today/.test(all2) && /overdue/.test(all2), 'brief: the seller hears about her own follow-ups due today and overdue: ' + all2);
+    ok(!tG.ok || /tour today at 11:50 pm/i.test(all2) || r2.lines.length === 3, 'brief: and her tour today, with its time');
+    ok(/new compan(y was|ies were) given to you/.test(all2) || r2.lines.length === 3, 'brief: and the companies given to her');
+    ok(typeof r2.tag === 'string' && r2.tag.length > 3 && r2.tag.length < 60 && !/\./.test(r2.tag), 'brief: a short tag for the launcher: ' + r2.tag);
+    const rb = await b('jvbrief'), allb = JSON.stringify(rb);
+    ok(rb.ok && !allb.includes(G.name) && !allb.includes(G2.name) && !/11:50 pm/.test(allb), 'brief: another seller never hears of her companies or her tour: ' + (rb.lines || []).join(' | '));
+    const rx = await ex('jvbrief'); ok(rx.ok && !JSON.stringify(rx).includes(G.name), 'brief: nor the expo account');
+    ok((await client()('jvbrief'))._status === 401, 'brief: signed out is refused');
+    ok((await c2('jvbrief', {}))._status === 405, 'brief: GET only (a read; nothing is written)');
+    /* Matthew is never reminded of Peak tours: his own company with a tour today, no tour line */
+    const MMB = addAccount('Matthew Sharpe', 'admin'), mb = client(); await mb('signin', { code: MMB });
+    await mb('owner', { world: 'sponsor', id: MO.id, owner: 'Matthew Sharpe' });
+    const tM = await mb('tour', { world: 'sponsor', id: MO.id, lead: MO.id, date: dT, time: '23:40', who: 'Brief test' });
+    const rm = await mb('jvbrief');
+    ok(tM.ok && rm.ok && !/tour/i.test(JSON.stringify(rm)), "brief: Matthew's never mentions tours: " + (rm.lines || []).join(' | '));
+    /* the research account: nothing from the desk (its J.A.R.V.I.S. does not discuss the desk's data) */
+    const RB = addAccount('Brief Research', 'research'), rr = client(); await rr('signin', { code: RB });
+    const rrb = await rr('jvbrief'); ok(rrb.ok && !/follow-up|tour|Inbox|given/.test((rrb.lines || []).join(' ')), 'brief: the research account gets nothing from the desk');
+    /* put it all back for the checks below */
+    for (const [cl, t, X] of [[c2, tG, G], [mb, tM, MO]]) if (t.ok && t.tid) await cl('tourdel', { world: 'sponsor', id: X.id, tid: t.tid });
+    const TS = [...((await a('data')).sponsor.tours || [])].filter((t) => (t.lead === G.id || t.lead === MO.id) && t.date === dT);
+    for (const t of TS) await a('tourdel', { world: 'sponsor', id: t.lead, tid: t.tid });
+    for (const X of [G, G2, MO]) { await a('next', { world: 'sponsor', id: X.id, date: '', what: '' }); await a('owner', { world: 'sponsor', id: X.id, owner: '' }); }
+    ok(!((await a('data')).sponsor.tours || []).some((t) => (t.lead === G.id || t.lead === MO.id) && t.date === dT && !t.off), 'brief: the test tours are taken off again');
+  }
+
+  console.log('J.A.R.V.I.S. quick buttons on the Peak pages (14 Dec 2026): each mount offers what that role\'s J.A.R.V.I.S. can do, and the brief');
+  {
+    const pg = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
+    ok(/chips: function \(\) \{ return research\(\) \? \[\{ label: 'Something’s not working'/.test(pg) && pg.includes("'Who should I call next?', 'What’s due today?', { label: 'Log a call', fill: 'Log a call with ' }") && pg.includes("brief: 'jvbrief'"),
+      'chips: the desk offers sellers Who should I call next / What’s due today / Log a call (fills) / Draft a follow-up, research and outreach only a problem report, and loads the brief');
+    for (const f of ['home', 'numbers', 'qr', 'reviews']) { const t = readFileSync(join(ROOT, 'app', f, 'index.html'), 'utf8'); ok(t.includes("brief: 'jvbrief'") && /chips: function \(\) \{ return \(function \(j\)/.test(t) && t.includes('jv-chat.js?v=20261214b'), `chips: the ${f} page mounts quick buttons and the brief, and loads the new chat (cache stamp)`); }
+    const q = readFileSync(join(ROOT, 'app', 'qr', 'index.html'), 'utf8'); ok(/j\.role === 'research' \|\| j\.role === 'outreach' \? \['Show my QR codes'\]/.test(q), 'chips: on the QR maker research and outreach (ask only) are offered no change buttons');
+  }
+
   console.log('The research account (2026-11-21, Claire: looks companies up, notes what she finds, reaches nobody)');
   {
     const RES = addAccount('Test Research', 'research'), rs = client();
@@ -5210,6 +5257,10 @@ try {
   await click('#jvfab', 700);
   ok(await js(`(()=>{const w=document.querySelector('.jvchat');return !!w&&/J\.A\.R\.V\.I\.S\. at your service/.test(w.textContent)&&!/Kaiser: called back/.test(w.textContent)})()`), 'J.A.R.V.I.S.: opens with the greeting, the closed chat not reopened');
   ok(await jsUntil(`getComputedStyle(document.querySelector('.jvchat')).backgroundColor==='rgb(3, 6, 12)'&&!!document.querySelector('.jvhd .jvorb')&&/PEAK SPONSOR DESK|Peak Sponsor Desk/.test(document.querySelector('.jvstt').textContent)`), "J.A.R.V.I.S.: his own look (always dark, the globe) on the Night Session look, the desk's name on the status line");   /* 14 Dec: Matthew's look */
+  /* 14 Dec 2026 (build jv-chips-brief): her sign-in brief under the greeting and her quick buttons; a fill button only starts the message */
+  ok(await jsUntil(`!!document.querySelector('.jvchat .jvbrief .jvbl')&&[...document.querySelectorAll('.jvchipsb .jvchip')].map(b=>b.textContent).join('|').startsWith('Who should I call next?|What’s due today?|Log a call…|Draft a follow-up…')&&[...document.querySelectorAll('.jvchipsb .jvchip')].every(b=>b.getBoundingClientRect().height>=44)`), 'J.A.R.V.I.S.: the seller\'s brief under the greeting, and her quick buttons (44 px)');
+  await shot('desk-jarvis-chips.png');
+  await click('.jvchipsb .jvchip.fill', 200); ok(await js(`document.querySelector('.jvbar textarea').value==='Log a call with '&&!document.querySelector('.jvmsg.me')`), 'J.A.R.V.I.S.: Log a call fills the box to finish, nothing sent');
   await js(`(()=>{const t=document.querySelector('.jvbar textarea');t.value='Add a Region column to Companies please';t.dispatchEvent(new Event('input'));return 1})()`); await click('.jvsend', 900);
   ok(await jsUntil(`[...document.querySelectorAll('.jvmsg.me')].some(m=>/Region column/.test(m.textContent))&&!!document.querySelector('.jvwork')`), 'J.A.R.V.I.S.: the message is sent and waits for the watcher');
   await shot('desk-jarvis.png');

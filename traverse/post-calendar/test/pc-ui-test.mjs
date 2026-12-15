@@ -90,7 +90,15 @@ ok(await js(`!!document.getElementById('jvfab') && getComputedStyle(document.get
 await click(`document.getElementById('jvfab')`); await sleep(500);
 ok(await js(`(function(){var w=document.querySelector('.jvchat');if(!w)return false;var r=w.getBoundingClientRect();return r.width>=389&&r.top<=1&&w.textContent.indexOf('J.A.R.V.I.S. at your service')>=0})()`), 'J.A.R.V.I.S.: opens full screen on a phone with the greeting');
 ok(await js(`(function(){var w=document.querySelector('.jvchat');return getComputedStyle(w).backgroundColor==='rgb(3, 6, 12)'&&!!w.querySelector('.jvhd .jvorb')&&/Post calendar/.test(w.querySelector('.jvstt').textContent)})()`), "J.A.R.V.I.S.: his own look (always dark, the globe), the app's name on the status line");   /* 14 Dec: Matthew's look */
+/* 14 Dec 2026 (build jv-chips-brief): the quick buttons for an approver in an empty conversation, 44 px, a fill button only starts the message */
+ok(await js(`(function(){var b=[].slice.call(document.querySelectorAll('.jvbody .jvchipsb .jvchip'));return b.length>=3&&b[0].textContent==='What’s waiting on me?'&&b.every(function(x){return x.getBoundingClientRect().height>=44})})()`), 'J.A.R.V.I.S.: quick buttons in the empty conversation (an approver: What’s waiting on me?, Draft a post, Move a post), 44 px tall');
+await click(`[].find.call(document.querySelectorAll('.jvchipsb .jvchip'),function(b){return b.classList.contains('fill')})`); await sleep(150);
+ok(await js(`document.querySelector('.jvbar textarea').value==='Draft a post about ' && !document.querySelector('.jvmsg.me')`), 'J.A.R.V.I.S.: a fill button puts the start of the message in the box, nothing sent');
+await shot('19-jarvis-chips');
 await js(`(function(){var t=document.querySelector('.jvbar textarea');t.value='Matthew test message for the chat';t.dispatchEvent(new Event('input'))})()`); await click(`document.querySelector('.jvsend')`); await sleep(900);
+ok(await js(`(function(){var r=document.querySelector('.jvchat > .jvchips');return !!r&&!r.hidden&&r.querySelectorAll('.jvchip').length>=3&&r.getBoundingClientRect().bottom<=document.querySelector('.jvbar').getBoundingClientRect().top+1})()`), 'J.A.R.V.I.S.: once a conversation is on, the quick buttons sit in a row above the input');
+await click(`[].find.call(document.querySelectorAll('.jvchat > .jvchips .jvchip'),function(b){return b.textContent==='What’s waiting on me?'})`); await sleep(900);
+ok(await js(`[].some.call(document.querySelectorAll('.jvmsg.me'),function(m){return m.querySelector('.jvtxt').textContent==='What’s waiting on me?'})`), 'J.A.R.V.I.S.: a quick button sends its words exactly as if typed');
 ok(await js(`[].some.call(document.querySelectorAll('.jvmsg.me'),function(m){return m.textContent.indexOf('Matthew test message')>=0}) && document.querySelector('.jvwork')!==null`), 'J.A.R.V.I.S.: the message shows on the right, with the waiting line');
 await shot('20-jarvis-chat');
 await click(`document.querySelector('.jvx')`); await sleep(200); ok(await js(`!document.querySelector('.jvchat') && !!document.getElementById('jvfab')`), 'J.A.R.V.I.S.: closes back to the button');

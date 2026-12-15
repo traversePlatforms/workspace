@@ -74,6 +74,7 @@ function jvLook(string $app, array $TK, array $LAST, string $what): array {
             $o['workspaces'][] = ['id' => $w, 'name' => (string) ($W['name'] ?? $w), 'on' => !empty($W['on']), 'automations' => array_map(function ($a) {
                 $a = oaAutoDefaults($a);
                 return ['id' => (string) ($a['id'] ?? ''), 'name' => (string) ($a['name'] ?? ''), 'state' => (string) ($a['state'] ?? ''), 'paused' => !empty($a['paused']),
+                    'blanks' => function_exists('oaBlankCounts') ? array_sum(oaBlankCounts($a)) : null,   /* 14 Dec 2026: the [bracket] blanks still to fill in (the chat's "What blanks still need filling?") */
                     'emails' => array_map(fn($s) => (string) (oaStepCur((array) $s)['subject'] ?? ''), array_values((array) ($a['steps'] ?? [])))];
             }, oaAutos($w))];
         }

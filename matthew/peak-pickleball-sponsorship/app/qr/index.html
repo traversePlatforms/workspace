@@ -517,7 +517,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
   }).catch(function (e) { if (String(e && e.message) !== 'signed out') $('main').textContent = 'No connection. The app needs the internet.'; });
 })();
 </script>
-<script src="../jv-chat.js?v=20261214"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js) -->
+<script src="../jv-chat.js?v=20261214b"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js) -->
 <script>
 /* J.A.R.V.I.S. on the Peak QR maker (2026-12-09, Matthew: "yes add jarvis to the peak homepage for everyone. Add it to every application"): the
    desk's own chat (api/desk.php jv*), for everyone signed in, Tyler and Cammie's Peak apps accounts too. Your own conversations; Matthew sees
@@ -531,7 +531,10 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
       : (j.role === 'research' || j.role === 'outreach') ? 'J.A.R.V.I.S. at your service. Ask me anything about the Peak apps. Changes beyond your own buttons I pass to Matthew.'
       : 'J.A.R.V.I.S. at your service. Tell me what needs doing, and I’ll see to it.';
     JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', greeting: g, app: 'Peak QR codes',
-      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'qr' }; } }));
+      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'qr' }; },
+      /* 14 Dec 2026 (build jv-chips-brief): quick buttons for what this sign-in's J.A.R.V.I.S. can do here, and the sign-in brief (api/desk-brief.php) */
+      chips: function () { return (function (j) { return j.role === 'research' || j.role === 'outreach' ? ['Show my QR codes']
+      : ['Show my QR codes', { label: 'Make a QR code', fill: 'Make a QR code for ' }, { label: 'Pause a QR code', fill: 'Pause the QR code for ' }]; })(j); }, brief: 'jvbrief' }));
   }).catch(function () {});
 })();
 </script>

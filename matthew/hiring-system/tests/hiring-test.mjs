@@ -136,6 +136,18 @@ section('intake by hand and the duplicate check');
 const add = (c, f, extra = {}) => c.post('add', { loc: L1, source: 'Walk-in', job: 'Sales representative', ...f, ...extra });
 const A1 = await add(cl, { name: 'Test Applicant 1', phone: '(303) 555-0101', email: 'test.applicant1@example.com', zip: '80110' });
 ok(A1.saved && A1.id, 'hand entry saved');
+{ /* J.A.R.V.I.S.'s sign-in brief (14 Dec 2026, build jv-chips-brief): counts only, from the person's own locations and roles */
+  const nNew = (r) => +((/(\d+) new applicants? to process/.exec((r.lines || []).join(' ')) || [0, 0])[1]);
+  const c0 = await cl.get('jvbrief'), x0 = await a2.get('jvbrief');
+  const B2 = await a2.post('add', { loc: L2, source: 'Walk-in', job: 'Sales representative', name: 'Brief Applicant Two', phone: '(303) 555-0177' });
+  const c1 = await cl.get('jvbrief'), x1 = await a2.get('jvbrief'), i1 = await iv.get('jvbrief');
+  ok(c0.ok && nNew(c0) >= 1 && c0.lines.length <= 3 && typeof c0.tag === 'string' && c0.tag.length > 3, 'brief: the caller hears of the new applicant at its own location: ' + (c0.lines || []).join(' | '));
+  ok(B2.saved && nNew(c1) === nNew(c0) && nNew(x1) === nNew(x0) + 1, `brief: an applicant at location two counts for its admin (${nNew(x0)} -> ${nNew(x1)}), never for location one's caller (${nNew(c0)} -> ${nNew(c1)})`);
+  ok(![c1, x1, i1].some((r) => /Brief Applicant|Test Applicant|@example|555-01/.test(JSON.stringify(r))), 'brief: counts only, never an applicant\'s name or details');
+  ok(i1.ok && !/to process|Call Hub/.test((i1.lines || []).join(' ')), 'brief: an interviewer is not told about processing or calling (not its work)');
+  ok((await cl.post('jvbrief', {})).status === 405, 'brief: GET only');
+  const pg = readFileSync(join(APP, 'index.html'), 'utf8'); ok(pg.includes("brief: 'jvbrief'") && pg.includes("'Where do things stand?', 'How does the Call Hub work?', 'How do I book an interview?'") && pg.includes('jv-chat.js?v=20261214b'), 'chips: the Hiring desk offers its quick buttons and the brief, and loads the new chat');
+}
 ok((await cl.get('applicant', { id: A1.id })).a.phone === '+13035550101', 'phone normalised to E.164');
 const d1 = await add(cl, { name: 'Someone Else', phone: '303.555.0101' });
 ok(!d1.saved && d1.dup?.[0]?.id === A1.id && d1.dup[0].why.includes('same phone'), 'same phone is caught before saving');

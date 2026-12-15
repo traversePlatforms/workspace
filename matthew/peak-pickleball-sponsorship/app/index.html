@@ -1066,7 +1066,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 </div>
 <main id="main"><div class="empty" role="status">Loading the desk…</div></main>
 <div class="toast" id="toast" hidden></div>
-<script src="jv-chat.js?v=20261214"></script>   <!-- J.A.R.V.I.S. (2026-11-21): the chat, one file shared with the post calendar (shared/jv-chat/jv-chat.js) -->
+<script src="jv-chat.js?v=20261214b"></script>   <!-- J.A.R.V.I.S. (2026-11-21): the chat, one file shared with the post calendar (shared/jv-chat/jv-chat.js) -->
 <script>
 (function () {
   'use strict';
@@ -5088,7 +5088,13 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     JVChat.mount({ call: function (a, b) { return api(a, b); }, fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
       me: me, dark: function () { return !isLight(); }, seenKey: 'peakdesk.jvSeen', offsetPhone: 86, app: 'Peak Sponsor Desk',   /* 14 Dec: the name on the chat's status line */
       greeting: research() ? 'J.A.R.V.I.S. at your service. Ask me anything about the desk or what you are looking at. Changes beyond your own buttons I pass to Matthew.' : 'J.A.R.V.I.S. at your service. Tell me what needs doing on the desk, a fix, a change, a new column, and I’ll see to it myself.',
-      ctx: function () { return { screen: S.world + '/' + S.tab }; } });
+      ctx: function () { return { screen: S.world + '/' + S.tab }; },
+      /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): quick buttons for what this sign-in's J.A.R.V.I.S. can do (a desk account's works the
+         desk as them; research and outreach only answer, the desk's data is not theirs to discuss there, so theirs only reports a problem),
+         and the sign-in brief from their own data (api/desk-brief.php) */
+      chips: function () { return research() ? [{ label: 'Something’s not working', fill: 'Something’s not working: ' }]
+        : ['Who should I call next?', 'What’s due today?', { label: 'Log a call', fill: 'Log a call with ' }, { label: 'Draft a follow-up', fill: 'Draft a follow-up email to ' }]; },
+      brief: 'jvbrief' });
   }
   function route(hash) {
     var h = String(hash || '').replace(/^.*#/, '').split('/');

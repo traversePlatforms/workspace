@@ -355,14 +355,16 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
   paintLook(); load();
 })();
 </script>
-<script src="../jv-chat.js?v=20261214"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js); here it can talk, never post -->
+<script src="../jv-chat.js?v=20261214b"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js); here it can talk, never post -->
 <script>
 (function () {
   if (!window.JVChat) return;
   fetch('../api/desk.php?action=me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j || !j.ok || !j.name) return;
     JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', app: 'Review replies', greeting: 'J.A.R.V.I.S. at your service. I draft the review replies; only your Approve & post sends one to Google.',
-      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'reviews' }; } }));
+      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'reviews' }; },
+      /* 14 Dec 2026 (build jv-chips-brief): quick buttons for what this sign-in's J.A.R.V.I.S. can do here, and the sign-in brief (api/desk-brief.php) */
+      chips: function () { return (function (j) { return [{ label: 'Draft a reply', fill: 'Draft a reply to this review: ' }]; })(j); }, brief: 'jvbrief' }));
   }).catch(function () {});
 })();
 </script>

@@ -282,7 +282,16 @@ main{padding-bottom:96px}
       dark: function () { var t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)); },
       greeting: ask ? 'J.A.R.V.I.S. at your service. Ask me anything about these posts or the calendar. This sign-in is view only, so any change you want I pass to Matthew.'
         : 'J.A.R.V.I.S. at your service. Tell me which post and what to change, the words, the date or the photo, and I’ll see to it. Approving stays your tap.',
-      ctx: function () { return { screen: D.client ? 'client' : 'clients', client: D.client || '' }; } });
+      ctx: function () { return { screen: D.client ? 'client' : 'clients', client: D.client || '' }; },
+      /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): quick buttons for what this sign-in's J.A.R.V.I.S. can do (the brief says
+         whether it acts or only answers), and the sign-in brief from their own posts (api/cal.php jvbrief) */
+      chips: function (b) {
+        var act = b.mode ? b.mode === 'act' : !ask;
+        if (!act) return ['What’s coming up this week?', 'What’s waiting for approval?'];
+        return approver() ? ['What’s waiting on me?', { label: 'Draft a post', fill: 'Draft a post about ' }, { label: 'Move a post', fill: 'Move the post on ' }]
+          : ['Which posts need changes?', { label: 'Draft a post', fill: 'Draft a post about ' }, { label: 'Change a post’s words', fill: 'Change the words of the post on ' }];
+      },
+      brief: 'jvbrief' });
   }
   /* the brand guide interview (2026-12-11): asked once per page load; it opens by itself only for the person the switch names, and adds
      "Brand guide" to the menu for her and for Matthew (his: her answers and a preview of his own) */

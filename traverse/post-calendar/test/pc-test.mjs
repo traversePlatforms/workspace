@@ -1066,6 +1066,20 @@ console.log('J.A.R.V.I.S. chat (2026-11-21)');
   const JJ = client(); await JJ.call('signin', { code: JVC });
   const AA = client(); await AA.call('signin', { code: ADMIN });
   const EE = client(); await EE.call('signin', { code: EDITOR });
+  /* the sign-in brief (14 Dec 2026, build jv-chips-brief): read only, from the person's own clients only */
+  {
+    const wait = (r) => { const m = /(\d+) posts? (?:is|are) waiting for your approval/.exec((r.lines || []).join(' ')); return m ? +m[1] : 0; };
+    const j0 = await JJ.call('jvbrief'), a0 = await AA.call('jvbrief'), e0 = await EE.call('jvbrief');
+    ok(j0.ok && j0.mode === 'act' && j0.role === 'client' && Array.isArray(j0.lines) && j0.lines.length <= 3, 'brief: a client approver gets her brief, act mode');
+    ok(e0.ok && !/waiting for your approval/.test((e0.lines || []).join(' ')), 'brief: an editor is never told posts wait for its approval');
+    ok((await X.call('jvbrief'))._status === 401 && (await JJ.call('jvbrief', {}))._status === 405, 'brief: signed out refused; GET only');
+    const other = await AA.call('create', { client: 'surge', type: 'single', targets: ['fb'], fb: 'Brief test, not Jen\'s', date: '2027-10-05', time: '10:00' });
+    const mine = await AA.call('create', { client: 'sixfold', type: 'single', targets: ['fb'], fb: 'Brief test for Jen', date: '2027-10-06', time: '10:00' });
+    const j1 = await JJ.call('jvbrief'), a1 = await AA.call('jvbrief');
+    ok(other.ok !== false && mine.ok !== false && wait(j1) === wait(j0) + 1 && wait(a1) === wait(a0) + 2, `brief: Jen counts only her own client's new draft (${wait(j0)} -> ${wait(j1)}), Matthew both (${wait(a0)} -> ${wait(a1)})`);
+    ok(!JSON.stringify(j1).includes('Brief test') && typeof j1.tag === 'string' && (j1.lines.length ? j1.tag.length > 3 : j1.tag === ''), 'brief: plain lines and a short tag, never a post\'s words');
+    for (const x of [other, mine]) if (x && x.id) await AA.call('remove', { id: x.id });
+  }
   ok((await X.call('jvlist'))._status === 401, 'chat: signed out is refused');
   let j = await JJ.call('jvsend', { text: 'Please change the Facebook words on the Fallen leaves post' });
   ok(j.ok && /^h\d{14}[0-9a-f]{4}$/.test(j.ticket.id) && j.ticket.msgs[0].mine === true && j.ticket.status === 'new', 'chat: a client sign-in starts a conversation');

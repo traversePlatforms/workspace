@@ -97,6 +97,23 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     $x = obJv($action, $isPost, $B, $own ? 'Matthew Sharpe' : (string) $U['name'], $own, $own ? ['role' => 'owner'] : ($sup ? ['role' => 'viewer', 'scope' => array_keys($roles), 'mode' => 'ask'] : ['role' => $view ? 'viewer' : implode(',', array_unique($roles)), 'scope' => array_keys($roles), 'mode' => $view ? 'ask' : 'act']));
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); out($x);
 }
+/* J.A.R.V.I.S.'s sign-in brief (14 Dec 2026, Matthew: staff go to J.A.R.V.I.S. first; build jv-chips-brief): 1-3 short lines, read only,
+   from the workspaces this sign-in has: the automations waiting for THEIR approval (only where they can approve) and the [bracket] blanks
+   still to fill in (only where they can edit or approve: the approver fills them on the side by side). A viewer: nothing. */
+if ($action === 'jvbrief') {
+    if ($isPost) fail('GET only.', 405);
+    $ap = []; $bl = [];
+    foreach ($mine as $w) { $W2 = oaWs($w); if (!$W2) continue; $canAp = oaCan($U, $W2, 'approve'); $canEd = $canAp || oaCan($U, $W2, 'edit');
+        if (!$canAp && !$canEd) continue;
+        foreach (array_map('oaAutoDefaults', oaAutos($w)) as $a) {
+            if ($canAp && $a['state'] === 'Awaiting approval') $ap[] = (string) $a['name'];
+            if ($canEd && in_array($a['state'], ['Draft', 'Shadow', 'Awaiting approval'], true) && ($n = array_sum(oaBlankCounts($a)))) $bl[(string) $a['name']] = ($bl[(string) $a['name']] ?? 0) + $n;
+        } }
+    $L = []; $T = []; $two = fn(array $x) => count($x) <= 2 ? ': ' . implode(' and ', $x) : '';
+    if ($ap) { $n = count($ap); $L[] = ($n === 1 ? '1 automation is' : $n . ' automations are') . ' waiting for your approval' . $two($ap) . '.'; $T[] = $n === 1 ? '1 automation to approve' : $n . ' automations to approve'; }
+    if ($bl) { $n = array_sum($bl); $k = count($bl); $L[] = ($n === 1 ? '1 blank' : $n . ' blanks') . ' still to fill in, ' . ($k === 1 ? 'in ' . array_key_first($bl) : 'across ' . $k . ' automations') . '.'; $T[] = $n === 1 ? '1 blank to fill in' : $n . ' blanks to fill in'; }
+    out(['ok' => true, 'lines' => $L, 'tag' => $L ? $T[0] : '', 'role' => !empty($U['super']) ? 'owner' : implode(',', array_unique(array_map(fn($w) => (string) oaRole($U, $w), $mine)))]);
+}
 $wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;
 if (!$W) fail('No such workspace, or no access to it.', 404);
 /* 13 Dec 2026 (review): a change only by POST (with X-OB), so a plain link or picture from another site can't run one (a GET csv took an empty list) */
