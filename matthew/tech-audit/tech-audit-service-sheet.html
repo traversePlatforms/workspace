@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matthew Sharpe — Tech, Media &amp; Analytics Audits</title>
+<style>
+@font-face{font-family:"Familjen";src:url(fonts/familjen-var-latin.woff2) format("woff2");font-weight:400 700}
+@font-face{font-family:"DM Sans";src:url(fonts/dmsans-var-latin.woff2) format("woff2");font-weight:300 800}
+@font-face{font-family:"JB";src:url(fonts/jetbrains-var-latin.woff2) format("woff2");font-weight:300 800}
+@page{size:letter;margin:0}
+:root{--ink:#121412;--dim:#454a45;--faint:#7b807b;--gold:#9a6b12;--gold-q:#f6efe1;--green:#1c6b1c;--rule:#d9d6cf}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:8.5in;height:11in}
+body{font:400 9.6pt/1.42 "DM Sans",Arial,sans-serif;color:var(--ink);padding:.48in .55in .42in;display:flex;flex-direction:column}
+.lab{font:500 6.6pt/1 "JB",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.lab.g{color:var(--gold)}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:9pt;border-bottom:1px solid var(--rule)}
+.me{display:flex;align-items:center;gap:7pt;font:700 10.5pt/1 "Familjen",sans-serif}
+.dots{display:flex;gap:2.4pt}.dots i{width:5pt;height:5pt;border-radius:50%;display:block}
+.top{display:grid;grid-template-columns:1fr 2.55in;gap:.32in;margin-top:15pt}
+h1{font:700 22pt/1.07 "Familjen",sans-serif;letter-spacing:-.01em;margin:7pt 0 9pt}
+h1 em{font-style:normal;color:var(--gold)}
+.lede{font-size:10.2pt;color:var(--dim)}
+.lede b{color:var(--ink)}
+.glance{border:1px solid var(--rule);border-radius:5pt;padding:9pt 10pt 6pt}
+.glance .row{display:flex;justify-content:space-between;align-items:baseline;gap:8pt;padding:4.6pt 0;border-top:1px solid #ece9e2;font-size:8.6pt}
+.glance .row:first-of-type{border-top:0}
+.glance .row span{color:var(--dim)}
+.glance .row b{font:700 8.8pt/1.2 "Familjen",sans-serif;white-space:nowrap;text-align:right}
+.glance .row b.gr{color:var(--green)}
+.glance .row.an{background:var(--gold-q);margin:0 -10pt;padding:4.6pt 10pt;border-top-color:transparent}
+.glance .row.an b{color:var(--gold)}
+h2{font:700 12.4pt/1.15 "Familjen",sans-serif;margin:4pt 0 6pt}
+section{margin-top:14pt}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:5pt 18pt}
+.checks div{font-size:8.7pt;color:var(--dim);padding-left:9pt;position:relative}
+.checks div::before{content:"";position:absolute;left:0;top:5.2pt;width:4pt;height:4pt;background:var(--gold);border-radius:1pt}
+.checks b{color:var(--ink);font-weight:700}
+.out{margin-top:8pt;font-size:8.8pt;color:var(--dim)}
+.out b{color:var(--ink)}
+.tag{display:inline-block;font:600 6.8pt/1 "JB",monospace;letter-spacing:.06em;padding:2.4pt 5pt;border-radius:3pt;margin:0 1pt;vertical-align:1pt}
+.t1{background:#f7e1de;color:#8a2a1c}.t2{background:#f6ecd6;color:#7a560f}.t3{background:#e2efe2;color:#1c6b1c}
+.analytics{background:var(--gold-q);border-left:3pt solid var(--gold);border-radius:0 5pt 5pt 0;padding:10pt 12pt 10pt}
+.analytics h2{margin-top:2pt}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16pt}
+.two h3{font:700 9.2pt/1.2 "Familjen",sans-serif;margin-bottom:3pt}
+.two p,.two li{font-size:8.6pt;color:var(--dim)}
+.two ul{list-style:none}.two li{padding-left:9pt;position:relative;margin-bottom:1.6pt}
+.two li::before{content:"–";position:absolute;left:0;color:var(--gold)}
+.price{font:700 8.6pt/1 "Familjen",sans-serif;color:var(--gold);margin-top:5pt}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:20pt}
+.steps{display:flex;gap:6pt;margin-top:2pt}
+.step{flex:1;border-top:2pt solid var(--ink);padding-top:5pt}
+.step .n{font:700 7pt/1 "JB",monospace;color:var(--gold)}
+.step b{display:block;font:700 9.4pt/1.2 "Familjen",sans-serif;margin:3pt 0 2pt}
+.step p{font-size:8.2pt;color:var(--dim)}
+footer{margin-top:auto;padding-top:9pt;margin-bottom:0;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:baseline}
+footer .who{font:700 9.6pt/1 "Familjen",sans-serif}
+footer .who span{font:400 8.6pt "DM Sans",sans-serif;color:var(--dim);margin-left:6pt}
+</style>
+</head>
+<body>
+<header>
+  <div class="me"><span class="dots"><i style="background:#2b5d8a"></i><i style="background:#9a6b12"></i><i style="background:#1c6b1c"></i><i style="background:#8a2a1c"></i></span>Matthew Sharpe</div>
+  <div class="lab">Tech · Media · Analytics · Englewood, Colorado</div>
+</header>
+
+<div class="top">
+  <div>
+    <div class="lab g">Audits and fixes for small businesses</div>
+    <h1>I find what's broken in your tech, fix it, and <em>show you the numbers.</em></h1>
+    <p class="lede">Most small businesses run on a dozen accounts, logins nobody can find, and no clear answer to which marketing actually brings in customers. I go through the whole setup, fix what matters first, and set up reports so you can see what's working. <b>You deal with me directly,</b> and every account stays in your name.</p>
+  </div>
+  <div class="glance">
+    <div class="lab" style="margin-bottom:5pt">At a glance</div>
+    <div class="row"><span>Audit, one business</span><b>$600</b></div>
+    <div class="row"><span>Full audit, several locations or a deeper dig</span><b>$1,200</b></div>
+    <div class="row an"><span>Analytics setup</span><b>from $450</b></div>
+    <div class="row an"><span>Monthly analytics report</span><b>$175 / mo</b></div>
+    <div class="row"><span>Fixes and builds</span><b>$85 / hr or quoted</b></div>
+    <div class="row"><span>Ongoing support</span><b>from $700 / mo</b></div>
+    <div class="row"><span>Who owns the accounts</span><b class="gr">You do</b></div>
+  </div>
+</div>
+
+<section>
+  <div class="lab g">1 · The audit</div>
+  <h2>Eight things I check</h2>
+  <div class="checks">
+    <div><b>Accounts and tools.</b> Every login, subscription and domain: who owns it, what it costs, what nobody uses.</div>
+    <div><b>Email.</b> Whether your emails land in the inbox or in spam: sending setup, bounces, list health.</div>
+    <div><b>Website.</b> Speed, how it looks on a phone, forms that actually reach a person, your Google Business Profile.</div>
+    <div><b>Social media.</b> Who owns each page, how often you post, who approves posts, whether it looks like one brand.</div>
+    <div><b>Leads.</b> Where they come from, how fast someone answers, and where they slip away.</div>
+    <div><b>Payments.</b> How you get paid, repeat billing, and whether payments land in your books on their own.</div>
+    <div><b>Security.</b> Who has admin access, two-step sign-in, backups, and removing people who have left.</div>
+    <div><b>Analytics.</b> What you measure today, what you don't, and whether you can trust the numbers you have.</div>
+  </div>
+  <p class="out"><b>You get a written report.</b> Every item is marked <span class="tag t1">FIX NOW</span><span class="tag t2">FIX SOON</span> or <span class="tag t3">FINE</span>, with a price for the fixes. It's yours to keep whether or not you hire me for them.</p>
+</section>
+
+<section class="analytics">
+  <div class="lab g">2 · Analytics</div>
+  <h2>Know what's working, every month</h2>
+  <div class="two">
+    <div>
+      <h3>Setup, once</h3>
+      <ul>
+        <li>Website visitor stats that don't use cookies</li>
+        <li>Open and click tracking on your emails</li>
+        <li>Calls and form fills tagged by where they came from</li>
+        <li>Social and ad results pulled into one place</li>
+      </ul>
+      <p class="price">from $450 · one time</p>
+    </div>
+    <div>
+      <h3>The monthly report</h3>
+      <ul>
+        <li>One page, in plain English</li>
+        <li>Visitors, leads, and where each lead came from</li>
+        <li>What each channel cost you per lead</li>
+        <li>What changed since last month, and what I'd do next</li>
+      </ul>
+      <p class="price">$175 / mo · included with ongoing support</p>
+    </div>
+  </div>
+</section>
+
+<section class="cols">
+  <div>
+    <div class="lab g">3 · Fixes and builds</div>
+    <h2>Fixed in the order that matters</h2>
+    <div class="checks" style="grid-template-columns:1fr">
+      <div>A simple lead desk or CRM, built around how you sell</div>
+      <div>Automated email follow-up, with open and click tracking</div>
+      <div>A social post calendar where nothing goes out without approval</div>
+      <div>Repeat invoices that land in QuickBooks by themselves</div>
+      <div>Step-by-step guides with screenshots for your staff</div>
+      <div>An AI assistant inside your own tools, limited to what each person is allowed to do</div>
+    </div>
+  </div>
+  <div>
+    <div class="lab g">4 · Ongoing support</div>
+    <h2>A part-time tech lead</h2>
+    <p class="out" style="margin-top:0">I keep things running: watching for problems, renewals, adding and removing accounts, small fixes, and your monthly analytics report. A set number of hours each month, from $700/mo.</p>
+    <div class="steps" style="margin-top:10pt">
+      <div class="step"><span class="n">01</span><b>Audit</b><p>See everything.</p></div>
+      <div class="step"><span class="n">02</span><b>Fix</b><p>Worst first.</p></div>
+      <div class="step"><span class="n">03</span><b>Measure</b><p>Monthly numbers.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="who">Matthew Sharpe<span>Matthew.c.sharpe@gmail.com</span></div>
+  <div class="lab">Prices for 2027 · draft</div>
+</footer>
+</body>
+</html>
