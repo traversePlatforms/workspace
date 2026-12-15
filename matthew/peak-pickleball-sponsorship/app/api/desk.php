@@ -82,7 +82,7 @@ define('DESK', 1);
    send, a download or a setting), Local advertisers, website ticks, Hiring (never Remove or an email), the QR maker's buttons (never Remove
    or the image), the outreach preview, and the contract and proposal previews */
 const DESK_AS_OK = ['data', 'inbox', 'inboxone', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview', 'numbers', 'thlist', 'ctprep', 'ctpdfprev', 'dealcopy',
-    'add', 'back', 'contact', 'contactdel', 'contactedit', 'del', 'dnc', 'golfmove', 'next', 'note', 'notedel', 'owner', 'rename', 'scan', 'site', 'stage', 'templates',
+    'add', 'back', 'cform', 'contact', 'contactdel', 'contactedit', 'del', 'dnc', 'golfmove', 'next', 'note', 'notedel', 'owner', 'rename', 'scan', 'site', 'stage', 'templates',
     'todo', 'tododel', 'tododone', 'touch', 'touchdel', 'tour', 'tourdel', 'tourmove', 'tourout', 'otplset', 'folds', 'adseen',
     'status', 'lead', 'leaddel', 'leadback', 'xstage', 'xnote', 'xnotedel', 'xnext', 'xcontact', 'xlead', 'xdel', 'xback',
     'inboxclaim', 'inboxdone', 'inboxattach', 'inboxback', 'inboxhide', 'inboxanswered', 'inboxunfile',
@@ -98,7 +98,7 @@ const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* the fixed parts of the data, fingerprinted as one (dataSlim, 30 Nov) */
 const SEED_KEYS = ['stages', 'path', 'reach', 'starters', 'questions', 'venues', 'venueNote', 'built', 'from', 'offer', 'better'];
 const DESK_TRAINING = ['call' => ['Peak Call Center Training Packet', 'peak-call-center-packet.pdf'], 'tour' => ['Peak Tour & Closing Packet', 'peak-tour-closing-packet.pdf']];   /* 7 Dec: the training PDFs (trainfile) */
-const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist', 'adseen', 'sglist', 'sglookup', 'sgkeep', 'sgreject', 'sgmine', 'sgundo', 'sgedit', 'weblist', 'webtoggle'];   /* sgmine, sgundo, sgedit: My recent decisions and Undo (9 Dec .8; her own decisions only, sgMayChange) */ /* weblist, webtoggle: Websites, Claire's box (9 Dec; webMay still limits it to Matthew and Claire) */ /* adseen: a local advertiser and where we saw them (2 Dec); sg*: Suggested, the finders' review queue (4 Dec) */
+const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'cform', 'jvlist', 'adseen', 'sglist', 'sglookup', 'sgkeep', 'sgreject', 'sgmine', 'sgundo', 'sgedit', 'weblist', 'webtoggle'];   /* sgmine, sgundo, sgedit: My recent decisions and Undo (9 Dec .8; her own decisions only, sgMayChange) */ /* weblist, webtoggle: Websites, Claire's box (9 Dec; webMay still limits it to Matthew and Claire) */ /* adseen: a local advertiser and where we saw them (2 Dec); sg*: Suggested, the finders' review queue (4 Dec) */
 $LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 require __DIR__ . '/desk-store.php';
 if (!is_dir(DATA_DIR)) { if ($LOCAL) @mkdir(DATA_DIR, 0770, true); else { http_response_code(500); exit('{"ok":false,"error":"No data folder."}'); } }
@@ -811,7 +811,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         'xstage' => ['stage', 'expo'], 'xnote' => ['note', 'expo'], 'xnotedel' => ['notedel', 'expo'], 'xnext' => ['next', 'expo'], 'xcontact' => ['contact', 'expo'],
         'xlead' => ['add', 'expo'], 'xdel' => ['del', 'expo'], 'xback' => ['back', 'expo']];
     $BOTH = ['touch', 'touchdel', 'stage', 'owner', 'next', 'note', 'notedel', 'contact', 'add', 'del', 'back', 'tour', 'tourdel', 'tourmove', 'tourout', 'emailed', 'emailreply', 'emailbounce', 'golfmove', 'rename',
-        'dnc', 'templates', 'contactedit', 'contactdel', 'tourmail'];
+        'dnc', 'templates', 'contactedit', 'contactdel', 'tourmail', 'cform'];
     $SPONSOR = ['site', 'scan', 'proposal', 'signed', 'sponsor', 'todo', 'tododone', 'tododel', 'packages', 'pl', 'adseen'];
     $legacy = isset($ALIAS[$action]);
     if ($legacy) { [$op, $w] = $ALIAS[$action]; if ($action === 'status') $body['stage'] = $body['status'] ?? ''; }
@@ -1601,6 +1601,13 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             commit($w, $rows); return ['ok' => true];
         }
         /* ---- sponsors only ---- */
+        /* 15 Dec 2026: Contact form only (desk-store.php apply explains); anyone who edits the card's contact details: research, outreach,
+           sellers, expo, admins. The read-only Claude Check and Matthew looking at someone's desk are refused before this (handleIn). */
+        case 'cform': {
+            $R = needRec($X, $w, $id); $on = !empty($body['on']);
+            if ($on === !empty($R['cform'])) return ['ok' => true, 'on' => $on, 'same' => true];
+            commit($w, [['t' => 'cform', 'id' => $id, 'on' => $on, 'by' => $ME, 'at' => $now]]); return ['ok' => true, 'on' => $on];
+        }
         case 'site': {
             needRec($X, $w, $id); $site = clean($body['site'] ?? '', 160);
             if (!preg_match('#^(https?://)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(/\S*)?$#i', $site)) fail('That website does not look right.');

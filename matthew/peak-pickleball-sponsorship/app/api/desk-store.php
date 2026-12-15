@@ -286,6 +286,15 @@ function apply(array &$M, string $w, array $r): void {
             $R['lapsed'] = ['at' => $at, 'by' => $by, 'why' => clean($r['why'] ?? '', 200), 'from' => (string) ($R['list'] ?? '')];
             $R['list'] = 'winback'; $R['owner'] = ''; unset($R); $dirty($id); return;
         }
+        /* 15 Dec 2026 (Claire: "A checkbox for messageboard communication would categorize these contactless leads better"; Matthew: "build
+           the checkbox"): Contact form only, on both lists. They post no email or phone and take messages through a form on their website.
+           Who ticked it and when stay on the card (cform); unticking takes it off. Both show in the card's history (cedits, do cform). */
+        case 'cform': {
+            if (!$has) return; $on = !empty($r['on']); $R = &$M['recs'][$id];
+            if ($on) $R['cform'] = ['by' => $by, 'at' => $at]; else unset($R['cform']);
+            $R['cedits'][] = ['do' => 'cform', 'at' => $at, 'by' => $by, 'name' => $on ? 'ticked' : 'unticked', 'chg' => []];
+            unset($R); $dirty($id); return;
+        }
         case 'golfmove': if (!$has || ($M['recs'][$id]['list'] ?? '') !== GOLF_LIST) return; $M['recs'][$id]['list'] = ''; $M['recs'][$id]['golfMoved'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'del': if (!$has) return; $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $dirty($id); return;
@@ -733,12 +742,16 @@ function dupesOf(array $X, string $name, string $phone, string $site, string $em
    email (the sender's own reading skips them); this list also covers the same address found on a company's website. */
 function deskNoContact(): array {
     $o = [];
-    foreach (['sponsor', 'expo'] as $w) foreach (recs($w) as $R) foreach (deskNoContactOf($R) as $e) $o[$e] = 1;
+    foreach (['sponsor', 'expo'] as $w) foreach (recs($w) as $R) foreach (deskNoContactOf($R, false) as $e) $o[$e] = 1;
     return array_map('strval', array_keys($o));
 }
-/* the same for one record the caller already has (the sender builds its own from seedModel() + apply(), so this writes nothing) */
-function deskNoContactOf(array $R): array {
-    $o = []; foreach (array_keys($R['dnc'] ?? []) as $k) if (str_starts_with((string) $k, 'e:')) $o[(string) substr((string) $k, 2)] = 1;
+/* the same for one record the caller already has (the sender builds its own from seedModel() + apply(), so this writes nothing).
+   15 Dec 2026: for the sender ($auto, how it calls this) a card ticked Contact form only gives every email on it too, so the automatic
+   emails never use one even if an address is added to the card later. The desk's own check (deskNoContact, tour confirmations) passes false. */
+function deskNoContactOf(array $R, bool $auto = true): array {
+    $o = [];
+    if ($auto && !empty($R['cform'])) foreach (['contacts', 'added'] as $f) foreach (($R[$f] ?? []) as $c) if (($e = strtolower(trim((string) ($c['email'] ?? '')))) !== '') $o[$e] = 1;
+    foreach (array_keys($R['dnc'] ?? []) as $k) if (str_starts_with((string) $k, 'e:')) $o[(string) substr((string) $k, 2)] = 1;
     /* 29 Nov review: a person marked by their phone or name whose email came later (on an "add the new details to" entry) has no
        'e:<address>' mark; their entries hold the address as dncEmail, and it counts the same */
     foreach (['contacts', 'added'] as $f) foreach (($R[$f] ?? []) as $c) if (!empty($c['dnc']) && ($e = strtolower(trim((string) ($c['dncEmail'] ?? '')))) !== '') $o[$e] = 1;

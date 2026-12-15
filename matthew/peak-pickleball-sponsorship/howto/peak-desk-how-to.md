@@ -115,6 +115,8 @@ Nothing moves until you tap. The scripts for each try are in the Call Center pac
 
 **Don't contact.** When someone asks not to be contacted, tap **Don't contact** by their name and give the reason. Their phone and email are hidden, and the desk and the email blasts skip them.
 
+**Contact form only.** Under **How to reach them**, tick **Contact form only** when a company posts no email or phone and takes messages through a form on its website; the link beside it opens that page. The card and the lists then show a "Contact form only" chip, **Contact form only** in the To contact filters shows just these or leaves them out, and the automatic emails skip the company.
+
 **Remove** takes a company off the desk. It asks first, and offers to mark the people on it Don't contact. Nothing is deleted.
 
 ## 6. Booking a tour

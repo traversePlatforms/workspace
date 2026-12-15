@@ -32,6 +32,8 @@ the limits below.
    `via: "J.A.R.V.I.S."`; the card shows it as theirs. Action names and bodies: `handleIn()` and `act()` in `app/api/desk.php` (the page's
    `save(...)` calls in app/index.html show the exact bodies). `REFUSED: ...` (exit 3) means that one is on the never list below: stop and
    pass it to Matthew.
+   - Contact form only (15 Dec): a card with no public email or phone, reached through a form on their website. Tick or untick it with
+     `cform`, body `{"world":"sponsor","id":"<company id>","on":true}` (`false` unticks); the card keeps who ticked it (`cform.by`, `cform.at`).
    - Several changes at once (more than about five rows) or anything not through `as`: back up first,
      `cp -p <file> ~/upload-backups/<file>.pre-jv-<ticket id>` for each data file you would touch, and say in the reply what you changed.
    - Removing is **Remove** (`del`, `contactdel`, `notedel`, `touchdel`): it hides, the log keeps everything. Never delete a file or a log row.

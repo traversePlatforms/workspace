@@ -2006,8 +2006,57 @@ try {
     const pg = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
     ok(/chips: function \(\) \{ return research\(\) \? \[\{ label: 'Something’s not working'/.test(pg) && pg.includes("'Who should I call next?', 'What’s due today?', { label: 'Log a call', fill: 'Log a call with ' }") && pg.includes("brief: 'jvbrief'"),
       'chips: the desk offers sellers Who should I call next / What’s due today / Log a call (fills) / Draft a follow-up, research and outreach only a problem report, and loads the brief');
-    for (const f of ['home', 'numbers', 'qr', 'reviews']) { const t = readFileSync(join(ROOT, 'app', f, 'index.html'), 'utf8'); ok(t.includes("brief: 'jvbrief'") && /chips: function \(\) \{ return \(function \(j\)/.test(t) && t.includes('jv-chat.js?v=20261214b'), `chips: the ${f} page mounts quick buttons and the brief, and loads the new chat (cache stamp)`); }
+    for (const f of ['home', 'numbers', 'qr', 'reviews']) { const t = readFileSync(join(ROOT, 'app', f, 'index.html'), 'utf8'); ok(t.includes("brief: 'jvbrief'") && /chips: function \(\) \{ return \(function \(j\)/.test(t) && t.includes('jv-chat.js?v=20261215a'), `chips: the ${f} page mounts quick buttons and the brief, and loads the new chat (cache stamp)`); }
     const q = readFileSync(join(ROOT, 'app', 'qr', 'index.html'), 'utf8'); ok(/j\.role === 'research' \|\| j\.role === 'outreach' \? \['Show my QR codes'\]/.test(q), 'chips: on the QR maker research and outreach (ask only) are offered no change buttons');
+  }
+
+  console.log('Contact form only (15 Dec 2026, Claire: "A checkbox for messageboard communication would categorize these contactless leads better"; Matthew: "build the checkbox")');
+  {
+    const accKeys = Object.keys(JSON.parse(readFileSync(join(LD, 'accounts.json'), 'utf8')).codes);   /* the accounts made here are taken away at the end */
+    const CD = await b('data'), hasEm = (r) => (r.people || []).some((p) => p.email);
+    const CF = CD.sponsor.recs.find((r) => !r.off && r.list !== 'renew' && r.stage === 'new' && !r.owner && !hasEm(r) && !r.cform && CD.sponsor.recs.filter((x) => x.name === r.name).length === 1);
+    const XF = CD.expo.recs.find((r) => !r.off && r.list !== 'golf' && !r.cform);
+    const CR = client(); await CR('signin', { code: addAccount('CF Research', 'research') });
+    const CO = client(); await CO('signin', { code: addAccount('CF Outreach', 'outreach') });
+    const rawCF = (w, id) => JSON.parse(execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo json_encode(["R" => recs(getenv("W"))[getenv("ID")], "no" => deskNoContact()]);'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: id, W: w } }));
+    const n0 = lines('events.log').length;
+    let r = await CR('cform', { world: 'sponsor', id: CF.id, on: true });
+    const row = lines('events.log').slice(n0).map((l) => JSON.parse(l));
+    let C1 = (await CR('data')).sponsor.recs.find((x) => x.id === CF.id);
+    ok(r.ok && r.on === true && row.length === 1 && row[0].t === 'cform' && row[0].on === true && row[0].by === 'CF Research' && row[0].id === CF.id, 'research (Claire) ticks Contact form only: one cform row in the log, by her');
+    ok(!!C1.cform && C1.cform.by === 'CF Research' && Math.abs(C1.cform.at - Date.now() / 1000) < 300, 'the card says who ticked it and when');
+    ok((C1.cedits || []).some((e) => e.do === 'cform' && e.name === 'ticked' && e.by === 'CF Research'), 'and the card’s history has it');
+    ok(!!rawCF('sponsor', CF.id).R.cform, 'read back from the log into the records');
+    const n1 = lines('events.log').length; r = await b('cform', { world: 'sponsor', id: CF.id, on: true });
+    ok(r.ok && r.same && lines('events.log').length === n1, 'ticking it again writes nothing');
+    /* view-only */
+    const cc0 = await cc('cform', { world: 'sponsor', id: CF.id, on: false });
+    const MV = client({ 'X-View-As': 'Test Seller' }); await MV('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const mv0 = await MV('cform', { world: 'sponsor', id: CF.id, on: false });
+    ok(cc0._status === 403 && mv0._status === 409 && lines('events.log').length === n1 && !!rawCF('sponsor', CF.id).R.cform, 'view-only: the Claude Check account (403) and Matthew looking at someone’s desk (409) cannot untick it; nothing written');
+    ok((await ex('cform', { world: 'sponsor', id: CF.id, on: false }))._status === 403 && (await b('cform', { world: 'sponsor', id: 'nosuchlead1', on: true }))._status === 404, 'the expo-only account cannot on a sponsor card; an unknown card is 404');
+    /* the Peak automatic emails (the Outbox's Peak sender, mail/public/lib.php pmImport, unchanged): a ticked card is never queued */
+    const MDc = mkdtempSync(join(tmpdir(), 'pmdata-')); cdpDirs.push(MDc);
+    const impc = () => JSON.parse(execFileSync('php', ['-r', 'require getenv("LIB"); $r = pmImport(["perOrg" => 3, "deskSkip" => false]); $q = []; $l = []; foreach ($r["lists"] as $k => $ps) foreach ($ps as $p) if ($p["hold"] === "") $q[$p["org"]][] = $p["to"]; foreach ($r["left"] as $k => $ps) foreach ($ps as $p) $l[$p["name"]] = $p["code"]; echo json_encode(["q" => (object) $q, "left" => (object) $l, "err" => $r["error"]]);'],
+      { encoding: 'utf8', env: { ...env, LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MDc, PEAK_DESK_DATA: LD, PEAK_DESK_STORE: join(WEB, 'api/desk-store.php'), PEAK_MAIL_MX: 'skip' } }));
+    let im = impc();
+    ok(im.err === '' && !im.q[CF.id] && im.left[CF.name] === 'noemail', 'the Peak automatic emails: the ticked card with no email is never queued (left out: no email)');
+    const EM = CD.sponsor.recs.find((x) => im.q[x.id] && !x.cform && x.id !== CF.id), emOf = (x) => (x.people || []).map((p) => String(p.email || '').toLowerCase()).filter(Boolean);
+    ok(!!EM && emOf(EM).length > 0, 'a card the automatic emails would use now (for the next checks)');
+    await b('cform', { world: 'sponsor', id: EM.id, on: true }); im = impc();
+    ok(!im.q[EM.id], 'ticked, a card that does have an email is held off the automatic emails too');
+    ok(!emOf(EM).some((e) => rawCF('sponsor', EM.id).no.includes(e)), 'the desk’s own Don’t contact list (tour confirmations) is not changed by the tick');
+    await b('cform', { world: 'sponsor', id: EM.id, on: false }); im = impc();
+    ok(!!im.q[EM.id], 'unticked, it is back on the list (so the hold was the tick)');
+    /* unticking */
+    const n2 = lines('events.log').length; r = await CO('cform', { world: 'sponsor', id: CF.id, on: false });
+    C1 = (await b('data')).sponsor.recs.find((x) => x.id === CF.id);
+    ok(r.ok && r.on === false && !C1.cform && lines('events.log').length === n2 + 1 && (C1.cedits || []).filter((e) => e.do === 'cform').map((e) => e.name).join() === 'ticked,unticked', 'outreach unticks it: off the card, both kept in its history');
+    /* the Expo leads */
+    const xn = lines('expo-events.log').length; r = await b('cform', { world: 'expo', id: XF.id, on: true });
+    const xr = lines('expo-events.log').slice(xn).map((l) => JSON.parse(l)), XE = (await ex('data')).expo.recs.find((x) => x.id === XF.id);
+    ok(r.ok && xr.length === 1 && xr[0].t === 'cform' && XE.cform && XE.cform.by === 'Test Seller' && !lines('events.log').slice(n2 + 1).some((l) => l.includes(XF.id)), 'a seller ticks an expo lead (in the expo log only); the expo-only account sees it');
+    ok((await ex('cform', { world: 'expo', id: XF.id, on: false })).ok && !(await b('data')).expo.recs.find((x) => x.id === XF.id).cform, 'and the expo-only account unticks it');
+    const AJc = JSON.parse(readFileSync(join(LD, 'accounts.json'), 'utf8')); for (const k of Object.keys(AJc.codes)) if (!accKeys.includes(k)) delete AJc.codes[k]; writeFileSync(join(LD, 'accounts.json'), JSON.stringify(AJc));
   }
 
   console.log('The research account (2026-11-21, Claire: looks companies up, notes what she finds, reaches nobody)');
@@ -5536,6 +5585,22 @@ try {
   ok(await shown() === near5 && await js(`document.querySelector('.tcchip[data-chip="near"]').getAttribute('aria-pressed')==='false'`), `Distance 5 mi: ${near5}`);
   await click('.tcclear', 300);
   ok(await shown() === freshAll.length && await js(`document.querySelector('.tcclear').hidden&&document.querySelector('.tcdist').value===''&&![...document.querySelectorAll('.tcchip')].some(c=>c.getAttribute('aria-pressed')==='true')`), 'Clear filters: everything back');
+  /* 15 Dec 2026: Contact form only in the table (the chip, the filter) and on the card (the box) */
+  { const cf1 = freshAll[1];
+    ok((await b('cform', { world: 'sponsor', id: cf1.id, on: true })).ok, 'Contact form only: ticked on one To contact company (for the screens)');
+    await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload with To contact');
+    await tcSet('.tccf', 'only');
+    ok(await shown() === 1 && (await tcIds()).join() === cf1.id && await js(`!!document.querySelector('tr.tcr[data-id="${cf1.id}"] .cfchip')&&!document.querySelector('.tcclear').hidden`), 'the Contact form only filter: just that one, with its chip');
+    await tcSet('.tccf', 'hide');
+    ok(await shown() === freshAll.length - 1 && !(await tcIds()).includes(cf1.id), 'Leave them out: every other one');
+    await click('.tcclear', 300);
+    ok(await shown() === freshAll.length && await js(`document.querySelector('.tccf').value===''`), 'Clear filters clears it too');
+    await tcSet('.tccf', 'only'); await click(`tr.tcr[data-id="${cf1.id}"]`, 600);
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.detail');const c=d&&d.querySelector('.cfrow input[data-act="cform"]');return !!c&&c.checked&&!c.disabled&&!!d.querySelector('h2 .cfchip')&&/Ticked by Test Seller/.test(d.querySelector('.cfrow').textContent)})()`), 'the card: the box ticked, who ticked it, the chip by the name');
+    await js(`(()=>{document.querySelector('.detail .cfrow input[data-act="cform"]').click();return 1})()`);
+    ok(await jsUntil(`(()=>{const c=document.querySelector('.detail .cfrow input[data-act="cform"]');return !!c&&!c.checked&&!document.querySelector('.detail h2 .cfchip')})()`) && !(await b('data')).sponsor.recs.find((r) => r.id === cf1.id).cform, 'unticking it on the card takes it off (saved)');
+    await click('.detail .close', 300); await click('.tcclear', 300);
+  }
   const kinds = {}; freshAll.forEach((r) => { const k = String(r.kind || '').trim() || '(no kind)'; kinds[k] = (kinds[k] || 0) + 1; }); const k2 = Object.keys(kinds).sort((a, c) => kinds[c] - kinds[a]).slice(0, 2);
   await js(`(()=>{document.querySelector('.tckind').open=true;return 1})()`);
   await js(`(()=>{const c=document.querySelector('.tckl input[data-kind=${JSON.stringify(k2[0])}]');c.checked=true;c.dispatchEvent(new Event('change'));return 1})()`); await sleep(250);
