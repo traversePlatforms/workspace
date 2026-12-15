@@ -167,6 +167,15 @@ try {
   ok((await call('peak', 'obfile', undefined, '&id=' + u1.upload.id, 'm'))._status === 200, 'and to Matthew');
   ok((await call('peak', 'obfile', undefined, '&id=' + u1.upload.id, 't'))._status === 404, 'not to a viewer');
   ok(!readdirSync(join(SITE, 'public_html', INST.peak.public)).some((f) => /^u[0-9a-f]{16}/.test(f)) && existsSync(join(SITE, INST.peak.data, 'brand', 'uploads', u1.upload.id + '.jpg')), 'uploads kept privately, outside public_html');
+  { /* 15 Dec (Cammie's camera photos came in sideways): a JPEG stored flat with an Orientation tag is kept upright */
+    const d6 = mkdtempSync(join(tmpdir(), 'obori-')), f6 = join(d6, 'o6.jpg');
+    const py = spawnSync('python3', ['-c', "import sys;from PIL import Image;e=Image.Exif();e[0x0112]=6;Image.new('RGB',(1600,1200),(90,140,60)).save(sys.argv[1],exif=e.tobytes())", f6], { stdio: 'ignore' });
+    if (py.status !== 0 || !existsSync(f6)) { console.log('  (skipped: no python3 PIL to make an Orientation 6 JPEG)'); } else {
+    const flat = readFileSync(f6);
+    const r6 = await upload('peak', 'c', 'good', flat, '_MG_0016.JPG', 'image/jpeg');
+    ok(r6.ok && r6.upload.w === 1200 && r6.upload.h === 1600, 'a camera photo with an Orientation tag is turned upright (1200x1600)');
+    await call('peak', 'obdel', { id: r6.upload.id }, '', 'c'); }
+  }
   { /* 15 Dec: an iPhone HEIC photo is taken and kept as a JPEG; a broken one is refused with a reason, never stored as a "video" */
     const d = mkdtempSync(join(tmpdir(), 'obheic-')); writeFileSync(join(d, 's.png'), png(800, 600));
     if (spawnSync('heif-enc', [join(d, 's.png'), '-o', join(d, 'h.heic')], { stdio: 'ignore' }).status === 0) {

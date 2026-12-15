@@ -167,6 +167,16 @@ function pcObSniffVideo(string $path): string {
     if (strlen($h) < 12 || substr($h, 4, 4) !== 'ftyp' || pcObIsHeif($path)) return '';
     return substr($h, 8, 2) === 'qt' ? 'mov' : 'mp4';
 }
+/** 15 Dec 2026 (Matthew: "all of the post in the calendar for peak are sideways"): turn a JPEG upright from its EXIF Orientation tag
+    before it is re-encoded (re-encoding drops the tag, so Cammie's camera photos were stored sideways). 1 or no tag: as it is. */
+function pcObUpright($im, string $path) {
+    if (!function_exists('exif_read_data')) return $im;
+    $o = (int) (@exif_read_data($path)['Orientation'] ?? 1); if ($o < 2 || $o > 8) return $im;
+    if (in_array($o, [2, 4, 5, 7], true) && function_exists('imageflip')) imageflip($im, IMG_FLIP_HORIZONTAL);
+    $deg = [3 => 180, 4 => 180, 5 => 90, 6 => 270, 7 => 270, 8 => 90][$o] ?? 0;   /* imagerotate turns counter-clockwise */
+    if ($deg) { $r = imagerotate($im, $deg, 0); if ($r) { imagedestroy($im); $im = $r; } }
+    return $im;
+}
 function pcObStoreUpload(bool $preview, string $tmp, string $orig, string $kind): array {
     if (!in_array($kind, ['good', 'bad'], true)) return ['error' => 'Which question is it for?'];
     $A = pcObRead($preview); if (count(array_filter((array) $A['uploads'], fn($u) => ($u['kind'] ?? '') === $kind)) >= PC_OB_FILES_MAX) return ['error' => 'That is ' . PC_OB_FILES_MAX . ' files here already. Remove one first.'];
@@ -183,6 +193,7 @@ function pcObStoreUpload(bool $preview, string $tmp, string $orig, string $kind)
         if ($sz > PC_OB_IMG_MAX) return ['error' => 'That photo is over 20 MB. Save it smaller.'];
         if (!function_exists('imagecreatefromstring')) return ['error' => 'Photos cannot be read here right now. Tell Matthew.'];
         $im = @imagecreatefromstring((string) file_get_contents($tmp)); if (!$im) return ['error' => 'That photo could not be read. Try a JPEG or PNG.'];
+        if ($type === IMAGETYPE_JPEG) $im = pcObUpright($im, $tmp);   /* 15 Dec: a camera's vertical shot is stored flat with an Orientation tag; GD ignores it */
         [$w, $h] = [imagesx($im), imagesy($im)]; $s = min(1, 2400 / max($w, $h)); $nw = max(1, (int) round($w * $s)); $nh = max(1, (int) round($h * $s));
         $out = imagecreatetruecolor($nw, $nh); imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255)); imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
         $f = $d . '/' . $id . '.jpg'; imagejpeg($out, $f, 90); @chmod($f, 0600);
