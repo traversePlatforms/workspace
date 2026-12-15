@@ -167,6 +167,16 @@ try {
   ok((await call('peak', 'obfile', undefined, '&id=' + u1.upload.id, 'm'))._status === 200, 'and to Matthew');
   ok((await call('peak', 'obfile', undefined, '&id=' + u1.upload.id, 't'))._status === 404, 'not to a viewer');
   ok(!readdirSync(join(SITE, 'public_html', INST.peak.public)).some((f) => /^u[0-9a-f]{16}/.test(f)) && existsSync(join(SITE, INST.peak.data, 'brand', 'uploads', u1.upload.id + '.jpg')), 'uploads kept privately, outside public_html');
+  { /* 15 Dec: an iPhone HEIC photo is taken and kept as a JPEG; a broken one is refused with a reason, never stored as a "video" */
+    const d = mkdtempSync(join(tmpdir(), 'obheic-')); writeFileSync(join(d, 's.png'), png(800, 600));
+    if (spawnSync('heif-enc', [join(d, 's.png'), '-o', join(d, 'h.heic')], { stdio: 'ignore' }).status === 0) {
+      const h = await upload('peak', 'c', 'good', readFileSync(join(d, 'h.heic')), 'IMG_1234.HEIC', 'image/heic');
+      ok(h.ok && h.upload.type === 'image' && h.upload.ext === 'jpg' && existsSync(join(SITE, INST.peak.data, 'brand', 'uploads', h.upload.id + '.jpg')), 'an iPhone HEIC photo is taken and saved as a JPEG');
+      if (h.ok) await call('peak', 'obdel', { id: h.upload.id }, '', 'c');
+    } else ok(true, 'HEIC upload (skipped: heif-enc not installed here)');
+    const b = await upload('peak', 'c', 'good', Buffer.from('....ftypheic....'), 'broken.HEIC', 'image/heic');
+    ok(!b.ok && /HEIC/.test(b.error || ''), 'a broken HEIC is refused with a reason, not kept as a video');
+  }
   const u3 = await upload('peak', 'c', 'good', png(900, 900), 'gone.png', 'image/png'); ok((await call('peak', 'obdel', { id: u3.upload.id }, '', 'c')).ok && !existsSync(join(SITE, INST.peak.data, 'brand', 'uploads', u3.upload.id + '.jpg')), 'remove an upload');
   ok((await call('peak', 'obsave', { step: 22, answers: ANS }, '', 'c')).ok, 'all answers saved');
   const fin = await call('peak', 'obfinish', {}, '', 'c');
@@ -309,6 +319,22 @@ try {
       ok(await js(`document.querySelectorAll('#ob .obup').length===1`), tag + ': a photo uploaded and shown');
       ok(await js(`!!document.querySelector('#ob .obup.new')`), tag + ': the new photo animates in');
       await shot(tag + '-3a-upload-swirl');
+      /* 15 Dec (Cammie: "select multiple, hit Open, nothing happens"): several at once, one the page can't take: the good one goes in, the other is listed beside the box with why, and logged */
+      /* 15 Dec, later: a real iPhone HEIC goes in (the server turns it into a JPEG); a broken one is listed beside the box with why, and logged */
+      const heicF = join(T, 'IMG_0001.HEIC'); writeFileSync(heicF, Buffer.from('....ftypheic'));
+      const realPng = join(T, 'heic-src.png'); writeFileSync(realPng, png(600, 400)); const realHeic = join(T, 'IMG_0002.HEIC');
+      const haveHeic = spawnSync('heif-enc', [realPng, '-o', realHeic], { stdio: 'ignore' }).status === 0 && existsSync(realHeic);
+      const pick = haveHeic ? [imgF, realHeic, heicF] : [imgF, heicF], want = pick.length;
+      chooser = null; await send('Runtime.evaluate', { expression: `document.querySelector('#obdrop-good').click()`, userGesture: true });
+      for (let i = 0; i < 40 && !chooser; i++) await sleep(50);
+      if (chooser) await send('DOM.setFileInputFiles', { files: pick, backendNodeId: chooser.backendNodeId });
+      for (let i = 0; i < 60 && !(await js(`(function(){var p=document.getElementById('obprog-good');return !!p&&/did not go in/.test(p.textContent)})()`)); i++) await sleep(150);
+      await sleep(300);
+      ok(await js(`document.querySelectorAll('#ob .obup').length===${want}`), tag + ': multi-pick: the good photos went in' + (haveHeic ? ' (a real HEIC among them)' : ' (heif-enc missing: real HEIC not tried)'));
+      ok(await js(`(function(){var p=document.getElementById('obprog-good');return !!p&&p.classList.contains('oberr')&&/${want - 1} uploaded\\. 1 did not go in/.test(p.textContent)&&/IMG_0001\\.HEIC: That iPhone \\(HEIC\\) photo could not be read/.test(p.textContent)})()`), tag + ': multi-pick: the broken HEIC is listed beside the box with why');
+      ok(/upload refused: IMG_0001\.HEIC/.test(readFileSync(join(SITE, INST.peak.data, 'events.log'), 'utf8')), tag + ': multi-pick: the refused file is in the log');
+      if (haveHeic) ok(readdirSync(join(SITE, INST.peak.data, 'brand', 'uploads')).filter(f => /\.jpg$/.test(f) && !/\.t\.jpg$/.test(f)).length >= 2, tag + ': multi-pick: the HEIC was saved as a JPEG');
+      for (let k = 1; k < want; k++) { await js(`(function(){var b=document.querySelectorAll('#ob .obup [data-del]');b[b.length-1].click()})()`); await sleep(600); }
       await click(btn('Real people having fun')); await sleep(300);
       await shot(tag + '-3-upload');
       for (let g = 0; g < 10 && (await js(`document.getElementById('obh').textContent`)) !== 'Your recurring series and your events'; g++) { await click(btn('Next') + '||' + btn('Skip for now')); await sleep(150); }

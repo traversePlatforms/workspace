@@ -527,16 +527,37 @@
   function fileUrl(id, thumb) { return 'api/cal.php?action=obfile&id=' + encodeURIComponent(id) + (thumb ? '&thumb=1' : '') + (O.pv ? '&preview=1' : ''); }
   /* ---- uploads: one file at a time, with its progress ---- */
   function upload(kind, files) {
-    var lim = O.st.limits || {}, list = Array.prototype.slice.call(files), prog = $('obprog-' + kind), i = 0;
+    /* 15 Dec (Cammie: "select multiple, hit Open, nothing happens"): something shows the moment files are picked, every file that does not go in
+       is listed beside the box with the reason (it used to be one red line at the foot of the page, each overwriting the last), and each one is
+       reported to the server log so Matthew can see why. */
+    var lim = O.st.limits || {}, list = Array.prototype.slice.call(files), prog = $('obprog-' + kind), i = 0, bad = [], good = 0;
+    if (prog) { prog.className = 'obnote'; prog.textContent = 'Getting ' + list.length + ' file' + (list.length === 1 ? '' : 's') + ' ready\u2026'; }
+    function miss(f, why) {
+      bad.push((f.name || 'A file') + ': ' + why);
+      try { var r = new FormData(); r.append('kind', kind); r.append('name', f.name || ''); r.append('size', String(f.size || 0)); r.append('type', f.type || ''); r.append('why', why); if (O.pv) r.append('preview', '1');
+        var y = new XMLHttpRequest(); y.open('POST', 'api/cal.php?action=obupmiss'); y.setRequestHeader('X-PC', '1'); y.withCredentials = true; y.send(r); } catch (e) {}
+    }
     function one() {
-      if (i >= list.length) { if (prog) prog.textContent = ''; show(O.step); O.fresh.forEach(function (id) { var t = [].filter.call(O.el.querySelectorAll('.obup[data-id]'), function (x) { return x.getAttribute('data-id') === id; })[0]; if (t) t.classList.add('new'); }); O.fresh = []; return; }
+      if (i >= list.length) {
+        show(O.step);
+        O.fresh.forEach(function (id) { var t = [].filter.call(O.el.querySelectorAll('.obup[data-id]'), function (x) { return x.getAttribute('data-id') === id; })[0]; if (t) t.classList.add('new'); }); O.fresh = [];
+        var p2 = $('obprog-' + kind);
+        if (p2 && bad.length) { p2.className = 'obnote oberr'; p2.innerHTML = esc((good ? good + ' uploaded. ' : '') + bad.length + ' did not go in:') + '<br>' + bad.map(esc).join('<br>'); }
+        else if (p2 && good) p2.textContent = good + ' uploaded.';
+        return;
+      }
       var f = list[i++], vid = /^video\//.test(f.type) || /\.(mov|mp4|m4v)$/i.test(f.name);
-      if (f.size > (vid ? lim.video : lim.image)) { toastErr(f.name + ' is too big (' + Math.round(f.size / 1048576) + ' MB).'); return one(); }
+      /* 15 Dec: iPhone HEIC photos go up too; the server turns them into JPEGs */
+      if (lim.video && f.size > (vid ? lim.video : lim.image)) { miss(f, 'too big (' + Math.round(f.size / 1048576) + ' MB; up to ' + Math.round((vid ? lim.video : lim.image) / 1048576) + ' MB). ' + (vid ? 'Trim it or send a shorter clip.' : 'Save it smaller.')); return one(); }
+      if (prog) prog.textContent = 'Uploading ' + i + ' of ' + list.length + '\u2026';
       var fd = new FormData(); fd.append('kind', kind); fd.append('file', f, f.name); if (O.pv) fd.append('preview', '1');
       var x = new XMLHttpRequest(); x.open('POST', 'api/cal.php?action=obupload'); x.setRequestHeader('X-PC', '1'); x.withCredentials = true;
       x.upload.onprogress = function (e) { if (prog && e.lengthComputable) prog.textContent = 'Uploading ' + i + ' of ' + list.length + ': ' + Math.round(100 * e.loaded / e.total) + '%'; };
-      x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} if (j.ok) { O.ups.push(j.upload); O.fresh.push(j.upload.id); if (O.cur) O.cur.swirl(); } else toastErr((f.name ? f.name + ': ' : '') + (j.error || 'did not upload')); one(); };
-      x.onerror = function () { toastErr('The upload stopped. Check the connection and try again.'); one(); };
+      x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} if (j.ok) { good++; O.ups.push(j.upload); O.fresh.push(j.upload.id); if (O.cur) O.cur.swirl(); } else bad.push((f.name || 'A file') + ': ' + (j.error || (x.status === 413 ? 'too big to send from here.' : 'did not upload (' + x.status + ').'))); one(); };
+      /* 15 Dec (Cammie: "1 did not go in. Check connection", her connection fine): a dropped request is tried once more by itself, and if it
+         drops again it is logged on the server like every other refusal, so the reason is never a guess */
+      x.onerror = function () { if (!f._pcRetry) { f._pcRetry = 1; i--; if (prog) prog.textContent = 'Trying ' + (f.name || 'that file') + ' again\u2026'; setTimeout(one, 1500); return; }
+        miss(f, 'the upload was cut off before it finished. Try it again in a moment.'); one(); };
       x.send(fd);
     }
     one();
