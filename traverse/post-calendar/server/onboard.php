@@ -130,15 +130,42 @@ function pcObCleanAnswers($in): array {
 }
 
 /* ---- uploads (private; images re-encoded so no location data stays; videos kept as they came, never posted by the build) ---- */
+/** an iPhone HEIC / HEIF (or AVIF) still: the same ftyp box a video has, so it is checked first */
+function pcObIsHeif(string $path): bool {
+    $h = (string) @file_get_contents($path, false, null, 0, 12);
+    return strlen($h) >= 12 && substr($h, 4, 4) === 'ftyp' && in_array(substr($h, 8, 4), ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis'], true);
+}
+/** 15 Dec (Cammie's interview uploads): a HEIC photo turned into a JPEG with the server's heif-convert (or ImageMagick); '' when it cannot */
+function pcObHeifToJpeg(string $path): string {
+    if (!function_exists('shell_exec')) return '';
+    $base = (string) tempnam(sys_get_temp_dir(), 'obh'); @unlink($base); $out = $base . '.jpg';
+    foreach (['/usr/bin/heif-convert', '/bin/heif-convert', '/usr/local/bin/heif-convert'] as $b) if (@is_file($b)) {
+        @shell_exec(escapeshellarg($b) . ' -q 92 ' . escapeshellarg($path) . ' ' . escapeshellarg($out) . ' 2>' . pcNull());
+        if (@filesize($out) > 0) return $out;
+        break;
+    }
+    foreach (['/usr/bin/magick', '/bin/magick', '/usr/local/bin/magick'] as $b) if (@is_file($b)) {
+        @shell_exec(escapeshellarg($b) . ' ' . escapeshellarg($path . '[0]') . ' -auto-orient -quality 92 ' . escapeshellarg($out) . ' 2>' . pcNull());
+        if (@filesize($out) > 0) return $out;
+        break;
+    }
+    @unlink($out); return '';
+}
 function pcObSniffVideo(string $path): string {
     $h = (string) @file_get_contents($path, false, null, 0, 12);
-    if (strlen($h) < 12 || substr($h, 4, 4) !== 'ftyp') return '';
+    if (strlen($h) < 12 || substr($h, 4, 4) !== 'ftyp' || pcObIsHeif($path)) return '';
     return substr($h, 8, 2) === 'qt' ? 'mov' : 'mp4';
 }
 function pcObStoreUpload(bool $preview, string $tmp, string $orig, string $kind): array {
     if (!in_array($kind, ['good', 'bad'], true)) return ['error' => 'Which question is it for?'];
     $A = pcObRead($preview); if (count(array_filter((array) $A['uploads'], fn($u) => ($u['kind'] ?? '') === $kind)) >= PC_OB_FILES_MAX) return ['error' => 'That is ' . PC_OB_FILES_MAX . ' files here already. Remove one first.'];
     $sz = (int) @filesize($tmp); if ($sz < 1) return ['error' => 'The file did not arrive. Try again.'];
+    $heif = '';
+    if (pcObIsHeif($tmp)) {
+        if ($sz > PC_OB_IMG_MAX) return ['error' => 'That photo is over 20 MB. Save it smaller.'];
+        $heif = pcObHeifToJpeg($tmp); if ($heif === '') return ['error' => 'That iPhone (HEIC) photo could not be read. Export it as a JPEG and try again.'];
+        $tmp = $heif; $sz = (int) @filesize($tmp);
+    }
     $id = 'u' . bin2hex(random_bytes(8)); $d = pcObDir($preview, 'uploads'); $info = @getimagesize($tmp); $type = (int) ($info[2] ?? 0);
     $row = ['id' => $id, 'kind' => $kind, 'name' => pcClean(basename($orig), 80), 'at' => pcNow()];
     if (in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) {
@@ -150,13 +177,13 @@ function pcObStoreUpload(bool $preview, string $tmp, string $orig, string $kind)
         $f = $d . '/' . $id . '.jpg'; imagejpeg($out, $f, 90); @chmod($f, 0600);
         $ts = min(1, 480 / max($nw, $nh)); $tw = max(1, (int) round($nw * $ts)); $th = max(1, (int) round($nh * $ts)); $t = imagecreatetruecolor($tw, $th); imagecopyresampled($t, $out, 0, 0, 0, 0, $tw, $th, $nw, $nh);
         imagejpeg($t, $d . '/' . $id . '.t.jpg', 80); @chmod($d . '/' . $id . '.t.jpg', 0600);
-        imagedestroy($im); imagedestroy($out); imagedestroy($t);
+        imagedestroy($im); imagedestroy($out); imagedestroy($t); if ($heif !== '') @unlink($heif);
         $row += ['type' => 'image', 'ext' => 'jpg', 'w' => $nw, 'h' => $nh, 'bytes' => (int) filesize($f)];
     } elseif (($ve = pcObSniffVideo($tmp)) !== '') {
         if ($sz > PC_OB_VID_MAX) return ['error' => 'That video is over 200 MB. Trim it or send a shorter one.'];
         $f = $d . '/' . $id . '.' . $ve; if (!(is_uploaded_file($tmp) ? move_uploaded_file($tmp, $f) : copy($tmp, $f))) return ['error' => 'Could not save the video.'];
         @chmod($f, 0600); $row += ['type' => 'video', 'ext' => $ve, 'bytes' => $sz];
-    } else return ['error' => 'Photos (JPEG, PNG, WebP) or phone videos (MP4, MOV) only.'];
+    } else return ['error' => 'Photos (JPEG, PNG, WebP, iPhone HEIC) or phone videos (MP4, MOV) only.'];
     pcObEdit($preview, function (array &$A) use ($row) { $A['uploads'][] = $row; });
     return $row;
 }

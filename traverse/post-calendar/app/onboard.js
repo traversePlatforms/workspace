@@ -545,7 +545,7 @@
         return;
       }
       var f = list[i++], vid = /^video\//.test(f.type) || /\.(mov|mp4|m4v)$/i.test(f.name);
-      if (/^image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '')) { miss(f, 'an iPhone HEIC photo, which I can\'t read. Export it as a JPEG (or send it from the phone) and try again.'); return one(); }
+      /* 15 Dec: iPhone HEIC photos go up too; the server turns them into JPEGs */
       if (lim.video && f.size > (vid ? lim.video : lim.image)) { miss(f, 'too big (' + Math.round(f.size / 1048576) + ' MB; up to ' + Math.round((vid ? lim.video : lim.image) / 1048576) + ' MB). ' + (vid ? 'Trim it or send a shorter clip.' : 'Save it smaller.')); return one(); }
       if (prog) prog.textContent = 'Uploading ' + i + ' of ' + list.length + '\u2026';
       var fd = new FormData(); fd.append('kind', kind); fd.append('file', f, f.name); if (O.pv) fd.append('preview', '1');
