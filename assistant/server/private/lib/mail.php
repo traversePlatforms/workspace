@@ -50,13 +50,21 @@ function addrOf(string $h): string { return preg_match('/<([^>]+)>/', $h, $m) ? 
 function nameOf(string $h): string { $n = trim(preg_replace('/<[^>]+>/', '', $h) ?? '', " \"'"); return $n !== '' ? $n : addrOf($h); }
 /** the reply as a raw RFC 2822 message in the original's thread (To the sender, or its Reply-To; Re: subject; In-Reply-To and References);
     Gmail fills in From with the inbox's own address */
+/** 14 Dec 2026 (the guard; Matthew: "yes add the guard"): a written reply can hold blanks for Matthew, like "[deposit payment link]". On
+    11 Dec one such draft went to a customer from Gmail with its blanks still in it. A reply with a blank is now never addressed, so Gmail
+    itself refuses to send it ("specify at least one recipient"), and sendReply refuses it too. The blanks found, or [] when there are none. */
+function replyBlanks(string $body): array {
+    preg_match_all('/\[[^\[\]\n]{2,200}\]/u', $body, $x);
+    return array_values(array_unique($x[0]));
+}
 function replyRaw(array $m, string $body): string {
     $to = $m['replyTo'] !== '' ? $m['replyTo'] : $m['from'];
+    if (replyBlanks($body)) $to = '';   /* not addressed until its blanks are filled */
     $subj = preg_match('/^\s*re:/i', $m['subject']) ? $m['subject'] : 'Re: ' . $m['subject'];
     $enc = fn($s) => preg_match('/[^\x20-\x7e]/', $s) ? '=?UTF-8?B?' . base64_encode($s) . '?=' : $s;
     $refs = trim($m['references'] . ' ' . $m['messageId']);
     $one = fn($s) => str_replace(["\r", "\n"], ' ', $s);
-    return 'To: ' . $one($to) . "\r\n" . 'Subject: ' . $enc($one($subj)) . "\r\n"
+    return ($to !== '' ? 'To: ' . $one($to) . "\r\n" : '') . 'Subject: ' . $enc($one($subj)) . "\r\n"
         . ($m['messageId'] !== '' ? 'In-Reply-To: ' . $m['messageId'] . "\r\n" : '') . ($refs !== '' ? 'References: ' . $refs . "\r\n" : '')
         . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));
 }
@@ -82,6 +90,7 @@ function saveDraft(string $email, array $m, ?string $draftId, string $body): ?st
 /** send the reply: as the saved draft when there is one (so Gmail drops the draft), else as a new message in the thread. Only ever called
     from the page's Send button, after Matthew confirms. */
 function sendReply(string $email, array $m, ?string $draftId, string $body): array {
+    if ($b = replyBlanks($body)) return ['ok' => false, 'error' => 'Not sent: fill in ' . implode(', ', array_slice($b, 0, 3)) . (count($b) > 3 ? ' and the others' : '') . ' first.'];
     $did = saveDraft($email, $m, $draftId, $body);
     if ($did) { $r = gmail($email, 'POST', 'drafts/send', ['id' => $did]); }
     else { $r = gmail($email, 'POST', 'messages/send', ['raw' => b64u(replyRaw($m, $body)), 'threadId' => $m['threadId']]); }

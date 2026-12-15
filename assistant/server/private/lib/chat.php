@@ -162,7 +162,7 @@ function chatTool(string $name, array $in, array $ctx = []): array {
             return $all;
         });
         $it = jget('items.json')[$key];   /* what the page's reply sheet needs to open it */
-        return ["Draft saved in " . $label($inbox) . " Gmail (not sent). Its text:\n\n" . $text, ['type' => 'review', 'key' => $key, 'label' => 'Review and send: reply to ' . nameOf($m['from']),
+        return ["Draft saved in " . $label($inbox) . " Gmail (not sent)." . (replyBlanks($text) ? ' It has blanks for Matthew to fill (' . implode(', ', array_slice(replyBlanks($text), 0, 3)) . '), so it has no recipient and cannot be sent, from Gmail or here, until they are filled in here and saved; say so.' : '') . " Its text:\n\n" . $text, ['type' => 'review', 'key' => $key, 'label' => 'Review and send: reply to ' . nameOf($m['from']),
             'item' => ['acct' => $inbox, 'id' => $id, 'threadId' => $it['threadId'], 'subject' => $it['subject'], 'from' => $it['from'], 'date' => $it['date'], 'summary' => $it['summary'], 'draftId' => $did]]];
     }
     if ($name === 'mark_done') {
