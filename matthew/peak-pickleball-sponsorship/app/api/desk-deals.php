@@ -709,7 +709,20 @@ function dlRestInv(array $b, string $me): array {
     made already, as the signed copy's email does); else an alert to the seller and Matthew to invoice it (once per deal). */
 function dlAfterSign(string $did, string $seller): void {
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return;
-    $due = dlRestDue($D); if ($due <= 0 || !empty($D['pay']['inv']) || !empty($D['restInv'])) return;
+    $due = dlRestDue($D);
+    if ($due <= 0) {   /* 15 Dec 2026 (Matthew: "yes fix the full deposit gap"): the deposit covered the whole first payment: no invoice for it again,
+                          but the payments after it still go on QuickBooks' repeating invoice, as after a half deposit (qbRestOnly; never twice) */
+        if ((int) dlCloseVer($D)['totals']['first'] <= 0 || !empty($D['pay']['inv']) || !empty($D['restInv']) || empty(qbOut(false)['on'])) return;
+        $r0 = $D['pay']['rest'] ?? null; if (is_array($r0) && (!empty($r0['ok']) || !empty($r0['ids']) || !empty($r0['inv']))) return;
+        $why = '';
+        try { $x = qbRestOnly($D, 'automatic'); if (!isset($x['error'])) return; $why = (string) $x['error']; dlLog(['t' => 'rest-auto', 'did' => $did, 'why' => $why]); } catch (Throwable $e) { error_log('peak rest-only invoice: ' . $e->getMessage()); $why = 'it stopped'; }
+        try {
+            $who = array_values(array_unique(array_filter([$seller, IN_OWNER], fn($n) => $n !== '' && $n !== PE_BY && alReach($n))));
+            alertNew('deal-rest:' . $did, 'inbox', 'Set up the repeating invoice: ' . $D['company'] . ' signed with the first payment covered, and QuickBooks did not make the invoices for the payments after it (' . mb_substr($why, 0, 160) . ').', './#card/sponsor/' . $D['id'], $who);
+        } catch (Throwable $e) { error_log('peak rest alert: ' . $e->getMessage()); }
+        return;
+    }
+    if (!empty($D['pay']['inv']) || !empty($D['restInv'])) return;
     if (!empty(qbOut(false)['on'])) {
         try { $x = qbTakePay(['did' => $did], 'automatic'); if (!isset($x['error'])) return; dlLog(['t' => 'rest-auto', 'did' => $did, 'why' => (string) $x['error']]); } catch (Throwable $e) { error_log('peak rest invoice: ' . $e->getMessage()); }
     }

@@ -354,6 +354,7 @@ function qbTakePay(array $b, string $me): array {
     if (($b['part'] ?? '') === 'dep') return qbTakeDeposit($D, $b, $me);   /* 3 Dec: Close this sponsor, step 1: the deposit as an invoice of its own */
     if (!empty($D['pay']['inv']) && empty($b['again'])) { $p = $D['pay']; unset($p['cust']); return ['ok' => true, 'pay' => $p]; }
     if (!empty($D['pay']['paid'])) return ['error' => 'The first payment is already in.', 'code' => 409];
+    if (dlRestDue($D) <= 0 && (int) dlCloseVer($D)['totals']['first'] > 0) return qbRestOnly($D, $me);   /* 15 Dec 2026: the deposit covers the whole first payment: never invoiced again, only the rest */
     $item = (string) ($b['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = $I['pick']; }
     if (!preg_match('/^\d{1,20}$/', $item)) return ['error' => 'Pick the QuickBooks product for the invoice.'];
     /* the email for the invoice: one typed on the tap, else the signer's (a contract signed online gives a billing email, 2026-11-30), else the card's best contact (1 Dec: before signing) */
@@ -374,25 +375,67 @@ function qbTakePay(array $b, string $me): array {
     $pay = ['inv' => $iid, 'doc' => (string) ($x['doc'] ?? $I['DocNumber'] ?? ''), 'amount' => $first, 'email' => $email, 'name' => $email === $who['email'] ? $who['name'] : '', 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? '')];
     $pay['payOk'] = $pay['link'] !== '' && $online; if (!$pay['payOk']) $pay['why'] = qbPaymentsOff();
     /* the rest: a recurring invoice on the 1st (monthly or quarterly), or the balance as one invoice (in full, after a deposit) */
-    $rest = array_slice($v['schedule'], 1);
-    if ($rest) {
-        $amts = array_values(array_unique(array_column($rest, 'amount')));
-        if ($v['plan'] === 'full' || count($rest) === 1) {
-            $b2 = qbInvoiceNew(['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => $rest[0]['date'], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => QB_CARD_REST,
-                'Line' => [$line((int) $rest[0]['amount'], 'Peak Pickleball sponsorship, balance: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', balance']);
-            $pay['rest'] = isset($b2['error']) ? ['ok' => false, 'why' => $b2['error']] : ['ok' => true, 'kind' => 'invoice', 'inv' => (string) ($b2['j']['Invoice']['Id'] ?? ''), 'doc' => (string) ($b2['doc'] ?? ''), 'due' => $rest[0]['date']];
-        } elseif (function_exists('achLive') && achApiOn() && (!empty($D['ach']['on']) || (achLive() && achSwitch()['on']))) {   /* 14 Dec 2026: only while the desk's own ACH pulls are on (desk-ach.php achApiOn, off) */
-            /* 7 Dec 2026 (ACH autopay, desk-ach.php): a sponsor on autopay never also gets the repeating invoice (no double billing); with
-               Matthew's switch on, every new sponsor is asked to set autopay up, so it is held back, and made after all two days before the
-               first payment if they never do (achHeldRecurring) */
-            $pay['rest'] = ['ok' => true, 'kind' => 'autopay', 'n' => count($rest), 'each' => (int) $rest[0]['amount'], 'firstDue' => qbRestStart($D, $v, $rest)[0]];
-        } else {
-            $pay['rest'] = qbRestRecurring($D, $c['id'], $email, $item);
-        }
-    }
+    $rx = qbRestMake($D, $v, $c['id'], $email, $item); if ($rx !== null) $pay['rest'] = $rx;   /* 15 Dec 2026: one maker, shared with qbRestOnly */
     dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['pay'] = $pay; dlW('deals.json', $all); $s = qbState(); if ($s) { $s['payOk'] = $pay['payOk']; dlW('qbo.json', $s); } });
     dlLog(['t' => 'invoice', 'did' => $did, 'by' => $me, 'inv' => $iid, 'amount' => $first, 'payOk' => $pay['payOk'], 'rest' => $pay['rest']['ok'] ?? null]);
     unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
+}
+/** the payments after the first, as Take payment makes them (15 Dec 2026: moved out of qbTakePay unchanged, for qbRestOnly too): the balance as
+    one invoice (a plan with one payment after the first), the autopay record (only while the desk's own ACH pulls are on), else QuickBooks'
+    repeating invoices (qbRestRecurring). null: nothing after the first payment. $dry: nothing sent, the bodies returned. */
+function qbRestMake(array $D, array $v, string $cust, string $email, string $item, bool $dry = false): ?array {
+    $rest = array_slice($v['schedule'], 1); if (!$rest) return null;
+    $did = (string) $D['did']; $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
+    if ($v['plan'] === 'full' || count($rest) === 1) {
+        $body = ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => $rest[0]['date'], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => QB_CARD_REST,
+            'Line' => [$line((int) $rest[0]['amount'], 'Peak Pickleball sponsorship, balance: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', balance'];
+        if ($dry) return ['ok' => true, 'dry' => true, 'kind' => 'invoice', 'due' => $rest[0]['date'], 'bodies' => [$body]];
+        $b2 = qbInvoiceNew($body);
+        return isset($b2['error']) ? ['ok' => false, 'why' => $b2['error']] : ['ok' => true, 'kind' => 'invoice', 'inv' => (string) ($b2['j']['Invoice']['Id'] ?? ''), 'doc' => (string) ($b2['doc'] ?? ''), 'due' => $rest[0]['date']];
+    }
+    if (function_exists('achLive') && achApiOn() && (!empty($D['ach']['on']) || (achLive() && achSwitch()['on']))) {   /* 14 Dec 2026: only while the desk's own ACH pulls are on (desk-ach.php achApiOn, off) */
+        /* 7 Dec 2026 (ACH autopay, desk-ach.php): a sponsor on autopay never also gets the repeating invoice (no double billing); with
+           Matthew's switch on, every new sponsor is asked to set autopay up, so it is held back, and made after all two days before the
+           first payment if they never do (achHeldRecurring) */
+        return ['ok' => true, 'kind' => 'autopay', 'n' => count($rest), 'each' => (int) $rest[0]['amount'], 'firstDue' => qbRestStart($D, $v, $rest)[0]];
+    }
+    return qbRestRecurring($D, $cust, $email, $item, $dry);
+}
+/** 15 Dec 2026 (Matthew: "yes fix the full deposit gap"): the deposit already covers the whole first payment (paid, or on its own invoice not
+    paid yet: dlHad): no invoice for the first payment again (Take payment's "had < first" would have billed all of it twice), only the payments
+    after it, made as after a half deposit (qbRestMake: the balance invoice, or QuickBooks' repeating invoices every 28 days / quarterly, bank
+    only), kept as pay.rest with no pay.inv. An agreement of its own with a monthly series: qbSeriesRecurring once the Operational Start Date is
+    set. Never while QuickBooks already has an active repeating invoice for the customer (no double billing), never twice (pay.rest), never
+    before signing. 'none' => nothing is left to invoice (a plan with no payment after the first, a series not dated yet): no error.
+    $dry: read only (customer, the guard, the bodies), nothing written anywhere. */
+function qbRestOnly(array $D, string $me, bool $dry = false): array {
+    $did = (string) $D['did']; $P0 = (array) ($D['pay'] ?? []); unset($P0['cust']);
+    if (empty($D['signed'])) return ['error' => 'The first payment is in or on its invoice already; the invoices for the rest are made once they sign.', 'code' => 409];
+    $r0 = $D['pay']['rest'] ?? null; if (is_array($r0) && (!empty($r0['ok']) || !empty($r0['ids']) || !empty($r0['inv']))) return ['ok' => true, 'pay' => $P0, 'same' => true];
+    $v = dlCloseVer($D); $M = dlCustomMonthly($D); $none = fn(string $why) => ['ok' => true, 'none' => true, 'why' => $why, 'pay' => $P0];
+    if ($M) { if (!okDay((string) ($D['opStart']['day'] ?? ''))) return $none('The Operational Start Date isn’t set yet, so the monthly dates aren’t known.');
+        if (!array_filter(achSeries($D), fn($x) => (string) $x['due'] >= date('Y-m-d'))) return $none('No monthly payment is still ahead.'); }
+    elseif (!array_slice((array) $v['schedule'], 1)) return $none('Nothing is left to invoice after the first payment.');
+    $email = strtolower((string) ($D['signed']['billing'] ?? '')); if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $email = strtolower((string) ($D['pay']['email'] ?? $D['signed']['email'] ?? dlEmailOf($D)['email']));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $email = strtolower((string) ($D['dpay']['email'] ?? ''));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'No email for the invoices on this proposal.', 'code' => 409];
+    $c = qbDealCust($D); if (isset($c['error'])) return $c; $cust = (string) $c['id'];
+    if ($cust !== '') { $ex = qbRecurExisting($cust); if (isset($ex['error'])) return $ex; $live = array_values(array_filter($ex['list'], fn($x) => $x['active']));
+        if ($live) return ['error' => 'QuickBooks already has ' . count($live) . ' active repeating invoice' . (count($live) === 1 ? '' : 's') . ' for this customer (' . implode(', ', array_map(fn($x) => $x['name'], $live)) . '). Nothing made.', 'code' => 409, 'blocked' => true]; }
+    $item = (string) ($D['pay']['item'] ?? $D['dpay']['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = (string) $I['pick']; }
+    if (!preg_match('/^\d{1,20}$/', $item)) return ['error' => 'Pick the QuickBooks product for the invoice.'];
+    if ($dry) { $x = $M ? qbSeriesRecurring($D, $cust !== '' ? $cust : '0', $email, $item, true) : qbRestMake($D, $v, $cust !== '' ? $cust : '0', $email, $item, true);
+        return ['ok' => true, 'dry' => true, 'did' => $did, 'customer' => $cust !== '' ? $cust : 'new', 'item' => $item, 'make' => $x]; }
+    if ($cust === '') { $n = qbCustomer((string) $D['company'], $email); if (isset($n['error'])) return $n; $cust = (string) $n['id']; if ($cust === '') return ['error' => 'QuickBooks did not add the customer.']; }
+    $x = $M ? qbSeriesRecurring($D, $cust, $email, $item) : qbRestMake($D, $v, $cust, $email, $item);
+    $x = (array) $x + ['by' => $me, 'at' => time(), 'route' => 'full-deposit'];
+    $pay = null;
+    dlLock(function () use ($did, $x, $cust, $email, $item, &$pay) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did])) return;
+        $P = (array) ($all['deals'][$did]['pay'] ?? []); $P['rest'] = $x; $P += ['cust' => $cust, 'email' => $email, 'item' => $item]; $all['deals'][$did]['pay'] = $P; dlW('deals.json', $all); $pay = $P; });
+    dlLog(['t' => 'invoice-rest-only', 'did' => $did, 'by' => $me, 'rest' => !empty($x['ok']), 'kind' => (string) ($x['kind'] ?? ''), 'n' => count((array) ($x['ids'] ?? []))]);
+    if (empty($x['ok']) && empty($x['ids']) && empty($x['inv'])) return ['error' => (string) ($x['why'] ?? 'QuickBooks did not make the invoices for the rest.'), 'code' => 409];
+    $pay = (array) $pay; unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
 }
 /** the rest as QuickBooks' repeating invoices (monthly plans every 28 days from the deposit's day; quarterly on the 1st): the rest record.
     7 Dec 2026 (Matthew: "yes fix the intro price"): one repeating invoice per run of equal payments, chained by date, so an intro price

@@ -4100,6 +4100,7 @@ try {
     ok(copy && copy.text.includes(QBL) && !/autopay\.php|peak-autopay|links\.peakpickleball\.us\/autopay/.test(copy.text), 'the signed copy: “' + QBL + '”, and no autopay link');
     ok(DN && DN.pay && DN.pay.rest && DN.pay.rest.kind === 'recurring' && QB.recurring.length === nRec + 1 && QB.recurring[nRec].Invoice.AllowOnlineACHPayment === true && QB.recurring[nRec].Invoice.AllowOnlineCreditCardPayment === false && QB.recurring[nRec].Invoice.EmailStatus === 'NeedToSend' && !('DocNumber' in QB.recurring[nRec].Invoice), 'signing makes QuickBooks’ repeating invoice (bank only since 15 Dec, QuickBooks emails each one; no number on the template: QuickBooks numbers what it makes)');
     ok(DN.pay.inv && QB.invoices[DN.pay.inv] && QB.invoices[DN.pay.inv].DocNumber === d0 && DN.pay.doc === d0, 'the invoice for the rest of the first payment carries Peak’s next number (' + d0 + ': the highest numeric one + 1, hand-made ones counted, “A-77” ignored)');
+    ok(DN.pay.amount === 100000 && QB.invoices[DN.pay.inv].TotalAmt === 1000 && QB.recurring.filter((x, k) => k >= nRec).length === 1 && DN.pay.rest.route === undefined, '15 Dec: the half deposit is unchanged: one invoice for the rest of the first payment ($1,000 of $2,000) and one repeating invoice');
     const DD = (await b('data')).sponsor.deals.find((d) => d.did === did); ok(DD.ach && DD.ach.api === false && DD.qbList === true && DD.qbRecur && /already has/.test(DD.qbRecur.why), 'on the desk: autopay is QuickBooks’ own; the invoices box is there; the repeating invoice is made already');
     /* 2a. the proposal's QuickBooks invoices: numbers (never the Id), paid, late, the payments */
     const inv0 = QB.invoices[DN.pay.inv]; inv0.DueDate = plusDays(today, -5);
@@ -4143,6 +4144,47 @@ try {
       const np = QB.invPosts.length; r = await b('dealpay', { did: x3.did, part: 'dep', item: '7' });
       ok(r.ok && !('DocNumber' in QB.invPosts[np]) && r.pay.doc === '10' + r.pay.inv, 'custom numbers off in QuickBooks: the desk sends none and shows the one QuickBooks gave');
       QB.customNums = true; for (const dd of [x2.did, x3.did]) await a('dealdel', { did: dd }).catch(() => {}); }
+    /* 2d. 15 Dec 2026 (Matthew: "yes fix the full deposit gap"): the deposit covers the whole first payment: never a second first-payment
+       invoice; QuickBooks' repeating invoice for the payments after it is still made when they sign, once */
+    { const signIt = async (dd, Fx, who) => { rmSync(join(DLD, 'ct-tries.json'), { force: true }); const g0 = GM.sent.length; await b('ctsend', { did: dd, v: 1, fields: Fx });
+        const sl = (mimeParts(GM.sent[g0] || '').text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+        const shx = await (await fetch(sl)).text(); const g1 = GM.sent.length; const fd = new FormData(); for (const [k, v] of Object.entries({ ...Fx, typed: who, agree: '1', terms: '1', sig: png1, ft: (shx.match(/name="ft" value="([0-9a-f]+)"/) || [])[1] })) fd.append(k, v); await fetch(sl, { method: 'POST', body: fd });
+        return GM.sent.slice(g1).map(mimeParts).find((m) => /signed Peak Pickleball/.test(m.subject)); };
+      /* paid in full by hand before signing (Lux & Lav's way) */
+      const cA = (await b('add', { world: 'sponsor', name: 'Full Court Dental', kind: 'Dentist', cname: 'Fay Court', cemail: 'fay@fullcourt.example' })).id;
+      const FA = { ...F, legal_name: 'Full Court Dental LLC', signer_name: 'Fay Court', email: 'fay@fullcourt.example', billing_email: 'ap@fullcourt.example' };
+      const dA = (await b('dealsave', { id: cA, cu: [{ name: 'Sponsorship', amount: 1500, per: 'month' }], months: 12, plan: 'monthly', start: '2027-01-01' })).did;
+      await b('dealpaid', { did: dA, amount: '1500', how: 'check', day: today }); await b('ctdealpost', { did: dA, what: 'welcome', outside: true });
+      const iA = QB.invPosts.length, rA = QB.recurring.length; const cpA = await signIt(dA, FA, 'Fay Court'); const DA = rawD().deals[dA]; const RA = QB.recurring[rA] && QB.recurring[rA].Invoice;
+      ok(DA.signed && QB.invPosts.length === iA && !DA.pay.inv, 'first payment paid in full, then signed: no invoice for the first payment (not again, not the whole $1,500 twice)');
+      ok(QB.recurring.length === rA + 1 && RA && RA.Line[0].Amount === 1500 && RA.RecurringInfo.ScheduleInfo.IntervalType === 'Weekly' && RA.RecurringInfo.ScheduleInfo.NumInterval === 4 && RA.RecurringInfo.ScheduleInfo.MaxOccurrences === 11 && RA.AllowOnlineCreditCardPayment === false && RA.AllowOnlineACHPayment === true && RA.BillEmail.Address === 'ap@fullcourt.example'
+        && DA.pay.rest && DA.pay.rest.kind === 'recurring' && DA.pay.rest.route === 'full-deposit', 'and exactly one repeating invoice for the 11 payments after it (every 4 weeks, bank only, to the billing email), kept as pay.rest');
+      ok(cpA && cpA.text.includes('Your first payment is in. Thank you!') && cpA.text.includes(QBL) && !/remaining \$0|first invoice for/.test(cpA.text), 'their signed copy: the first payment is in, and the QuickBooks words for the rest');
+      r = await b('dealpay', { did: dA, item: '7' }); ok(r._status === 409 && /already in/.test(r.error || '') && QB.invPosts.length === iA && QB.recurring.length === rA + 1, 'Take payment afterwards: “already in”, nothing invoiced, nothing made twice');
+      /* the deposit's own invoice (not paid yet) for the whole first payment */
+      const cB = (await b('add', { world: 'sponsor', name: 'Baseline Bakery', kind: 'Bakery', cname: 'Bea Line', cemail: 'bea@baseline.example' })).id;
+      const FB = { ...F, legal_name: 'Baseline Bakery LLC', signer_name: 'Bea Line', email: 'bea@baseline.example', billing_email: 'ap@baseline.example' };
+      const dB = (await b('dealsave', { id: cB, cu: [{ name: 'Sponsorship', amount: 800, per: 'month' }], months: 12, plan: 'monthly', start: '2027-01-01', deposit: true, depAmt: '800' })).did;
+      r = await b('dealpay', { did: dB, part: 'dep', item: '7' }); const depOk = r.ok && r.pay.amount === 80000; ok(depOk, 'the deposit invoice is for the whole first payment ($800)');
+      r = await b('dealpay', { did: dB, item: '7' }); ok(r._status === 409 && /once they sign/.test(r.error || ''), 'Take payment before signing: refused, nothing invoiced twice');
+      await b('ctdealpost', { did: dB, what: 'welcome', outside: true });
+      const iB = QB.invPosts.length, rB = QB.recurring.length; const cpB = await signIt(dB, FB, 'Bea Line'); const DB = rawD().deals[dB]; const RB = QB.recurring[rB] && QB.recurring[rB].Invoice;
+      ok(depOk && DB.signed && QB.invPosts.length === iB && !DB.pay.inv && QB.recurring.length === rB + 1 && RB && RB.Line[0].Amount === 800 && RB.CustomerRef.value === DB.dpay.cust && DB.pay.rest.route === 'full-deposit',
+        'signed with the deposit invoice covering it: the signed-copy path makes no invoice, and one repeating invoice for the rest (the deposit’s customer)');
+      ok(cpB && cpB.text.includes('Your first payment, $800, is on the invoice already sent to you') && !/first invoice for|remaining/.test(cpB.text) && cpB.text.includes(QBL), 'their signed copy: the first payment is on the invoice already sent, the QuickBooks words for the rest');
+      if (!(cpB && cpB.text.includes('is on the invoice already sent to you'))) console.log('    the copy read: ' + (cpB ? cpB.text.replace(/\S+@\S+/g, '[email]').slice(0, 600) : 'none'));
+      { const R1 = rawD(); const keep = R1.deals[dB].pay.rest; delete R1.deals[dB].pay.rest; writeFileSync(join(DLD, 'deals.json'), JSON.stringify(R1));
+        r = await b('dealpay', { did: dB, item: '7' }); ok(r._status === 409 && /already has 1 active repeating invoice/.test(r.error || '') && QB.recurring.length === rB + 1 && QB.invPosts.length === iB, 'the desk’s record gone but QuickBooks has the repeating invoice: nothing made (no double billing)');
+        const R2 = rawD(); R2.deals[dB].pay.rest = keep; writeFileSync(join(DLD, 'deals.json'), JSON.stringify(R2)); }
+      /* a plan with nothing after the first payment (pay in full): signing makes nothing */
+      const cC = (await b('add', { world: 'sponsor', name: 'Center Line Cafe', kind: 'Cafe', cname: 'Cy Center', cemail: 'cy@centerline.example' })).id;
+      const FC = { ...F, legal_name: 'Center Line Cafe LLC', signer_name: 'Cy Center', email: 'cy@centerline.example', billing_email: 'ap@centerline.example' };
+      const dC = (await b('dealsave', { id: cC, cu: [{ name: 'Banner', amount: 900, per: 'year' }], months: 12, plan: 'full', start: '2027-01-01' })).did;
+      if (dC) { await b('dealpaid', { did: dC, amount: String((rawD().deals[dC].versions[0].totals.first) / 100), how: 'check', day: today }); await b('ctdealpost', { did: dC, what: 'welcome', outside: true });
+        const iC = QB.invPosts.length, rC = QB.recurring.length; await signIt(dC, FC, 'Cy Center'); const DC = rawD().deals[dC];
+        ok(DC.signed && QB.invPosts.length === iC && QB.recurring.length === rC && !(DC.pay && (DC.pay.inv || DC.pay.rest)), 'paid in full on a plan with nothing after it: signing makes nothing'); }
+      else ok(false, 'a pay-in-full proposal saved');
+      for (const dd of [dA, dB, dC]) if (dd) await a('dealdel', { did: dd }).catch(() => {}); }
     /* 3. Win back */
     { const WID = 'b90f8e50cd', WMAIL = 'examsbykamnp@gmail.com', R = (await a('data')).sponsor.recs.find((y) => y.id === WID);
       if (!R) ok(false, 'Rally Back Therapy is on the Peak sponsors list of the test copy');

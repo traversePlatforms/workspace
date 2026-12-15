@@ -962,6 +962,10 @@ function ctFill(string $s, array $vals): string { return (string) preg_replace_c
 /** the words of one post-sign email: subject, text (without the signature), to, cc */
 function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay): array {
     $s = $c['signed']; $v = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $v = $x;
+    /* 15 Dec 2026 (Matthew: "yes fix the full deposit gap"): the deposit's own invoice (not paid yet) covers the whole first payment: it is that invoice, never a new one */
+    $inDue = max(0, (int) $v['totals']['first'] - array_sum(array_column((array) ($D['pays'] ?? []), 'amount')));
+    $dpo = $inDue > 0 && !empty($D['dpay']['inv']) && empty($D['dpay']['paid']) && empty($D['pay']['inv']) && empty($D['pay']['paid']) && (int) ($D['dpay']['amount'] ?? 0) >= $inDue;
+    $dpoLink = $dpo && !empty($D['dpay']['payOk']) && preg_match('#^https://#', (string) ($D['dpay']['link'] ?? '')) ? (string) $D['dpay']['link'] : '';
     if ($what === 'welcome') { $W = ctWelcomeVals($c, $D, $conf); return ['subject' => trim(ctFill($conf['welcome']['subject'], $W)), 'text' => trim((string) preg_replace("/\n{3,}/", "\n\n", ctFill($conf['welcome']['body'], $W)))]; }
     if ($cu = ctCu($c)) {   /* 11 Dec 2026: an agreement of its own: its title, its one payment and who pays it, the autopay link for that one payment */
         $fee = dlCustomFee($cu); $amt = ctMoney((int) $v['totals']['first']); $co = (string) ($s['fields']['legal_name'] ?: $c['company']);
@@ -971,6 +975,7 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
                     . "\n\nThe " . $amt . ' is taken from your bank account once, after you set it up. Each ' . dlUsd($M['amount']) . ' is taken on its date; Peak emails you the exact dates once the Operational Start Date is set.'
                 : 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . ". You can pay it by ACH from your bank account. Set it up here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D) . "\n\nThe " . $amt . ' is taken from your bank account once, after you set it up.';
         elseif (is_array($pay) && !empty($pay['paid'])) $p = 'The ' . $fee . ' is paid. Thank you!';
+        elseif ($dpo) $p = 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . '. It is on the invoice already sent to you' . ($dpoLink !== '' ? ", and can be paid online here:\n" . $dpoLink : '.');   /* 15 Dec 2026 */
         elseif (is_array($pay) && !empty($pay['payOk']) && !empty($pay['link'])) $p = 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . ". It can be paid online by bank transfer (ACH) here:\n" . $pay['link'];
         else $p = 'Under the agreement, ' . $co . ' pays Peak Pickleball the one-time ' . $fee . ' of ' . $amt . '. Peak will send the invoice for it.';
         if (ctQbRoute($D, $v) && !(is_array($pay) && !empty($pay['paid']) && !dlCustomMonthly($D))) $p .= "\n\n" . QB_AUTOPAY_LINE;   /* 14 Dec 2026 */
@@ -983,7 +988,8 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
     $payTxt = $firstIn ? 'Your first payment is in. Thank you!' : ($pay === null ? ($due < (int) $v['totals']['first'] ? 'We’ll send the invoice for the remaining ' . ctMoney($due) . ' of your first payment.' : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')
         : ($pay === [] ? '(When QuickBooks is connected, the link to pay the first ' . ctMoney((int) $v['totals']['first']) . ' online goes here.)'
         : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.'))));
-    if (!$firstIn && !empty($D['signed']) && ctAchFirst($D, $v) && !(is_array($pay) && !empty($pay['paid'])))   /* 8 Dec: no deposit: the first payment is the first ACH pull */
+    if ($dpo && !$firstIn) $payTxt = 'Your first payment, ' . ctMoney($due) . ', is on the invoice already sent to you' . ($dpoLink !== '' ? ", and can be paid online here:\n" . $dpoLink : '.');   /* 15 Dec 2026: the deposit's invoice covers all of it */
+    if (!$dpo && !$firstIn && !empty($D['signed']) && ctAchFirst($D, $v) && !(is_array($pay) && !empty($pay['paid'])))   /* 8 Dec: no deposit: the first payment is the first ACH pull */
         $payTxt = 'Your first payment, ' . ctMoney($due) . ", comes out of your bank account by ACH as soon as you set up autopay, and every payment after it on its day, as the agreement says. Set up autopay here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
     /* 7 Dec 2026 (ACH autopay, desk-ach.php): the link to turn on autopay for the payments after this one, once autopay is open */
     elseif (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
