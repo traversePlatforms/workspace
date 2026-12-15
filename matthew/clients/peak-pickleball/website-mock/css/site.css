@@ -642,3 +642,32 @@ h3 { font-weight: 750; }
 .hero .slogan + .hero-tagline { margin: -14px 0 24px; }
 .foot-logo + .foot-tagline { margin: -8px 0 16px; font-size: .88rem; }
 @media (max-width: 700px) { .hero .slogan + .hero-tagline { margin: -16px 0 20px; font-size: .85rem; } }
+
+/* 14 Dec 2026 (Tyler: "you can toggle between annual and month to month - could we do something like this?"): Monthly / Annual price
+   toggle on Memberships, in the plan filter's style. Without script the toggle stays hidden, monthly prices show, and the annual prices
+   are in the compare table and the "Paying for a year up front" note. */
+.bill-toggle { display: flex; justify-content: center; gap: 4px; margin: 0 auto 10px; padding: 5px; background: var(--navy); border-radius: 999px; width: max-content; max-width: 100%; box-shadow: var(--shadow); }
+.bill-toggle[hidden] { display: none; }
+.bill-toggle button { font: 800 1rem var(--head); color: #fff; background: transparent; border: 0; border-radius: 999px; padding: 10px 24px; min-height: 44px; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+.bill-toggle button:hover { background: rgba(255,255,255,.12); }
+.bill-toggle button[aria-pressed="true"] { background: #fff; color: var(--navy); }
+.bill-toggle button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.bill-save { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--cyan); color: var(--navy); font-size: .72rem; font-weight: 800; vertical-align: 2px; }
+.bill-note { text-align: center; margin: 0 0 20px; min-height: 1.5em; }
+.plan .price .py { display: none; }
+.plans[data-billing="annual"] .plan .price .pm { display: none; }
+.plans[data-billing="annual"] .plan .price .py { display: inline; }
+.plan .annual-only { display: none; margin: 0 0 6px; color: var(--dgray); }
+.plans[data-billing="annual"] .plan .annual-only { display: block; }
+.plan .save-line { color: var(--navy); font-weight: 700; }
+.plan-notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
+.plan-note { background: #fff; border: 1px solid #e3e8ec; border-top: 5px solid var(--cyan); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+.plan-note h3 { font-size: 1.1rem; }
+.plan-note p { color: var(--dgray); font-size: .95rem; margin: 0 0 8px; }
+.plan-note p:last-child { margin-bottom: 0; }
+@media (max-width: 900px) { .plan-notes { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .bill-toggle button { padding: 8px 18px; } }
+/* 14 Dec 2026: Courtside Social court assignments (Play) */
+.court-list { list-style: none; padding: 10px 0 0; margin: 0 0 14px; border-top: 1px solid #eef1f4; color: var(--dgray); }
+.court-list li { padding: 3px 0; }
+.court-list b { color: var(--navy); }

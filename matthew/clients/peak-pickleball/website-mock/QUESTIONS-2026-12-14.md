@@ -44,29 +44,33 @@ From Matthew's answers (14 Dec) to the 46-question list built from the mock's ye
 ## (b) Still open, by person
 
 ### Tyler
-1. Drop-In: can people book courts 3 days ahead or 5? (The site says 3, CourtReserve says 5.)
-2. Peak Student court fee: $7 or $6 an hour?
-3. Peak Flex: does the 5% military/senior discount apply?
-4. Does the 5% discount come off monthly dues only, or court fees too?
-5. Paying for a year up front: is it still offered, and at what price? (The site says no discount. September's annual presale was $1,526 Unlimited and $2,088 Platinum.)
-6. Is the $35 Starter plan shown on the site, or only offered after the free class?
-7. Holiday hours: closed on 25 Dec? Early close on 24 and 31 Dec? Normal hours on 1 Jan?
-8. Saturday closing time: 8 pm or 9 pm?
-9. Founding-member parking: where are the spaces, how many are there, and is that the same as Platinum's parking pass?
-10. Does a new CourtReserve account still need approval? If yes, how long does it take?
-11. Can a guest book a court without an account?
-12. Lesson types and prices to show (private, semi-private, group), or keep it "email lessons@"?
-13. Birthday parties and corporate events: is there a set package, or is everything quoted after a call?
-14. Member Hold: what are the rules for members holding courts for their group?
-15. Who reads groupevents@peakpickleball.us, and how fast do they reply?
-16. Community groups and fundraisers: what does Peak offer, and on what terms? (with Cammie)
-17. The 2027 tournament calendar after the Golden Ring, and any past results to show.
-18. Typical number of players at a tournament, for the sponsor page.
-19. Wellhub and the Peak app: what should the site say about each?
+1. ~~Drop-In: 3 days ahead or 5?~~ **Answered (Tyler, 14 Dec 2026):** 5 days. Mock updated (Memberships, Book, FAQ).
+2. ~~Peak Student court fee: $7 or $6?~~ **Answered (Tyler, 14 Dec 2026):** $7. Mock updated. Note: his 2026 membership guide (attached) gives Peak Student as **ages 18-24, verification required, no senior/veteran discount**; the old site said 14-22. The mock now follows the guide; Matthew to confirm.
+3. ~~Peak Flex: does the 5% military/senior discount apply?~~ **Answered (Tyler, 14 Dec 2026):** No. Mock updated. Note: the same membership guide says Flex is "eligible for one 5% discount"; the mock follows Tyler's answer. Worth a one-line check with him.
+4. ~~5% off dues only or court fees too?~~ **Answered (Tyler, 14 Dec 2026):** Dues only. Mock updated (plan finder, FAQ).
+5. ~~Paying for a year up front?~~ **Answered (Tyler, 14 Dec 2026):** Pay annually and get 5% off the total membership price; the September presale was a one-month special and is no longer available. His membership guide offers annual on Unlimited ($1,812.60) and Platinum ($2,268.60) only. Mock: Monthly / Annual toggle on Memberships (his ask, after springspickleball.com), an annual row in the compare table, a note, FAQ. New small question: does the annual 5% combine with the military/senior 5%? (bracket on Memberships)
+6. ~~Starter shown?~~ **Answered (Tyler, 14 Dec 2026):** Only offered after the free intro class. Not shown as a plan; Memberships, Free class and FAQ say it's offered after the class (no price shown).
+7. Holiday hours. **Answered (Tyler, 14 Dec 2026):** 24 Dec closed 1-9 pm (open until 1 pm); 25 Dec closed all day; 1 Jan regular hours. In the footer, Visit, FAQ, the utility bar (site.js) and the JSON-LD. **Still open: 31 Dec** (not answered; bracket in the footer, Visit and FAQ).
+8. ~~Saturday closing?~~ **Answered (Tyler, 14 Dec 2026):** 9 pm. Hours are now Mon-Sat 7am-9pm, Sunday 7am-8pm everywhere (footer, utility bar, JSON-LD, Visit, FAQ, Peak Golf).
+9. ~~Founding-member parking?~~ **Answered (Tyler, 14 Dec 2026):** 16 spaces out front next to the accessible spaces; only Platinum Annual members get the parking pass for them. Mock updated (Visit, Platinum card, compare table).
+10. ~~Account approval?~~ **Answered (Tyler, 14 Dec 2026):** New accounts need no approval. Mock updated (Free class, Book, FAQ).
+11. ~~Guest booking without an account?~~ **Answered (Tyler, 14 Dec 2026):** Yes, under the public booking link (app.courtreserve.com/Online/publicbookings/11811/landing). Mock updated (Book, FAQ).
+12. ~~Lesson types and prices?~~ **Answered (Tyler, 14 Dec 2026):** Two pickleball instructors, Klaus Schwarz and Stephen Moore, same pricing (CourtReserve screenshot, saved in `../source-2026-12-14-tyler/`): an hour, members on Play/Starter/Unlimited/Platinum vs Drop-In: Private $60/$70, Semi-private $50/$60, Pro + 3 $40/$50. Book a pro: sId=17342. Mock updated (Coaches table, Book, Play, FAQ); the blank fourth coach card is gone. New small question (bracket on Coaches): per player or per lesson, and the Flex and Student prices (cut off in the screenshot).
+13. ~~Party and corporate packages?~~ **Answered (Tyler, 14 Dec 2026):** No set packages; groups are connected with the programs director and it's customised (courts, the cornhole area, the kitchen conference room). He'd like a menu-style selection built later. Mock: "tell us what you're planning" (Events, FAQ); no packages or prices written.
+14. ~~Member-Hold rules?~~ **Answered (Tyler, 14 Dec 2026):** Customised (who, how long, how much, time of day); no set rules yet. Mock: "set up to fit; ask the front desk".
+15. ~~Who reads groupevents@?~~ **Answered (Tyler, 14 Dec 2026):** Nobody is monitoring it at the moment. Replaced everywhere (every footer, Events text, form inbox, Visit) with info@peakpickleball.us, the general address on Peak's contact page.
+16. Community groups. Tyler asked back: "Community groups as in what exactly - like discounts for teachers or something?" **Matthew to answer** (bracket kept on Events).
+17. 2027 tournament calendar. Tyler: get it from **Nneka** (updated since his version). Bracket now names Nneka (Leagues).
+18. Typical tournament turnout: asked with the calendar, so **Nneka** (bracket on Sponsors).
+19. Wellhub. **Answered (Tyler, 14 Dec 2026):** If your company offers Wellhub, show the front desk you're enrolled in the app and they assign the Wellhub membership; it covers private reservations and Open Play free; check in on both the Wellhub app and with the CourtReserve QR code at the desk, every visit. Wording also from his 13 Feb 2026 staff email (attached; kept out of git because it holds a portal login). Mock: Memberships note and FAQ. **The Peak app part wasn't answered** (still open).
+20. **Matthew to answer** Tyler's question on sponsors: "When you say there are 14 active in CourtReserve, are you looking at memberships or court assignments?" (The 14 came from CourtReserve's active sponsor accounts.)
+21. New: Joey's Pizza is off the sponsor list; the Peak Golf card said food comes from "Whistle Pig and Joey's Pizza". Taken off the mock until someone confirms Joey's still serves at Peak.
 
 ### Cammie
 1. Instagram follower count, with the month, for the sponsor page.
-2. Which sponsors are current? (The site lists 28; CourtReserve has 14 active sponsor accounts.) Also logos from the library.
+2. ~~Which sponsors are current?~~ **Answered by Tyler, 14 Dec 2026:** remove Phil Long Ford, KKTV, Rally Back Therapy, Dr. Electric, Joey's Pizza, Red Rock Pizzeria, Hi-Tech PDR, Sign Shop Illuminated, Orthopedic Centers of Colorado, StretchLab, Prime IV, Air O Sport, Choice Floors, ThinkSmart, Integrity Bank, Monarch Merchandising, Denver Iconics, Asian Chamber of Commerce, Together Won and Colorado Health & Fitness Expo. Left on the mock: Hotel Polaris, Medicare Mentors, Whataburger (title); The Cutting Edge Realtors, Sourdough & Co., Salus Financial Advisors, Red Oak Exteriors (court); Whistle Pig Brewing (logo). **Still Cammie:** logos from the library.
+6. Coach photos and an OK on each coach's one-line bio (Tyler: Cammie).
+7. The next PPL Combine date and the 2027 season (Tyler: Cammie has this).
 3. Whataburger Mondays (free breakfast): still running?
 4. Club nights to feature on Events (Neon Nights and others).
 5. Junior Play: keep it on the site? (It's not on her site map.)
@@ -75,20 +79,42 @@ From Matthew's answers (14 Dec) to the 46-question list built from the mock's ye
 1. ~~What is the $100,000 Club?~~ Answered (Scott, 14 Dec): "what if we could find 100 individuals or businesses that would give $1000 once a year. They would be a part of the give them heaven $100,000 club. So join the $100,000 dollar club." The Home card now says so. Still open: how to join (the card keeps a bracket for it; the Donate button is Give 'Em Heaven's existing GiveSmart page).
 
 ### Peak (front desk or whoever knows)
-1. Coach photos, an OK on each coach's line, and any coaches beyond Ernie, Stephen and Coach K.
-2. Coach Ernie's DUPR or certification, if he wants it shown.
-3. Minimum age for the free class and for play, if any.
-4. Paddle demo fee.
-5. The Ernie's monthly price by membership type.
-6. Social Play: a one-line description. (CourtReserve has "Courtside Social: $5/$10/$15 Open Play" on Friday and Saturday at 6 pm. What do the three prices mean?)
-7. Peak Golf: the 2027 league and lesson dates. (The live page still shows February-April.)
-8. Hotel Polaris: a booking link without the old March dates. (Peak's code is H-PBAL.)
+1. ~~Coach photos and bios~~ Tyler: **Cammie** (moved to her list). Pickleball instructors are Klaus Schwarz and Stephen Moore.
+2. Coach Ernie's certification. Tyler: **ask Ernie directly** (his email is in Tyler's reply of 14 Dec, not copied here).
+3. ~~Minimum age?~~ **Answered (Tyler, 14 Dec 2026):** 13; younger must be with an adult; 17 and under need a waiver signed by a parent or guardian. Mock updated (FAQ, Free class).
+4. ~~Paddle demo fee?~~ **Answered (Tyler, 14 Dec 2026):** $30 a month for the Demo Paddle Program; loaner paddles free your first time in or for occasional use. Mock updated (Beyond, FAQ, Visit, Free class).
+5. ~~The Ernie's monthly price?~~ **Answered (Tyler, 14 Dec 2026):** $50 a month (The Ernie is the 55+ fitness class). Mock updated (Beyond).
+6. ~~Social Play description?~~ **Answered (Tyler, 14 Dec 2026):** Courtside Social, the weekend hangout, with court assignments (beginner A3-A7/B3-B7; intermediate-advanced A8-A10/B8-B12; all levels as needed; challenge A1, A2, B1, B2, B13, rotate off after 3 games). Used on Play with the duplicated lines removed; the card now books the CourtReserve event. The $5/$10/$15 prices still aren't explained, so they're left off.
+7. ~~Peak Golf 2027?~~ **Answered (Tyler, 14 Dec 2026):** No golf leagues scheduled. Instructors book via CourtReserve sId=22052 (their personal phone and email are not published). Mock updated (Beyond).
+8. ~~Hotel Polaris link?~~ **Answered (Tyler, 14 Dec 2026):** New link used (Home, and now Leagues). It opens on 14-15 Dec 2026, so guests change the dates on the hotel page; a dateless link would be better if the hotel has one.
 
 ### League lead (Stephen Moore and Dennis Mason for PPL; Craig Duncan, commissioner)
-1. The next Combine date and the 2027 PPL season dates.
-2. How to describe each league's format and level on the site.
-3. OK to print the commissioner's phone and email? (The live PPL page shows both.)
+1. Next Combine date and 2027 PPL season: Tyler says **Cammie** has this (moved to her list; bracket on Leagues).
+2. League formats and levels: Tyler says **Yen** can provide this (bracket on Leagues).
+3. ~~Commissioner's phone and email?~~ **Answered (Tyler, 14 Dec 2026):** No. Not on the mock.
 
 ### Matthew (later)
 1. League standings and stats feed (Swish), after you see how the tournaments run.
 2. Whether to ask Peak to take down the public $40 multi-court calculator and the $12,000/$24,000 sponsor prices on the current site, now that rates and packages aren't published.
+
+## (c) Tyler's reply, 14 Dec 2026 (received 2026-12-15T00:21Z), applied
+
+Tyler answered inline in the Peak Partnerships mailbox; Matthew approved applying it ("yes do all three", 14 Dec). Attachments are in `../source-2026-12-14-tyler/` (see its README). Each answer is marked in part (b) above, with what changed. Still owed after his reply:
+
+| What | Who |
+|---|---|
+| New Year's Eve hours | Tyler |
+| The Peak app: what the site says about it | Tyler |
+| Does the annual 5% combine with the military/senior 5%? | Tyler |
+| Lesson prices: per player or per lesson; Flex and Student prices | Tyler |
+| Student 18-24 (guide) vs 14-22 (old site), and Flex discount (guide says yes, Tyler says no) | Matthew to check with Tyler |
+| Coach photos and an OK on each bio | Cammie |
+| PPL Combine date and 2027 season | Cammie |
+| Sponsor logos; Instagram followers; Whataburger Mondays; club nights; Junior Play | Cammie |
+| 2027 tournament calendar, past results, typical turnout | Nneka |
+| League formats and levels | Yen |
+| Coach Ernie's certification | Ernie (ask him directly) |
+| What "14 active in CourtReserve" meant (memberships or court assignments) | Matthew to answer Tyler |
+| What "community groups" means | Matthew to answer Tyler |
+| Joey's Pizza: still serving food at Peak? | Peak |
+| How to join the $100,000 Club | Scott |

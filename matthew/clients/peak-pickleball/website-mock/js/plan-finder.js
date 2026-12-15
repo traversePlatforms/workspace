@@ -1,5 +1,5 @@
 /* Peak website mock: "Find your best plan" (Memberships, 11 Dec 2026). No libraries.
-   Prices and rules are the plan cards' own (peakpickleball.us, 23 Nov 2026), awaiting Tyler's sign-off.
+   Prices and rules are the plan cards' own (peakpickleball.us, 23 Nov 2026; Tyler's answers and the 2026 membership guide, 14 Dec 2026).
    In the full build these numbers come from the same "Peak facts" sheet as the cards, so the two can't disagree. */
 (function () {
   var form = document.getElementById('finder'); if (!form) return;
@@ -9,7 +9,7 @@
   var PLANS = [
     { id: 'dropin', name: 'Peak Drop-In', dues: 0, fee: 12, mil: false, family: false },
     { id: 'play', name: 'Peak Play', dues: 39, fee: 7, mil: true, family: true },
-    { id: 'flex', name: 'Peak Flex', dues: 99, fee: 0, offpeakOnly: true, mil: false, family: false },
+    { id: 'flex', name: 'Peak Flex', dues: 99, fee: 0, peakFee: 12, mil: false, family: false },  // $12/h outside Mon-Sat 12-5pm and Sunday (2026 membership guide); no discount (Tyler, 14 Dec 2026)
     { id: 'unl', name: 'Peak Unlimited', dues: 159, fee: 0, mil: true, family: true },
     { id: 'plat', name: 'Peak Platinum', dues: 199, fee: 0, mil: true, family: true, note: 'adds 14-day booking, 2 guest passes a month, parking and free in-house leagues' },
     { id: 'student', name: 'Peak Student', dues: 9, fee: 7, mil: false, family: false, studentOnly: true }
@@ -26,14 +26,14 @@
     var mh = h * WEEKS, kmh = kids * kidh * WEEKS;
     var rows = PLANS.filter(function (p) { return !p.studentOnly || student; }).map(function (p) {
       var r = { p: p, total: null, why: '' };
-      if (p.offpeakOnly && !offpeak && h > 0) { r.why = 'Fee outside Mon-Sat 12-5pm and Sunday isn\'t listed, so not counted'; return r; }
       var dues = p.dues * (mil && p.mil ? 0.95 : 1);
-      var mine = mh * p.fee;
+      var fee = p.peakFee && !offpeak ? p.peakFee : p.fee;
+      var mine = mh * fee;
       var kidCost = kmh * (p.family ? FAMILY_RATE : DROPIN);
       r.total = dues + mine + kidCost;
       var bits = [];
       if (p.dues) bits.push(money(dues) + ' dues' + (mil && p.mil ? ' (5% off)' : ''));
-      if (p.fee) bits.push(money(mine) + ' court fees (' + Math.round(mh * 10) / 10 + ' h x $' + p.fee + ')');
+      if (fee) bits.push(money(mine) + ' court fees (' + Math.round(mh * 10) / 10 + ' h x $' + fee + (p.peakFee ? ', outside its free hours' : '') + ')');
       else if (p.dues) bits.push('no court fees');
       if (kids) bits.push(money(kidCost) + (p.family ? ' Family Plan court fees for ' : ' Drop-In fees for ') + kids + (kids > 1 ? ' children' : ' child'));
       if (p.note) bits.push(p.note);

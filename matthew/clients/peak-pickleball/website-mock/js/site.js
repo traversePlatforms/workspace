@@ -36,18 +36,22 @@
   }
 
   // 11 Dec 2026: utility bar shows today's hours (Colorado time) from the hours in the footer, plus open or closed right now.
-  // No JS: it keeps "Open 7 days a week". Holiday hours are not known yet (Tyler), so this follows the normal week.
+  // No JS: it keeps "Open 7 days a week".
+  // 14 Dec 2026 (Tyler): Mon-Sat 7am-9pm, Sunday 7am-8pm (data-sunday). Holidays: 24 Dec open until 1pm, 25 Dec closed, 1 Jan regular hours.
+  // 31 Dec is not answered yet, so it follows the normal week.
+  var HOLIDAYS = { "12-24": "7:00am-1:00pm", "12-25": "closed" };
   var uh = document.getElementById("util-hours");
   if (uh && window.Intl) {
     try {
-      var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date());
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", weekday: "short", month: "2-digit", day: "2-digit", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date());
       var get = function (t) { for (var i = 0; i < parts.length; i++) if (parts[i].type === t) return parts[i].value; return ""; };
-      var wd = get("weekday"), weekend = wd === "Sat" || wd === "Sun";
-      var span = weekend ? uh.getAttribute("data-weekend") : uh.getAttribute("data-weekday");
+      var wd = get("weekday"), hol = HOLIDAYS[get("month") + "-" + get("day")];
+      var span = hol || (wd === "Sun" ? uh.getAttribute("data-sunday") : uh.getAttribute("data-weekday"));
+      var txt = uh.querySelector("span");
       var toMin = function (t) { var m = /(\d+):(\d+)(am|pm)/.exec(t); if (!m) return null; var h = +m[1] % 12 + (m[3] === "pm" ? 12 : 0); return h * 60 + +m[2]; };
       var se = span.split("-"), a = toMin(se[0]), z = toMin(se[1]), now = (+get("hour") % 24) * 60 + +get("minute");
-      var txt = uh.querySelector("span");
-      txt.innerHTML = "Open today <b>" + span.replace("-", "&ndash;") + "</b>" + (a !== null && z !== null ? (now >= a && now < z ? " <span class=\"open-now\">Open now</span>" : " <span class=\"closed-now\">Closed now</span>") : "");
+      if (span === "closed") txt.innerHTML = "<b>Closed today</b> for Christmas";
+      else txt.innerHTML = (hol ? "Holiday hours today " : "Open today ") + "<b>" + span.replace("-", "&ndash;") + "</b>" + (a !== null && z !== null ? (now >= a && now < z ? " <span class=\"open-now\">Open now</span>" : " <span class=\"closed-now\">Closed now</span>") : "");
     } catch (e) {}
   }
 
@@ -129,5 +133,20 @@
       if (on) { n++; if (!still) { void p.offsetWidth; p.style.animationDelay = (n - 1) * 0.06 + "s"; p.classList.add("pop-in"); } }
     });
     if (note) { note.hidden = show === "all"; note.textContent = n + (n === 1 ? " plan" : " plans") + " shown. Choose All plans to see every one."; }
+  });
+})();
+
+/* 14 Dec 2026 (Tyler): Monthly / Annual price toggle on Memberships. Without script the toggle stays hidden and monthly prices show.
+   Annual is offered on Unlimited and Platinum only (2026 membership guide); other cards say "Billed monthly only". */
+(function () {
+  var bar = document.querySelector(".bill-toggle"), cards = document.getElementById("plan-cards"), note = document.getElementById("bill-note");
+  if (!bar || !cards) return;
+  bar.hidden = false;
+  bar.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-bill]"); if (!b) return;
+    var mode = b.getAttribute("data-bill");
+    Array.prototype.forEach.call(bar.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    cards.setAttribute("data-billing", mode);
+    if (note) note.textContent = mode === "annual" ? "Showing yearly prices: pay a year up front and save 5% on Unlimited or Platinum dues." : "Showing monthly prices.";
   });
 })();
