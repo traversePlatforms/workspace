@@ -10,7 +10,7 @@
                     giving it; default: the page's application-name or title), fonts (the fonts' folder; default /jv-help-5e1c2a/fonts/),
                     chips (quick buttons: an array, or a function of {role, mode, brief} giving one; each 'text' sends it, {label, send} sends
                     send, {label, fill} puts fill in the box to finish), brief (the sign-in brief: an action name for call(), or a function
-                    giving a Promise of {lines: [...], tag, role, mode}) })
+                    giving a Promise of {lines: [...], tag, role, mode}), memory (false: no "remembers your earlier chats" line; 15 Dec 2026) })
    Server side: the app's actions jvlist / jvsend / jvclose / jvfile (shared/jv-chat/jv-lib.php). Opens itself on #jarvis or #jarvis/<id>.
    The host keeps .js files cached for a year: the Posts deploy and the Emails page stamp this file's address themselves; the Peak pages and the
    Hiring desk load it as jv-chat.js?v=<date>, so bump that date in their index.html files whenever this file changes. */
@@ -370,6 +370,7 @@
         var bb = q('div', 'jvmsg them'), bl = q('div', 'jvbrief'); bb.appendChild(q('div', 'jvwho', 'For you today'));
         HC.brief.lines.forEach(function (x) { bl.appendChild(q('div', 'jvbl', x)); }); bb.appendChild(bl); body.appendChild(bb);
       }
+      if (!t && O.memory !== false) body.appendChild(q('div', 'jvnote', 'J.A.R.V.I.S. remembers your earlier chats in this app.'));   /* 15 Dec 2026: memory (shared/jv-chat/jv-history.php) */
       if (!t && ch.length) { var cb = q('div', 'jvchips jvchipsb'); cb.setAttribute('role', 'group'); cb.setAttribute('aria-label', 'Quick questions'); chipsInto(cb, ch); body.appendChild(cb); }
       crow.textContent = ''; crow.hidden = !t || !ch.length; if (t && ch.length) chipsInto(crow, ch);
       if (t) {

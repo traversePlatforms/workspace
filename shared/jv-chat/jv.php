@@ -12,6 +12,8 @@
  *   php jv.php <peak|posts> transcript <id> <a....webm> [--failed] < text
  *   php jv.php <peak|posts> attach <id> <name.pdf> < file.pdf
  *   php jv.php <peak|posts> final-since <id> <unix time>     exit 0 when a final reply was written since then
+ *   php jv.php <app> history <id>      the writer's own earlier conversations in this app and company, as the prompt section the watcher adds
+ *        (2026-12-15, jv-history.php beside this file: whose, which, the limits); prints nothing when there are none. Read only.
  *   php jv.php posts guide <id> | posts build <id> plan|uploads|upload|drive|drivephoto|create   the brand guide (2026-12-11; below)
  *   php jv.php posts act <id> list [client] | show <post> | edit <post> <fb|ig|li|li_comment> < text | date <post> <YYYY-MM-DD> <HH:MM>
  *        | undate <post> | photo <post> <p....jpg> [index]
@@ -85,6 +87,11 @@ switch ($cmd) {
     case 'transcript': { $r = jvTranscript($a3, $a4, (string) stream_get_contents(STDIN), in_array('--failed', $argv, true)); if (isset($r['error'])) jvDie($r['error']); echo "transcript saved: $a4\n"; exit(0); }
     case 'attach': { $r = jvAttach($a3, $a4, (string) stream_get_contents(STDIN)); if (isset($r['error'])) jvDie($r['error']); echo $r['name'], ' ', $r['size'], "\n"; exit(0); }
     case 'final-since': exit(jvFinalSince($a3, (int) $a4) ? 0 : 1);
+    case 'history': {   /* 2026-12-15: the writer's own earlier conversations in this app (and company), for the session's prompt; read only */
+        if (!preg_match(JV_TID, $a3)) jvDie('history <ticket id>');
+        require_once __DIR__ . '/jv-history.php';
+        echo jvhHistory(jvAll(true), $a3, $app, in_array($app, ['posts', 'emails'], true) ? fn(array $t) => jvTicketApp($t) : null, jvNow(), jvTz()); exit(0);
+    }
     case 'look': case 'tool': break;
     case 'act': if ($app === 'posts') break; jvDie('act: the post calendar only (the other apps: tool)');
     case 'build': case 'guide': if ($app === 'posts') break; jvDie($cmd . ': the post calendar only');

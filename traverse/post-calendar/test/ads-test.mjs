@@ -68,6 +68,7 @@ const T = mkdtempSync(join(tmpdir(), 'pcads-')); const SITE = join(T, 'site');
 cpSync(join(ROOT, 'server'), join(SITE, 'post-calendar-tools'), { recursive: true });
 cpSync(join(REPO, 'shared', 'jv-chat', 'jv-lib.php'), join(SITE, 'post-calendar-tools', 'jv-lib.php'));
 mkdirSync(join(SITE, 'jv-tools')); cpSync(join(REPO, 'shared', 'jv-chat', 'jv.php'), join(SITE, 'jv-tools', 'jv.php'));
+cpSync(join(REPO, 'shared', 'jv-chat', 'jv-history.php'), join(SITE, 'jv-tools', 'jv-history.php'));   /* 15 Dec: J.A.R.V.I.S. memory (below) */
 const pch = (c) => createHash('sha256').update('postcal|' + c).digest('hex');
 const now = Math.floor(Date.now() / 1000);
 const CODES = { matthew: '11111111', cammie: '22222222', viewer: '33333333', drafter: '44444444', editor: '55555555', check: '66666666', other: '77777777' };
@@ -242,6 +243,27 @@ try {
   /* history */
   const ev = readFileSync(join(SITE, INST.peak.data, 'events.log'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.t === 'ad');
   ok(ev.some((e) => /refused: adstart/.test(e.what) && e.by === 'Cammie Test') && ev.some((e) => /Monthly cap/.test(e.what) && e.said === 'raise it for January'), 'the history keeps refusals and the cap change with his words');
+
+  /* ---- J.A.R.V.I.S. memory (15 Dec 2026, shared/jv-chat/jv-history.php): the writer's own earlier chats, this calendar only; and while
+     Matthew looks through Cammie's eyes the chat is refused, so nothing is ever recorded as hers and his history stays his own ---- */
+  {
+    const send = async (who, text, co = 'peak', hdr = {}) => call(who, 'jvsend', { text }, '', co, hdr);
+    const hist = (id) => spawnSync('php', [join(SITE, 'jv-tools', 'jv.php'), 'posts', 'history', id], { env: { ...env, JV_SITE: SITE }, encoding: 'utf8' });
+    const c1 = await send('cammie', 'MEMO-C1 the spring open play post for Friday');
+    const c2 = await send('home', 'MEMO-C2 from the Peak home: move the ladder post to Monday');
+    const va = await send('matthew', 'MEMO-VA typed while looking through her eyes', 'peak', { 'X-View-As': 'Cammie Test' });
+    ok(c1.ok && c2.ok && va._status === 409, 'memory: Cammie writes twice (her account and her Peak home tile); the chat is refused while Matthew looks through her eyes');
+    const m1 = await send('matthew', 'MEMO-M1 Matthew in Peak\'s calendar');
+    jar['m-sixfold'] = null; await call('m-sixfold', 'signin', { code: CODES.matthew }, '', 'sixfold');
+    const m2 = await send('m-sixfold', 'MEMO-M2 Matthew in Sixfold\'s calendar', 'sixfold');
+    const c3 = await send('cammie', 'MEMO-C3 which post did we talk about?');
+    const hc = hist(c3.ticket.id), hm = hist((await send('matthew', 'MEMO-M3 and mine?')).ticket.id);
+    ok(hc.status === 0 && /^## Your earlier conversations with Cammie Test/m.test(hc.stdout) && hc.stdout.includes('MEMO-C1') && hc.stdout.includes('MEMO-C2'), 'memory: Cammie\'s new chat gets both of her earlier ones (account and home tile are one person)');
+    ok(hc.stdout.indexOf('MEMO-C2') < hc.stdout.indexOf('MEMO-C1'), 'memory: newest first');
+    ok(!/MEMO-(VA|M1|M2|M3)/.test(hc.stdout) && !hc.stdout.includes('MEMO-C3'), 'memory: none of Matthew\'s, nothing typed while looking through her eyes, not the conversation itself');
+    ok(hm.stdout.includes('MEMO-M1') && !hm.stdout.includes('MEMO-M2') && !/MEMO-C\d/.test(hm.stdout) && /with Matthew\n/.test(hm.stdout), 'memory: Matthew gets his own in this calendar only: not Sixfold\'s, not Cammie\'s');
+    ok(m1.ok && m2.ok, 'memory: (Matthew\'s messages were recorded)');
+  }
 } finally { php.kill(); graph.close(); }
 console.log(`\n${pass} passed, ${fail} failed  (throwaway site: ${T})`);
 process.exit(fail ? 1 : 0);

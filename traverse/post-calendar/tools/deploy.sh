@@ -23,7 +23,7 @@ cp "$PC/app/manifest.json" "$PC/app/icon-192.png" "$PC/app/icon-512.png" "$PC/ap
 cp "$PC/howto/posts-how-to.pdf" "$D/tools/how-to-use.pdf"   # 12 Dec 2026: the how-to, beside public_html; api/cal.php?action=howto serves it to a signed-in person
 cp "$PC/app/api/cal.php" "$PC/app/api/linkedin-oauth.php" "$D/public/api/"; cp "$PC/app/media/.htaccess" "$D/public/media/"
 cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$PC/server/onboard.php" "$PC/server/onboard-api.php" "$PC/server/newsletter.php" "$PC/server/nl-bridge.php" "$PC/server/ads.php" "$D/tools/"   # + newsletters (2026-12-12)
-mkdir -p "$D/jvtools"; cp "$REPO/shared/jv-chat/jv.php" "$REPO/shared/jv-chat/jv-look.php" "$D/jvtools/"   # 2026-12-11: jv-tools/ (jv.php posts build|guide); deploy-desk.sh sends the same files
+mkdir -p "$D/jvtools"; cp "$REPO/shared/jv-chat/jv.php" "$REPO/shared/jv-chat/jv-look.php" "$REPO/shared/jv-chat/jv-history.php" "$D/jvtools/"   # 2026-12-11: jv-tools/ (jv.php posts build|guide; 15 Dec: jv-history.php, memory); deploy-desk.sh sends the same files
 cp "$REPO/shared/jv-chat/jv-lib.php" "$D/tools/"   # the chat code cal.php and jv-tools/jv.php load (2026-11-21)
 norm() { tr -d '*' | awk '{print $1, $2}' | LC_ALL=C sort -k2; }   # "hash path", whatever md5sum's flavour
 ( cd "$D/public" && find . -type f | sed 's#^\./##' | xargs md5sum ) | norm > "$D/public.md5"
@@ -51,4 +51,4 @@ for PUBP in $PUBS; do
   "${SG[@]}" "php -l $SITE/public_html/$PUBP/api/cal.php && php -l $SITE/public_html/$PUBP/api/linkedin-oauth.php" < /dev/null
 done
 [ $ok = 1 ] && echo "uploaded: $(wc -l < "$D/public.md5") page files to each of $PUBS, $(wc -l < "$D/tools.md5") tool files, md5 match"
-"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php && php -l $SITE/post-calendar-tools/onboard.php && php -l $SITE/post-calendar-tools/onboard-api.php && php -l $SITE/post-calendar-tools/newsletter.php && php -l $SITE/post-calendar-tools/nl-bridge.php && php -l $SITE/post-calendar-tools/ads.php && php -l $SITE/jv-tools/jv.php" < /dev/null
+"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php && php -l $SITE/post-calendar-tools/onboard.php && php -l $SITE/post-calendar-tools/onboard-api.php && php -l $SITE/post-calendar-tools/newsletter.php && php -l $SITE/post-calendar-tools/nl-bridge.php && php -l $SITE/post-calendar-tools/ads.php && php -l $SITE/jv-tools/jv.php && php -l $SITE/jv-tools/jv-history.php" < /dev/null

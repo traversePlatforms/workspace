@@ -30,6 +30,10 @@
 # ⚑ CONFINED SESSIONS (12 Dec 2026 access review): only Matthew's own conversations get a working session; everyone else gets a confined
 # one (session_kind, confine_cmd: --restricted, a tools list, Bash only for its one wrapper, dontAsk, no memory, no ~/main, no ~/.ssh).
 #   bash help-watch-cloud.sh --peek          the next ticket in each queue, what it would do (reads only)
+# ⚑ MEMORY (15 Dec 2026, Matthew: "jarvis retains the conversations with people so it remembers what people says"): history_of adds the
+# writer's OWN earlier conversations in the same app and company ("Your earlier conversations with <name>") to every session's prompt but
+# the brand guide build and Matthew's own desk (jarvis: his working session has his memory). The server decides whose and how much
+# (jv.php <app> history, sixfold-tools/help-history.php; the rules and limits in shared/jv-chat/jv-history.php). JARVIS_HISTORY=0: off.
 #   bash help-watch-cloud.sh --test-ticket <file.json> [--run]    practice dry run from a ticket JSON (no server)
 #   bash help-watch-cloud.sh --transcribe <file>
 # Tests against stand-ins (no live server, no Claude): bash ~/jarvis/ops/cloud-test.sh (traverse/ops/tests/cloud-test.sh).
@@ -104,11 +108,14 @@ allowed() {   # allowed '<command>' [mode]: 0 = this script may send it in that 
   [[ "$c" =~ ^"$JV"\ ([a-z]+)\ transcript\ $TID\ $RX_AUD(\ --failed)?$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$JV"\ ([a-z]+)\ final-since\ $TID\ [0-9]{10}$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$JV"\ posts\ guide\ $TID(\ helpers)?$ ]] && app_ok posts && return 0   # 11 Dec: the brand guide (read only)
+  [[ "$c" =~ ^"$JV"\ ([a-z]+)\ history\ $TID$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0   # 15 Dec: the writer's own earlier chats (read only)
   [[ "$c" =~ ^cat\ \'$RX_APPDIR/$TID/($RX_AUD|$PHO)\'$ ]] && return 0
   [[ "$c" =~ ^grep\ \'\"id\":\"$TID\"\'\ "$SITE"/(c-[a-z0-9-]{1,40})-data/rounds/help\.log$ ]] && inst_ok "${BASH_REMATCH[1]}" && return 0   # an install's final-reply check (21 Nov)
   # live only: take, reply (the watcher's own notes and the install's answers), transcripts, the final-reply check, a ticket's own files
   [[ "$c" =~ ^"$TOOLS"help-next\.php$ ]] && return 0
   [[ "$c" =~ ^"$TOOLS"help-next\.php\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[1]}" && return 0
+  [[ "$c" =~ ^"$TOOLS"help-history\.php\ $TID$ ]] && return 0   # 15 Dec: the writer's own earlier chats, Sixfold (read only)
+  [[ "$c" =~ ^"$TOOLS"help-history\.php\ $TID\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ (answered|matthew)$ ]] && return 0
   [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ answered\ refresh$ ]] && return 0   # 12 Dec: the staff session changed something (jv-sixfold.sh)
   [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ (answered|matthew)\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[2]}" && return 0
@@ -442,6 +449,22 @@ only_matthew() {   # 1 when every person-written message is Matthew's (review 11
   # include others). Sixfold and the installs: the app refuses a second account with his name (acctTaken, acctNameReserved).
   printf '%s' "$1" | jq -r '(.app // "") as $a | [.conversation[] | select((.from // "" | ascii_downcase | test("^(claude|j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?)$")) | not)] | if length > 0 and all(.from == "Matthew Sharpe" and (if ($a == "hire" or $a == "emails") then (.role // "") == "owner" elif ($a == "peak" or $a == "posts") then (.role // "") == "admin" else true end)) then 1 else 0 end' 2>/dev/null || echo 0
 }
+# history_of <queue> <ticket id>: the writer's own earlier conversations in this app (15 Dec 2026, MEMORY above), as a prompt section with
+# two blank lines before it, or nothing (none, more than one writer, the server not answering, or JARVIS_HISTORY=0). Read only.
+history_of() {
+  [ "${JARVIS_HISTORY:-1}" = 1 ] || return 0
+  local Q="$1" ID="$2" H
+  [[ "$ID" =~ ^$TID$ ]] || return 0
+  case "$Q" in
+    staff) H=$(srv "${TOOLS}help-history.php $ID" < /dev/null 2>>"$LOG");;
+    c-*) inst_ok "$Q" || return 0; H=$(srv "${TOOLS}help-history.php $ID --install=$Q" < /dev/null 2>>"$LOG");;
+    *) app_ok "$Q" || return 0; H=$(srv "$JV $Q history $ID" < /dev/null 2>>"$LOG");;
+  esac || return 0
+  [ -n "$(printf '%s' "$H" | tr -d '[:space:]')" ] || return 0
+  printf '%s' "$H" | grep -q '^## Your earlier conversations with ' || return 0
+  log "$Q $ID: memory: $(printf '%s' "$H" | grep -c '^### ') earlier conversation(s), $(printf '%s' "$H" | wc -c) bytes"
+  printf '\n\n%s' "$(printf '%s' "$H" | head -c 40000)"
+}
 # session_kind <queue> <ticket JSON>: which session a ticket gets. Only Matthew's own conversations get a working session; everyone else
 # gets a confined one (12 Dec 2026 access review, "Jen = admin minus his data"; non-Matthew never sends, approves or pays):
 #   working  his own (staff, jarvis, peak, posts, emails, hire, installs in FULL): the full session, as before
@@ -539,7 +562,7 @@ one_ticket() {   # one_ticket <staff|jarvis>
 Thread (JSON from the server):
 $T"
   else
-    PROMPT="A new message in the Sixfold app's J.A.R.V.I.S. chat. Handle it now under the rules in traverse/ops/help-desk-prompt.md and traverse/ops/jarvis-cloud-prompt.md (appended to your instructions), and reply with traverse/ops/help-reply.sh.
+    PROMPT="A new message in the Sixfold app's J.A.R.V.I.S. chat. Handle it now under the rules in traverse/ops/help-desk-prompt.md and traverse/ops/jarvis-cloud-prompt.md (appended to your instructions), and reply with traverse/ops/help-reply.sh.$(history_of staff "$ID")
 
 Ticket (JSON from the server):
 $T"
@@ -642,7 +665,9 @@ install_session() {   # install_session <c-slug> <ticket> <id> <voice notes> <pr
 - $(basename "$p")"; done
   SF="$ST/inst/$HI/$ID.sys.md"; { cat "$PF"; echo; confine_note install; } > "$SF"
   CONV=$(NAMES=1 conversation "$T" "$ID")
-  PR="The chat so far (answer the last message):
+  PR="A new message in $(app_name "$HI")'s J.A.R.V.I.S. chat.$(history_of "$HI" "$ID")
+
+The chat so far (answer the last message):
 
 $CONV"
   [ -n "$PICS" ] && PR="$PR
@@ -843,7 +868,7 @@ staff_session() {   # staff_session <ticket> <id> <voice notes>: the Sixfold app
   { cat "$WS/traverse/ops/help-desk-prompt.md" 2>/dev/null; [ -f "$LF" ] && { echo; tail -n 150 "$LF"; }; echo; confine_note staff "$WS/traverse/app" "${NM:-nobody: more than one person wrote here, so answer only}"; } > "$SF"
   PR="A new message in the Sixfold app's J.A.R.V.I.S. chat. Answer it under the rules in your instructions (the confined section last wins).
 
-The person writing: ${NM:-more than one person wrote in this conversation, so the tool acts for no one: answer only, changes go to Matthew} ($(printf '%s' "$T" | jq -r '[.conversation[] | select(.role != null) | .role] | last // ""'))
+The person writing: ${NM:-more than one person wrote in this conversation, so the tool acts for no one: answer only, changes go to Matthew} ($(printf '%s' "$T" | jq -r '[.conversation[] | select(.role != null) | .role] | last // ""'))$(history_of staff "$ID")
 
 Ticket (JSON from the server):
 $T"
@@ -875,7 +900,7 @@ desk_session() {   # desk_session <ticket> <id> <prompt file> <voice notes>: Pea
   SF="$ST/jvdesk/$ID.sys.md"; LF=$(app_learned peak)
   { cat "$PF"; [ -n "$LF" ] && [ -f "$LF" ] && { echo; tail -n 80 "$LF"; }; echo; confine_note desk "$WS/matthew/peak-pickleball-sponsorship/app" "$NM"; } > "$SF"
   CONV=$(NAMES=1 conversation "$T" "$ID")
-  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"')
+  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"')$(history_of peak "$ID")
 
 The chat so far (answer the last message):
 
@@ -939,7 +964,7 @@ one_app() {
   bash traverse/ops/jv-reply.sh $Q $ID <answered|working|matthew> [refresh] [--pdf <file.pdf>] <<'EOF'
   ...
   EOF
-Never help-reply.sh or jarvis-reply.sh for this chat.
+Never help-reply.sh or jarvis-reply.sh for this chat.$(history_of "$Q" "$ID")
 
 Ticket (JSON from the server):
 $T"
@@ -1009,7 +1034,7 @@ EOF
   CONV=$(NAMES=1 conversation "$T" "$ID"); IN=$(printf '%s' "$T" | jq -r '.in // ""')
   INAPP=""; [ -n "$IN" ] && INAPP=", in $IN's app"   # 11 Dec: an apostrophe inside \${IN:+...} broke bash 5.2's parse and crashed the watcher
   PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"'), MODE $MD$INAPP
-Where they were: $(printf '%s' "$T" | jq -c '.ctx // {}')
+Where they were: $(printf '%s' "$T" | jq -c '.ctx // {}')$(history_of "$Q" "$ID")
 
 The chat so far (answer the last message):
 
@@ -1074,7 +1099,7 @@ case "\$1" in edit|date|undate|photo|create|restore) [ "\$RC" = 0 ] && touch cha
 exit \$RC
 EOF
   CONV=$(NAMES=1 conversation "$T" "$ID")
-  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.by) (\(.role // ""))"')
+  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.by) (\(.role // ""))"')$(history_of posts "$ID")
 
 The chat so far (answer the last message):
 
@@ -1295,7 +1320,9 @@ guard_test() {
     "$JV peak reply $X working" "$JV peak act $X list" "$JV posts act $X edit p0123456789 fb" "$JV other next" "$JV peak attach $X x.pdf" "$JV posts reply $X answered extra"
     "$JV peak next; id" "$JV peak count && id" "cat '$KD/../desk.sqlite'" "cat '/home/x/www/traverseplatforms.com/peak-desk-data/accounts.json'" "cat '$KD/$X/x.pdf'"
     "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-other-co-data/rounds/help.log" "$JV peak final-since $X 1 ; id"   # + the apps (21 Nov)
-    "$JV emails look $X" "$JV hire tool $X qrnew" "$JV peak tool $X qrnew" "$JV emails reply $X working" "cat '/home/x/www/traverseplatforms.com/hiring-data/hire.sqlite'" "cat '$ED/../help.log'")   # 9 Dec: look/tool are the session's (sg.sh), never the watcher's
+    "$JV emails look $X" "$JV hire tool $X qrnew" "$JV peak tool $X qrnew" "$JV emails reply $X working" "cat '/home/x/www/traverseplatforms.com/hiring-data/hire.sqlite'" "cat '$ED/../help.log'"   # 9 Dec: look/tool are the session's (sg.sh), never the watcher's
+    "$JV peak history" "$JV peak history $X extra" "$JV other history $X" "$JV peak history h2026" "$JV peak history $X; id" "${TOOLS}help-history.php" "${TOOLS}help-history.php $X --install=c-other-co"
+    "${TOOLS}help-history.php $X extra" "${TOOLS}help-history.php $X --practice" "${TOOLS}help-history.php $X | head")   # 15 Dec: memory, the one ticket only
   # allowed in shadow (and live): looking only, and the practice copy
   local -a SHADOW=("${TOOLS}help-next.php --peek" "${TOOLS}help-next.php --peek --install=c-houston-lawn-test" "$JD next --peek" "$JD count" "$BEATCMD" "$JSTREAM" "$LAPCMD"
     "${TOOLS}help-next.php --practice" "${TOOLS}help-next.php --peek --practice" "${TOOLS}help-reply.php $X answered --practice"
@@ -1307,7 +1334,8 @@ guard_test() {
     "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/sixfold-data/rounds/help.log" "cat '$LD/$X/$A'" "cat '$LD/$X/$P'" "cat '$DD/$X/$P'" "cat '$HD/$X/$A'"
     "$JV peak next" "$JV posts next" "$JV peak reply $X matthew" "$JV posts reply $X answered refresh" "$JV posts reply $X answered" "$JV peak transcript $X $A" "$JV posts transcript $X $A --failed"
     "$JV peak final-since $X 1763500000" "cat '$KD/$X/$P'" "cat '$OD/$X/$A'" "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-houston-lawn-test-data/rounds/help.log"
-    "$JV emails next" "$JV hire reply $X matthew" "$JV emails transcript $X $A" "$JV hire final-since $X 1763500000" "cat '$ED/$X/$P'" "cat '$HRD/$X/$A'")   # 9 Dec
+    "$JV emails next" "$JV hire reply $X matthew" "$JV emails transcript $X $A" "$JV hire final-since $X 1763500000" "cat '$ED/$X/$P'" "cat '$HRD/$X/$A'"   # 9 Dec
+    "$JV peak history $X" "$JV posts history $X" "$JV emails history $X" "$JV hire history $X" "${TOOLS}help-history.php $X" "${TOOLS}help-history.php $X --install=c-houston-lawn-test")   # 15 Dec: memory
   for m in practice shadow live off; do
     for c in "${NEVER[@]}"; do if allowed "$c" "$m"; then echo "FAIL ($m let through): $(printf '%s' "$c" | tr '\n' ' ')"; ok=1; else echo "PASS ($m) refused: $(printf '%s' "$c" | tr '\n' ' ' | cut -c1-110)"; fi; done
   done

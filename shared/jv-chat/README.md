@@ -105,3 +105,23 @@ Matthew: staff go to J.A.R.V.I.S. first instead of him. Two mount options in `jv
   - Emails (`auto/api.php`): automations waiting for THEIR approval (where they can approve), blanks left (where they can edit or approve).
   - Hiring (`api/hire.php`): today's interviews at their locations, new applicants to process and people on the Call Hub list (callers and
     admins); counts only, never a name.
+
+## Memory (15 Dec 2026)
+Matthew: "can you make it so that jarvis retains the conversations with people so it remembers what people says so that they can reference
+stuff from previous conversations". Before each session the cloud watcher (`help-watch-cloud.sh`, `history_of`) asks the server for the
+writer's own earlier conversations and adds them to the prompt as "Your earlier conversations with <name>":
+`php jv-tools/jv.php <peak|posts|emails|hire> history <ticket>` and, for the Sixfold app and the client installs,
+`php sixfold-tools/help-history.php <ticket> [--install=c-<slug>]` (`traverse/ops/help-history.php`). Both use `jv-history.php`
+(deployed to `jv-tools/` beside `jv.php`), which holds the rules and the limits:
+- **Whose:** only conversations in which every message a person wrote is theirs (name; the Hiring desk's account id too; Matthew = the
+  app's owner role, as `only_matthew`). Never another person's, Matthew's included; a conversation with two writers gets none.
+- **Which:** this app and, in Posts and Emails (four companies, one log), this company only. Not the brand guide build. Newest first.
+- **Limits:** `JVH_CONVS` 15 conversations, `JVH_DAYS` 90 days, `JVH_CHARS` ~12,000 characters; a message of theirs up to 1,200, a reply
+  up to 700; over the limit, replies are cut to 160 first, then the oldest conversations go.
+- **Left out:** codes, keys, tokens and link query strings (`jvhScrub`); photos, voice notes and PDFs are listed, never their contents or
+  transcripts. Clear keeps a conversation under Earlier, so it is not a delete and the conversation stays in memory; no chat deletes one.
+- View-as never writes a chat message (every app refuses the chat under X-View-As), so the writer in the log is always the real person.
+- Not used: Matthew's own J.A.R.V.I.S. desk (his working session has his memory) and the brand guide build. `JARVIS_HISTORY=0` turns it off.
+- The chat's empty state says "J.A.R.V.I.S. remembers your earlier chats in this app." (`memory: false` in a mount hides it).
+- Tests: `bash shared/jv-chat/tests/jv-history-test.sh`, `traverse/post-calendar/test/ads-test.mjs` ("memory": Posts, view-as, the Peak
+  home handoff) and `traverse/ops/tests/cloud-test.sh` section 11e.

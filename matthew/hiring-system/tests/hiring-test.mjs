@@ -146,7 +146,7 @@ ok(A1.saved && A1.id, 'hand entry saved');
   ok(![c1, x1, i1].some((r) => /Brief Applicant|Test Applicant|@example|555-01/.test(JSON.stringify(r))), 'brief: counts only, never an applicant\'s name or details');
   ok(i1.ok && !/to process|Call Hub/.test((i1.lines || []).join(' ')), 'brief: an interviewer is not told about processing or calling (not its work)');
   ok((await cl.post('jvbrief', {})).status === 405, 'brief: GET only');
-  const pg = readFileSync(join(APP, 'index.html'), 'utf8'); ok(pg.includes("brief: 'jvbrief'") && pg.includes("'Where do things stand?', 'How does the Call Hub work?', 'How do I book an interview?'") && pg.includes('jv-chat.js?v=20261214b'), 'chips: the Hiring desk offers its quick buttons and the brief, and loads the new chat');
+  const pg = readFileSync(join(APP, 'index.html'), 'utf8'); ok(pg.includes("brief: 'jvbrief'") && pg.includes("'Where do things stand?', 'How does the Call Hub work?', 'How do I book an interview?'") && pg.includes('jv-chat.js?v=20261215m'), 'chips: the Hiring desk offers its quick buttons and the brief, and loads the new chat');
 }
 ok((await cl.get('applicant', { id: A1.id })).a.phone === '+13035550101', 'phone normalised to E.164');
 const d1 = await add(cl, { name: 'Someone Else', phone: '303.555.0101' });

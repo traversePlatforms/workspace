@@ -22,6 +22,8 @@ cat > "$W/stub-srv.sh" <<EOF
 #!/bin/bash
 C="\$*"; [ "\$1" = trav ] && { shift; C="\$*"; }; echo "\$C" >> "$W/srv/calls.log"; IN=\$(cat)
 case "\$C" in
+  *"jv.php "*" history "*|*"help-history.php "*) set -- \$C; HI=\$(echo "\$C" | grep -o 'h[0-9]\{14\}[0-9a-f]\{4\}' | head -1); Q=\$(echo "\$C" | sed -n 's/.*jv\.php \([a-z]*\) history.*/\1/p; s/.*help-history\.php [^ ]*\( --install=\(c-[a-z0-9-]*\)\)\{0,1\}\$/six\2/p')   # 15 Dec: memory
+    case "\$HI" in *ff99) : ;; *) printf '## Your earlier conversations with Someone\n\n### Mon 14 Dec 2026, 9:00 am\nSomeone: MEMO-%s-%s earlier words\n' "\$Q" "\$HI";; esac ;;
   *"help-next.php --peek --practice"*|*"help-next.php --practice"*) : ;;
   *"help-next.php --peek --install="*) : ;;
   *"help-next.php --install="*) [ -f "$W/srv/inst.json" ] && { cat "$W/srv/inst.json"; mv "$W/srv/inst.json" "$W/srv/inst.taken"; } ;;   # 12 Dec
@@ -52,7 +54,7 @@ cp "$W/stub-srv.sh" "$W/jarvis/bin/sg.sh"
 # the stand-in Claude: STUB=reply|edit|queue|none; the quick pass (--tools Read,Grep,Glob) says HANDOFF
 cat > "$W/stub-claude.sh" <<'EOF'
 #!/bin/bash
-P=$(cat); echo "$*" >> "$STUBLOG"; echo "JARVIS_CLOUD=${JARVIS_CLOUD:-} SG=${JARVIS_SG:-} MDS=${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >> "$STUBLOG"
+P=$(cat); printf '%s\n=====\n' "$P" >> "$STUBLOG.p"; echo "$*" >> "$STUBLOG"; echo "JARVIS_CLOUD=${JARVIS_CLOUD:-} SG=${JARVIS_SG:-} MDS=${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >> "$STUBLOG"
 case " $* " in *" --restricted --tools Read,Grep,Glob,Write,Bash "*) [ -f jv-sixfold.sh ] && {   # 12 Dec: the confined staff session (jv-sixfold.sh since the jen tool)
   if printf '%s' "$P" | grep -q "please mark"; then echo '{"id":"m1","status":"contacted"}' > b.json; bash jv-sixfold.sh leadstatus b.json >> "$STUBLOG" 2>&1; bash jv-sixfold.sh leadstatus b.json --yes >> "$STUBLOG" 2>&1
     printf 'STATUS: answered\n\nMarked contacted. Refresh the page to see it.\n'; exit 0; fi
@@ -229,6 +231,40 @@ echo "{\"id\":\"$HJ\",\"by\":\"Bryce Test\",\"conversation\":[{\"from\":\"Bryce 
 : > "$STUBLOG"; run live "L=0 c-houston-lawn-test=1"
 ok 'grep -q -- "-p --restricted --tools Read --strict-mcp-config --setting-sources project --permission-mode dontAsk" "$STUBLOG" && ! grep -q -- "--permission-mode auto" "$STUBLOG"' "the Houston install (FULL) for someone else: the read-only restricted session"
 ok 'grep -q "^$HJ matthew Passed it on" "$W/srv/staff-replies.log"' "and its hand-off reaches the install's chat"
+
+echo "--- 11e. memory (15 Dec): every session but the brand guide build and his desk gets the writer's own earlier chats (history_of)"
+: > "$W/srv/calls.log"; : > "$STUBLOG.p"
+echo "{\"id\":\"$PK\",\"app\":\"peak\",\"by\":\"Cai Test\",\"role\":\"seller\",\"conversation\":[{\"from\":\"Cai Test\",\"when\":\"x\",\"text\":\"what did we say yesterday\"}],\"photoDir\":\"$KD/$PK\",\"audioDir\":\"$KD/$PK\"}" > "$W/srv/peak.json"
+run live "L=0 peak=1"
+ok 'grep -qx "php \$HOME/www/traverseplatforms.com/jv-tools/jv.php peak history $PK" "$W/srv/calls.log"' "Peak (confined desk session): the watcher asks jv.php peak history for this ticket only"
+ok 'grep -q "^## Your earlier conversations with Someone" "$STUBLOG.p" && grep -q "MEMO-peak-$PK" "$STUBLOG.p"' "and the section is in that session's prompt"
+ok 'grep -q "peak $PK: memory: 1 earlier conversation" "$W/jarvis/state/help-watch.log"' "the watcher logs how much it added (no words)"
+staff "Jen McPherson" "which customer did I ask about"; : > "$STUBLOG.p"; run live "L=1"
+ok 'grep -q "help-history.php $STAFF$" "$W/srv/calls.log" && grep -q "MEMO-six-$STAFF" "$STUBLOG.p"' "Sixfold (confined staff session): help-history.php, in the prompt"
+echo "{\"id\":\"$HJ\",\"by\":\"Bryce Test\",\"conversation\":[{\"from\":\"Bryce Test\",\"role\":\"admin\",\"when\":\"x\",\"text\":\"same lead as before\"}],\"photoDir\":\"$HDIR/$HJ\",\"audioDir\":\"$HDIR/$HJ\"}" > "$W/srv/inst.json"
+: > "$STUBLOG.p"; run live "L=0 c-houston-lawn-test=1"
+ok 'grep -q "help-history.php $HJ --install=c-houston-lawn-test$" "$W/srv/calls.log" && grep -q "MEMO-sixc-houston-lawn-test-$HJ" "$STUBLOG.p"' "the Houston install: help-history.php --install, in the prompt"
+echo "{\"id\":\"$JP\",\"app\":\"posts\",\"by\":\"Jen McPherson\",\"role\":\"client\",\"conversation\":[{\"from\":\"Jen McPherson\",\"role\":\"client\",\"when\":\"x\",\"text\":\"the post from yesterday\"}],\"photoDir\":\"$OD/$JP\",\"audioDir\":\"$OD/$JP\"}" > "$W/srv/posts.json"
+: > "$STUBLOG.p"; run live "L=0 posts=1"
+ok 'grep -q "jv.php posts history $JP$" "$W/srv/calls.log" && grep -q "MEMO-posts-$JP" "$STUBLOG.p"' "the post calendar (restricted posts session): in the prompt"
+PM=h20261215120000ab01
+echo "{\"id\":\"$PM\",\"app\":\"posts\",\"by\":\"Matthew Sharpe\",\"role\":\"admin\",\"conversation\":[{\"from\":\"Matthew Sharpe\",\"role\":\"admin\",\"when\":\"x\",\"text\":\"same as last time\"}],\"photoDir\":\"$OD/$PM\",\"audioDir\":\"$OD/$PM\"}" > "$W/srv/posts.json"
+: > "$STUBLOG.p"; STUB=reply JARVIS_QUICK=0 run live "L=0 posts=1"
+ok 'grep -q "jv.php posts history $PM$" "$W/srv/calls.log" && grep -q "MEMO-posts-$PM" "$STUBLOG.p" && grep -q "jv-reply.sh posts $PM" "$STUBLOG.p"' "Matthew's own post calendar chat (working session): his own history too"
+PT=h20261215120100ab02; PN=h20261215120200ff99
+echo "{\"id\":\"$PT\",\"app\":\"posts\",\"by\":\"Cammie Test\",\"role\":\"viewer\",\"mode\":\"ask\",\"lastBy\":\"Cammie Test\",\"lastRole\":\"viewer\",\"conversation\":[{\"from\":\"Cammie Test\",\"role\":\"viewer\",\"mode\":\"ask\",\"when\":\"x\",\"text\":\"like last week\"}],\"photoDir\":\"$OD/$PT\",\"audioDir\":\"$OD/$PT\"}" > "$W/srv/posts.json"
+: > "$STUBLOG.p"; run live "L=0 posts=1"
+ok 'grep -q "jv.php posts history $PT$" "$W/srv/calls.log" && grep -q "MEMO-posts-$PT" "$STUBLOG.p"' "an ask-mode chat (tool session): in the prompt"
+sed "s/$PT/$PN/g" <<< "{\"id\":\"$PT\",\"app\":\"posts\",\"by\":\"Cammie Test\",\"role\":\"viewer\",\"mode\":\"ask\",\"lastBy\":\"Cammie Test\",\"conversation\":[{\"from\":\"Cammie Test\",\"role\":\"viewer\",\"mode\":\"ask\",\"when\":\"x\",\"text\":\"hi\"}],\"photoDir\":\"$OD/$PT\",\"audioDir\":\"$OD/$PT\"}" > "$W/srv/posts.json"
+: > "$STUBLOG.p"; run live "L=0 posts=1"
+ok '! grep -q "Your earlier conversations" "$STUBLOG.p" && grep -q "jv.php posts history $PN$" "$W/srv/calls.log"' "nothing to remember: no section"
+desk "$MINE" "Matthew Sharpe"; : > "$W/srv/calls.log"; JARVIS_QUICK=0 run live "L=0 J=1"
+ok '! grep -q "history" "$W/srv/calls.log"' "his own J.A.R.V.I.S. desk: no history call (his working session has his memory)"
+echo "{\"id\":\"$PK\",\"app\":\"peak\",\"by\":\"Cai Test\",\"role\":\"seller\",\"conversation\":[{\"from\":\"Cai Test\",\"when\":\"x\",\"text\":\"again\"}],\"photoDir\":\"$KD/$PK\",\"audioDir\":\"$KD/$PK\"}" > "$W/srv/peak.json"
+: > "$W/srv/calls.log"; : > "$STUBLOG.p"; JARVIS_HISTORY=0 run live "L=0 peak=1"
+ok '! grep -q "history" "$W/srv/calls.log" && ! grep -q "Your earlier conversations" "$STUBLOG.p"' "JARVIS_HISTORY=0: off"
+ok '! sed -n "/^build_session() {/,/^}/p" "$H" | grep -q history_of && grep -q "history_of" "$H"' "the brand guide build session never asks for history"
+rm -f "$W/srv/peak.json" "$W/srv/posts.json" "$W/srv/inst.json" "$W/srv/staff.json" "$W/srv/desk.json"
 
 echo "--- 11. beat"
 echo 1 > "$W/jarvis/state/ready"; ( JARVIS_MODE=shadow bash -c ". <(sed -n '1,/^# ---- test modes/p' '$H'); beat_loop \$\$" & BP=$!; sleep 3; kill $BP 2>/dev/null ) > /dev/null 2>&1
