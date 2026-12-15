@@ -69,6 +69,9 @@ BEATCMD='cat > $HOME/www/traverseplatforms.com/jarvis-cloud/beat.txt'
 LAPCMD='cat $HOME/www/traverseplatforms.com/jarvis-cloud/laptop.txt'   # the laptop's beat: "<unix time> <its HEAD>" every 5 min while it is on
 JSTREAM='cd $HOME/www/traverseplatforms.com/assistant-private && for i in $(seq 1 720); do php jvdesk.php count 2>/dev/null || echo x; sleep 5; done'
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL ANTHROPIC_MODEL CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_OAUTH_TOKEN
+# 15 Dec 2026: the one-year Claude sign-in (claude-year-token.sh) when Matthew has made it; else the normal sign-in, whose refresh ends on a
+# fixed date (20 Dec 2026 for the 22 Nov sign-in). The file is 0600 in ~/.ssh and never printed.
+[ -s "$HOME/.ssh/claude-oauth-token" ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat "$HOME/.ssh/claude-oauth-token")"
 TEST=0
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; [ "$TEST" != 0 ] && echo "  log: $*" >&2; return 0; }
 

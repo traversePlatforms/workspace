@@ -15,3 +15,4 @@ peak-design-render
 home-register
 peak-golive-watch
 peak-autolist
+claude-signin-check.timer  daily 09:05  traverse/ops/claude-year-token.sh check: alerts Matthew (needs you) when J.A.R.V.I.S.'s Claude sign-in has under 5 days left (15 Dec 2026)
