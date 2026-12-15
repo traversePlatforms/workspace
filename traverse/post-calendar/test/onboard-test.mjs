@@ -306,6 +306,17 @@ try {
       ok(await js(`document.querySelectorAll('#ob .obup').length===1`), tag + ': a photo uploaded and shown');
       ok(await js(`!!document.querySelector('#ob .obup.new')`), tag + ': the new photo animates in');
       await shot(tag + '-3a-upload-swirl');
+      /* 15 Dec (Cammie: "select multiple, hit Open, nothing happens"): several at once, one the page can't take: the good one goes in, the other is listed beside the box with why, and logged */
+      const heicF = join(T, 'IMG_0001.HEIC'); writeFileSync(heicF, Buffer.from('....ftypheic'));
+      chooser = null; await send('Runtime.evaluate', { expression: `document.querySelector('#obdrop-good').click()`, userGesture: true });
+      for (let i = 0; i < 40 && !chooser; i++) await sleep(50);
+      if (chooser) await send('DOM.setFileInputFiles', { files: [imgF, heicF], backendNodeId: chooser.backendNodeId });
+      for (let i = 0; i < 40 && (await js(`document.querySelectorAll('#ob .obup').length`)) < 2; i++) await sleep(150);
+      await sleep(300);
+      ok(await js(`document.querySelectorAll('#ob .obup').length===2`), tag + ': multi-pick: the good photo went in');
+      ok(await js(`(function(){var p=document.getElementById('obprog-good');return !!p&&p.classList.contains('oberr')&&/1 uploaded\\. 1 did not go in/.test(p.textContent)&&/IMG_0001\\.HEIC: an iPhone HEIC photo/.test(p.textContent)})()`), tag + ': multi-pick: the HEIC is listed beside the box with why');
+      ok(/upload held back on the page: IMG_0001\.HEIC/.test(readFileSync(join(SITE, INST.peak.data, 'events.log'), 'utf8')), tag + ': multi-pick: the held-back file is in the log');
+      await js(`(function(){var b=document.querySelectorAll('#ob .obup [data-del]');b[b.length-1].click()})()`); await sleep(600);
       await click(btn('Real people having fun')); await sleep(300);
       await shot(tag + '-3-upload');
       for (let g = 0; g < 10 && (await js(`document.getElementById('obh').textContent`)) !== 'Your recurring series and your events'; g++) { await click(btn('Next') + '||' + btn('Skip for now')); await sleep(150); }

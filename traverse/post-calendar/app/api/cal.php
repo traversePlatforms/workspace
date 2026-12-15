@@ -167,7 +167,7 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     out($x);
 }
 /* the brand guide interview (2026-12-11, post-calendar-tools/onboard-api.php): hidden behind the calendar's onboarding switch; Matthew's preview */
-if (in_array($action, ['obstate', 'obsave', 'obupload', 'obdel', 'obfile', 'obfinish'], true)) { require dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php')) . '/onboard-api.php'; }
+if (in_array($action, ['obstate', 'obsave', 'obupload', 'obupmiss', 'obdel', 'obfile', 'obfinish'], true)) { require dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php')) . '/onboard-api.php'; }
 if ($action === 'data') {
     $S = pcState(); $cid = (string) ($_GET['client'] ?? '');
     $vis = array_filter($S['clients'], fn($c) => inScope((string) $c['id']));   /* a client sign-in: its own clients only */

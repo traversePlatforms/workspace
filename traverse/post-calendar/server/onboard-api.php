@@ -4,6 +4,7 @@ declare(strict_types=1);
  *   GET  obstate [&preview=1]          what the page needs: the switch, the questions, the answers so far, the uploads, whether to open it now
  *   POST obsave {preview?, step, answers?, later?}
  *   POST obupload (multipart: preview?, kind good|bad, file)
+ *   POST obupmiss (multipart: preview?, kind, name, size, type, why)   15 Dec: a file the page held back, logged with the reason
  *   POST obdel {preview?, id}
  *   GET  obfile &id= [&thumb=1] [&preview=1]
  *   POST obfinish {preview?}            the guide and the plan; live and the first time: J.A.R.V.I.S.'s build conversation
@@ -56,11 +57,17 @@ switch ($action) {
     }
     case 'obupload': {
         $f = $_FILES['file'] ?? null;
-        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) fail(($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE || ($f['error'] ?? 0) === UPLOAD_ERR_FORM_SIZE ? 'That file is too big to send from here.' : 'The file did not arrive. Try again.');
+        /* 15 Dec: every upload that does not go in is logged with the reason (Cammie's "nothing happens" left no trace) */
+        $obMiss = function (string $why) use ($f, $ME, $obPreview) { pcEvent(['t' => 'brand', 'by' => $ME, 'what' => 'upload refused' . ($obPreview ? ' (preview)' : '') . ': ' . pcClean(basename((string) ($f['name'] ?? '?')), 80) . ', ' . round(((int) ($f['size'] ?? 0)) / 1048576, 1) . ' MB, ' . pcClean((string) ($f['type'] ?? ''), 40) . ': ' . $why]); };
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) { $why = ($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE || ($f['error'] ?? 0) === UPLOAD_ERR_FORM_SIZE ? 'That file is too big to send from here.' : 'The file did not arrive. Try again.'; $obMiss($why . ' (code ' . (int) ($f['error'] ?? -1) . ')'); fail($why); }
         $r = pcObStoreUpload($obPreview, (string) $f['tmp_name'], (string) ($f['name'] ?? ''), (string) ($_POST['kind'] ?? ''));
-        if (isset($r['error'])) fail($r['error'], 400);
+        if (isset($r['error'])) { $obMiss($r['error']); fail($r['error'], 400); }
         pcEvent(['t' => 'brand', 'by' => $ME, 'what' => 'uploaded ' . $r['type'] . ($obPreview ? ' (preview)' : '')]);
         out(['ok' => true, 'upload' => $r]);
+    }
+    case 'obupmiss': { /* 15 Dec: a file the page itself held back (too big, HEIC), logged so Matthew can see why */
+        pcEvent(['t' => 'brand', 'by' => $ME, 'what' => 'upload held back on the page' . ($obPreview ? ' (preview)' : '') . ': ' . pcClean(basename((string) ($_POST['name'] ?? '?')), 80) . ', ' . round(((int) ($_POST['size'] ?? 0)) / 1048576, 1) . ' MB, ' . pcClean((string) ($_POST['type'] ?? ''), 40) . ': ' . pcClean((string) ($_POST['why'] ?? ''), 160)]);
+        out(['ok' => true]);
     }
     case 'obdel': { if (!pcObDelUpload($obPreview, (string) ($body['id'] ?? ''))) fail('No such file.', 404); out(['ok' => true]); }
     case 'obfinish': {
