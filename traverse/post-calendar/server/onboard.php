@@ -135,10 +135,18 @@ function pcObIsHeif(string $path): bool {
     $h = (string) @file_get_contents($path, false, null, 0, 12);
     return strlen($h) >= 12 && substr($h, 4, 4) === 'ftyp' && in_array(substr($h, 8, 4), ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis'], true);
 }
-/** 15 Dec (Cammie's interview uploads): a HEIC photo turned into a JPEG with the server's heif-convert (or ImageMagick); '' when it cannot */
+/** 15 Dec (Cammie's interview uploads): a HEIC photo turned into a JPEG with the server's ffmpeg (heif-convert or ImageMagick after); '' when it cannot */
 function pcObHeifToJpeg(string $path): string {
     if (!function_exists('shell_exec')) return '';
     $base = (string) tempnam(sys_get_temp_dir(), 'obh'); @unlink($base); $out = $base . '.jpg';
+    /* ffmpeg first: the host's heif-convert has no HEIC decoder; ffmpeg 7.1+ joins an iPhone's 512 px tiles and turns it upright. One thread:
+       the host refuses the threads a tiled photo's dozens of decoders ask for ("Resource temporarily unavailable"). */
+    $ff = pcVideoTools()['ffmpeg'];
+    if ($ff !== '') {
+        @shell_exec(escapeshellarg($ff) . ' -hide_banner -v error -threads 1 -i ' . escapeshellarg($path) . ' -filter_threads 1 -frames:v 1 -q:v 2 -y ' . escapeshellarg($out) . ' 2>' . pcNull());
+        if (@filesize($out) > 0 && (int) (@getimagesize($out)[2] ?? 0) === IMAGETYPE_JPEG) return $out;
+        @unlink($out);
+    }
     foreach (['/usr/bin/heif-convert', '/bin/heif-convert', '/usr/local/bin/heif-convert'] as $b) if (@is_file($b)) {
         @shell_exec(escapeshellarg($b) . ' -q 92 ' . escapeshellarg($path) . ' ' . escapeshellarg($out) . ' 2>' . pcNull());
         if (@filesize($out) > 0) return $out;
