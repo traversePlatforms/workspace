@@ -1,0 +1,15 @@
+Fonts in this folder (the J.A.R.V.I.S. chat in every app, 14 Dec 2026; the same files as Matthew's own J.A.R.V.I.S., assistant/jarvis/fonts)
+
+All are licensed under the SIL Open Font License, Version 1.1, which allows
+use, embedding and self-hosting, including in commercial work. Taken from
+Google Fonts (latin subset, woff2), unmodified.
+
+  inter.woff2            Inter            Copyright The Inter Project Authors
+  jetbrains-mono.woff2   JetBrains Mono   Copyright The JetBrains Mono Project Authors
+  rajdhani-600.woff2     Rajdhani         Copyright Indian Type Foundry
+  rajdhani-700.woff2     Rajdhani         Copyright Indian Type Foundry
+
+The full licence text: https://openfontlicense.org/open-font-license-official-text/
+
+On the site: public_html/jv-help-5e1c2a/fonts/ (beside the chat's how-to PDF), one copy for every app on traverseplatforms.com.
+Upload: bash shared/jv-chat/fonts/upload.sh (backs up any live copy first, then checks md5).

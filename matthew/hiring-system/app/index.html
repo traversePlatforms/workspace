@@ -104,7 +104,7 @@ a.tv-home[hidden]{display:none!important}
 </head>
 <body>
 <div id="app"></div>
-<script src="jv-chat.js"></script>
+<script src="jv-chat.js?v=20261214"></script>
 <script>
 'use strict';
 const A = 'api/hire.php';
@@ -162,7 +162,7 @@ window.addEventListener('hashchange', () => { const hv = location.hash.slice(1);
 let jvOn = false;
 function jvMount() {
   if (jvOn || !window.JVChat || !S.me) return; jvOn = true;
-  JVChat.mount(JVChat.plain(A, { 'X-Hire': '1' }, { me: () => S.me.owner ? 'Matthew Sharpe' : S.me.name, seenKey: 'hire.jvSeen', dark: () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches),
+  JVChat.mount(JVChat.plain(A, { 'X-Hire': '1' }, { me: () => S.me.owner ? 'Matthew Sharpe' : S.me.name, seenKey: 'hire.jvSeen', app: 'Hiring desk', dark: () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches),
     greeting: S.me.owner ? 'J.A.R.V.I.S. at your service. What do you need on the Hiring desk?' : 'J.A.R.V.I.S. at your service. Ask me how anything on the Hiring desk works. Changes you want made I pass to Matthew.',
     ctx: () => ({ screen: S.view || '' }) }));
 }

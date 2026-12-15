@@ -278,7 +278,7 @@ main{padding-bottom:96px}
     var ask = viewer() || !!D.me.handoff;
     JVChat.mount({ call: function (a, b) { return api(a, b).catch(function (e) { return { ok: false, error: e.message }; }); },
       fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
-      me: function () { return D.me ? D.me.name : ''; }, seenKey: 'postcal.jvSeen', offsetPhone: 86,   /* 29 Nov: on a phone the button sat on the Save bar's Save button */
+      me: function () { return D.me ? D.me.name : ''; }, seenKey: 'postcal.jvSeen', offsetPhone: 86, app: 'Post calendar',   /* 29 Nov: on a phone the button sat on the Save bar's Save button */
       dark: function () { var t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)); },
       greeting: ask ? 'J.A.R.V.I.S. at your service. Ask me anything about these posts or the calendar. This sign-in is view only, so any change you want I pass to Matthew.'
         : 'J.A.R.V.I.S. at your service. Tell me which post and what to change, the words, the date or the photo, and I’ll see to it. Approving stays your tap.',

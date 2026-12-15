@@ -55,7 +55,7 @@ function hide() { on = false; if (drId) drClose(true); edClose(); peakFrame = nu
 let jvOn = false;
 function jvMount() {
   if (MERGED || jvOn || !window.JVChat) return; jvOn = true;
-  JVChat.mount(JVChat.plain('api.php', {'X-OB': '1'}, {me: () => 'Matthew Sharpe', seenKey: 'outbox.jvSeen',
+  JVChat.mount(JVChat.plain('api.php', {'X-OB': '1'}, {me: () => 'Matthew Sharpe', seenKey: 'outbox.jvSeen', app: () => document.title,
     dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
     greeting: 'J.A.R.V.I.S. at your service. Ask me about these emails, or tell me what you want changed.', ctx: () => ({screen: 'outbox' + (V && V.company ? '/' + V.company : '')})}));
 }

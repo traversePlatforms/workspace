@@ -2,56 +2,141 @@
    they can use to make changes that they need"). The Sixfold field app's chat (helpFab / helpChat in summit index.html) as one file both
    pages load: a round blue button on every screen, a chat window (full screen on a phone) with the latest conversation, photos (up to 4,
    shrunk to 1600 px JPEG here), one voice note a message (up to 2 minutes), PDFs and photos opened from a reply, Refresh now under a reply
-   that changed something, Earlier (past chats inside the chat), Clear (closes the conversation). J.A.R.V.I.S. stays blue in every look.
+   that changed something, Earlier (past chats inside the chat), Clear (closes the conversation). 14 Dec 2026: it looks like Matthew's own
+   J.A.R.V.I.S. in every app (always dark, his globe and wordmark), and closed it is his floating globe.
    Each app gives it its own calls:
      JVChat.mount({ call(action, body) -> Promise<json> (no body = GET), fileUrl(id, name), me() -> name, dark() -> bool, ctx() -> {...},
-                    seenKey, greeting, offsetPhone (px above the bottom on a phone) })
-   Server side: the app's actions jvlist / jvsend / jvclose / jvfile (shared/jv-chat/jv-lib.php). Opens itself on #jarvis or #jarvis/<id>. */
+                    seenKey, greeting, offsetPhone (px above the bottom on a phone), app (the app's own name for the status line, or a function
+                    giving it; default: the page's application-name or title), fonts (the fonts' folder; default /jv-help-5e1c2a/fonts/) })
+   Server side: the app's actions jvlist / jvsend / jvclose / jvfile (shared/jv-chat/jv-lib.php). Opens itself on #jarvis or #jarvis/<id>.
+   The host keeps .js files cached for a year: the Posts deploy and the Emails page stamp this file's address themselves; the Peak pages and the
+   Hiring desk load it as jv-chat.js?v=<date>, so bump that date in their index.html files whenever this file changes. */
 (function () {
   'use strict';
-  var NAME = 'J.A.R.V.I.S.', O = null, HC = { el: null, id: null, tick: null, voiceOff: null, dotTick: null };
+  var NAME = 'J.A.R.V.I.S.', O = null, HC = { el: null, id: null, tick: null, voiceOff: null, dotTick: null, news: false, tagT: null };
   var ST = { new: 'Waiting', working: 'Working on it', answered: 'Answered', matthew: 'With Matthew', closed: 'Closed' };
   function q(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  /* 14 Dec 2026 (Matthew: "Go with the same as mine look plus the floating globe launcher"): the look is his own J.A.R.V.I.S. (assistant/jarvis):
+     always dark whatever the app, his palette, Rajdhani wordmark, JetBrains Mono labels, Inter text, corner brackets, grid and scanlines, the
+     globe (an SVG copy of his canvas globe). Closed, it is the floating globe with a ripple ring, a green dot for news and a speech tag.
+     Fonts come from one shared folder on the site (FONTS); if they don't load, the system's fonts stand in. */
+  var FONTS = '/jv-help-5e1c2a/fonts/';
   function css() {
     if (document.getElementById('jvcss')) return;
     var s = document.createElement('style'); s.id = 'jvcss';
+    var F = (O && O.fonts) || FONTS, BR = 'linear-gradient(var(--jvc),var(--jvc))', BRS = [BR, BR, BR, BR, BR, BR, BR, BR].join(',');
     s.textContent = [
-      '.jvw{--jv:#1F5FAD;--on-jv:#fff;--jv-tint:#E6EEF9;--jvbg:var(--card,#fff);--jvsunk:var(--bg,#f4f5f6);--jvink:var(--ink,#1b1b1b);--jvline:var(--line,#dcdcdc);--jvsoft:var(--soft,#666)}',
-      '.jvw.jvdark{--jv:#7DB4EE;--on-jv:#0A1626;--jv-tint:#17263A}',
-      '.jvfab{position:fixed;right:18px;bottom:18px;z-index:900;width:56px;height:56px;border-radius:50%;border:0;background:var(--jv);color:var(--on-jv);box-shadow:0 6px 18px rgba(0,0,0,.3);display:grid;place-items:center;cursor:pointer}',
-      '.jvfab .jvdot{position:absolute;top:6px;right:6px;width:13px;height:13px;border-radius:50%;background:#E4703A;border:2px solid #fff}.jvchat-on .jvfab{display:none}',
-      '.jvchat{position:fixed;right:18px;bottom:18px;z-index:950;width:390px;height:min(620px,calc(100vh - 36px));display:flex;flex-direction:column;background:var(--jvbg);color:var(--jvink);border:1px solid var(--jvline);border-radius:18px;box-shadow:0 12px 36px rgba(0,0,0,.35);overflow:hidden;font:15px/1.45 var(--sans,system-ui,sans-serif)}',
-      '@media (max-width:760px){.jvchat{inset:0;width:auto;height:auto;border-radius:0;border:0}}',
-      '@media (pointer:coarse){.jvbtn{min-height:40px;padding:8px 13px}.jvbtn.jvx{width:40px;padding:8px 0}}',   /* 12 Dec: a thumb-sized Clear, Earlier and close on touch screens */
-      '.jvhd{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 14px;background:var(--jv);color:var(--on-jv);cursor:pointer}.jvttl{flex:1;font:800 16px var(--sans,system-ui,sans-serif);letter-spacing:.02em}',
-      '.jvbtn{background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:999px;padding:6px 10px;font:700 12.5px var(--sans,system-ui,sans-serif);cursor:pointer}.jvw.jvdark .jvbtn{background:rgba(0,0,0,.16)}.jvx{width:32px;padding:6px 0}',
-      '.jvbody{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--jvsunk)}',
-      '.jvmsg{max-width:86%;border-radius:16px;padding:8px 12px}.jvmsg.me{align-self:flex-end;background:var(--jv);color:var(--on-jv);border-bottom-right-radius:5px}',
-      '.jvmsg.them{align-self:flex-start;background:var(--jvbg);border:1px solid var(--jvline);border-bottom-left-radius:5px}.jvmsg.other{align-self:flex-end;background:var(--jv-tint);color:var(--jvink);border-bottom-right-radius:5px}',
-      '.jvwho{font-size:11px;font-weight:800;opacity:.75;margin-bottom:2px}.jvtxt{white-space:pre-wrap;font-size:14.5px;line-height:1.42;overflow-wrap:anywhere}.jvtime{font-size:10.5px;opacity:.65;margin-top:3px;text-align:right}',
-      '.jvlink{color:inherit;text-decoration:underline;overflow-wrap:anywhere}',
-      '.jvrefresh{margin-top:7px;border:0;border-radius:999px;padding:6px 12px;font:700 13px var(--sans,system-ui,sans-serif);background:var(--jv);color:var(--on-jv);cursor:pointer}',
-      '.jvfile{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--jvline);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.jvfile b{font-size:15px}.jvfile small{display:block;font-size:12.5px;opacity:.75}',
-      '.jvpics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.jvpics.one{grid-template-columns:1fr}.jvpic{padding:0;border:0;background:none;cursor:pointer;border-radius:10px;overflow:hidden}.jvpic img{display:block;width:100%;max-height:220px;object-fit:cover}',
-      '.jvvoice{margin-top:6px}.jvvoice audio{width:220px;max-width:100%;height:36px}.jvvlen,.jvtrans{font-size:12px;opacity:.8}',
-      '.jvwork,.jvnote{align-self:center;font-size:12.5px;color:var(--jvsoft);display:flex;align-items:center;gap:8px;padding:4px 10px;text-align:center}.jvnote{background:var(--jvbg);border:1px dashed var(--jvline);border-radius:999px}',
-      '.jvdots{width:28px;height:8px;background:radial-gradient(circle,var(--jvsoft) 3px,transparent 3.5px) 0 50%/9.3px 8px repeat-x;animation:jvd 1s steps(3) infinite}@keyframes jvd{from{width:10px}to{width:28px}}',
-      '.jvold{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:1px solid var(--jvline);border-radius:12px;background:var(--jvbg);color:inherit;cursor:pointer;font:inherit}.jvold:hover{border-color:var(--jv)}',
-      '.jvbar{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid var(--jvline);background:var(--jvbg)}',
-      '.jvbar textarea{flex:1;resize:none;box-sizing:border-box;height:42px;min-height:42px;margin:0;line-height:1.35;border:1px solid var(--jvline);border-radius:18px;padding:10px 13px;font:15px var(--sans,system-ui,sans-serif);max-height:140px;background:var(--jvsunk);color:var(--jvink)}',
-      '.jvsend{width:42px;height:42px;border-radius:50%;border:0;background:var(--jv);color:var(--on-jv);display:grid;place-items:center;cursor:pointer;flex:none}',
-      '.jvround{width:42px;height:42px;border-radius:50%;border:1px solid var(--jvline);background:transparent;color:var(--jvink);display:grid;place-items:center;cursor:pointer;flex:none}.jvround:hover{border-color:var(--jv);color:var(--jv)}.jvround:disabled{opacity:.5}.jvround.on{border-color:#d93025;color:#d93025}',
-      '.jvtray{display:flex;gap:8px;padding:10px 10px 0;border-top:1px solid var(--jvline);background:var(--jvbg);overflow-x:auto}.jvtray[hidden],.jvrec[hidden]{display:none}',
-      '.jvtray1{position:relative;flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--jvline)}.jvtray1 img{width:100%;height:100%;object-fit:cover;display:block}',
-      '.jvtrayx{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font:700 15px/24px sans-serif;padding:0;cursor:pointer}',
-      '.jvrec{display:flex;align-items:center;gap:8px;padding:8px 10px 0;border-top:1px solid var(--jvline);background:var(--jvbg);flex-wrap:wrap}.jvrec audio{height:34px;max-width:200px}',
-      '.jvrecdot{width:10px;height:10px;border-radius:50%;background:#d93025;animation:jvp 1s infinite}@keyframes jvp{50%{opacity:.3}}.jvrectime{font-size:13px;font-weight:700}',
-      '.jvrecb{border:1px solid var(--jvline);background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font:700 12.5px var(--sans,system-ui,sans-serif);cursor:pointer}.jvrecb.go{background:var(--jv);color:var(--on-jv);border-color:var(--jv)}',
-      '.jvtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;background:#222;color:#fff;padding:10px 16px;border-radius:12px;font:600 14px var(--sans,system-ui,sans-serif);max-width:90vw;box-shadow:0 6px 18px rgba(0,0,0,.3)}',
-      '.jvview{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.85);display:grid;place-items:center;cursor:zoom-out}.jvview img{max-width:96vw;max-height:92vh}'
+      '@font-face{font-family:"JV Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(' + F + 'inter.woff2) format("woff2")}',
+      '@font-face{font-family:"JV Mono";font-style:normal;font-weight:400 600;font-display:swap;src:url(' + F + 'jetbrains-mono.woff2) format("woff2")}',
+      '@font-face{font-family:"JV Rajdhani";font-style:normal;font-weight:600;font-display:swap;src:url(' + F + 'rajdhani-600.woff2) format("woff2")}',
+      '@font-face{font-family:"JV Rajdhani";font-style:normal;font-weight:700;font-display:swap;src:url(' + F + 'rajdhani-700.woff2) format("woff2")}',
+      '.jvw{--jvc:#3ee8ff;--jvc2:#1fb6d6;--jvink:#d8f6ff;--jvmut:#7fa3b4;--jvok:#4ade80;--jvbad:#ff6b6b;--jvmono:"JV Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--jvsans:"JV Inter",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--jvdisp:"JV Rajdhani",Rajdhani,"JV Inter",system-ui,sans-serif}',
+      '.jvw,.jvw *,.jvw *::before,.jvw *::after{box-sizing:border-box}.jvw :focus-visible{outline:2px solid var(--jvc);outline-offset:2px}',
+      /* the globe */
+      '.jvorb{color:var(--jvc);overflow:visible;display:block;flex:none}.jvorb .jvo-r{transform-box:view-box;transform-origin:50% 50%}',
+      '.jvorb .jvo-t{animation:jvspin calc(60s*var(--k,1)) linear infinite}.jvorb .jvo-g{animation:jvspin calc(32s*var(--k,1)) linear infinite reverse}',
+      '.jvorb .jvo-a{animation:jvspin calc(7s*var(--k,1)) linear infinite;opacity:var(--arc,0)}',
+      '.jvorb .jvo-m{transform-box:fill-box;transform-origin:50% 50%;animation:jvmer calc(9s*var(--k,1)) ease-in-out infinite}.jvorb .jvo-m.m2{animation-delay:calc(-3s*var(--k,1))}.jvorb .jvo-m.m3{animation-delay:calc(-6s*var(--k,1))}',
+      '.jvorb .jvo-c{transform-box:fill-box;transform-origin:50% 50%;animation:jvcore 3.2s ease-in-out infinite}.jvorb .jvo-h{transform-box:fill-box;transform-origin:50% 50%;animation:jvhalo 4s ease-in-out infinite}',
+      '.jvorb.sm .jvo-t{display:none}.jvorb.is-think,.jvthink .jvhd .jvorb,.jvthink .jvsb .jvorb{--k:.18;--arc:1}.jvthink .jvhd .jvorb .jvo-h{animation-duration:1.1s}.jvthink .jvhd .jvorb .jvo-c{animation-duration:.9s}',
+      '@keyframes jvspin{to{transform:rotate(360deg)}}@keyframes jvmer{0%{transform:scaleX(1)}50%{transform:scaleX(.04)}100%{transform:scaleX(1)}}',
+      '@keyframes jvcore{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}@keyframes jvhalo{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}',
+      /* closed: the floating globe, a ripple ring, a green dot for news, a speech tag */
+      '.jvfab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;width:68px;height:68px;padding:0;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--jvc);background:radial-gradient(circle at 50% 45%,#0f3550,#03060c 72%);box-shadow:0 0 0 1px #3ee8ff55,0 0 28px #3ee8ff55,0 12px 28px #02060c99;animation:jvfloat 4s ease-in-out infinite}',
+      '.jvfab::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid #3ee8ff55;animation:jvripple 2.8s ease-out infinite;pointer-events:none}',
+      '.jvfab:hover{box-shadow:0 0 0 1px #3ee8ff99,0 0 38px #3ee8ff88,0 12px 28px #02060c99}.jvw.jvdark.jvfab{box-shadow:0 0 0 1px #3ee8ff66,0 0 34px #3ee8ff55,0 12px 28px #000000b0}',
+      '.jvfab .jvdot{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:var(--jvok);border:2px solid #03060c;box-shadow:0 0 10px var(--jvok)}',
+      '.jvtag{position:fixed;right:98px;bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:900;max-width:min(270px,calc(100vw - 116px));padding:9px 14px;font:500 14px/1.3 var(--jvsans);color:#fff;text-align:left;background:linear-gradient(160deg,#0b2236f5,#060f1cf5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #3ee8ff44;border-radius:16px 16px 4px 16px;box-shadow:0 8px 24px #02060c80;cursor:pointer;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .35s ease,transform .35s ease}',
+      '.jvtag.on{opacity:1;transform:none;pointer-events:auto}.jvtag small{display:block;margin-top:1px;font-size:12.5px;color:#a9d8e6}.jvchat-on .jvfab,.jvchat-on .jvtag{display:none}',
+      '@keyframes jvfloat{50%{transform:translateY(-5px)}}@keyframes jvripple{from{transform:scale(.88);opacity:.9}to{transform:scale(1.32);opacity:0}}',
+      /* open: his screen as a panel, springing up from the globe */
+      '.jvchat{position:fixed;right:18px;bottom:18px;z-index:950;width:392px;height:min(648px,calc(100vh - 36px));display:flex;flex-direction:column;overflow:hidden;color:var(--jvink);font:14px/1.5 var(--jvsans);color-scheme:dark;border-radius:4px;border:1px solid #3ee8ff2a;background-color:#03060c;',
+      '  background-image:' + BRS + ',radial-gradient(ellipse 90% 45% at 50% 0%,#0b2a3e 0%,transparent 70%),linear-gradient(180deg,#071826,#03060c);background-size:14px 1px,1px 14px,14px 1px,1px 14px,14px 1px,1px 14px,14px 1px,1px 14px,auto,auto;',
+      '  background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%,0 0,0 0;background-repeat:no-repeat;box-shadow:0 18px 50px #000000b0,0 0 40px #3ee8ff14;transform-origin:100% 100%;animation:jvpop .55s cubic-bezier(.2,1.2,.3,1) both}',
+      '.jvchat::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#3ee8ff0c 1px,transparent 1px),linear-gradient(90deg,#3ee8ff0c 1px,transparent 1px);background-size:28px 28px;-webkit-mask-image:linear-gradient(#000,transparent 70%);mask-image:linear-gradient(#000,transparent 70%)}',
+      '.jvchat::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff04 0 1px,transparent 1px 3px)}',
+      '@keyframes jvpop{from{opacity:0;transform:translateY(24px) scale(.86)}to{opacity:1;transform:none}}',
+      '@media (max-width:760px){.jvchat{inset:0;width:auto;height:auto;border-radius:0;border-left:0;border-right:0}.jvhd{padding-top:calc(12px + env(safe-area-inset-top,0px))}.jvbar{margin-bottom:calc(12px + env(safe-area-inset-bottom,0px))}}',
+      '.jvhd{position:relative;z-index:1;flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:10px;padding:12px 10px 11px 12px;border-bottom:1px solid #3ee8ff1f;cursor:pointer}',
+      '.jvhd>.jvorb{grid-row:1/3}.jvhb{display:flex;align-items:center;gap:4px}',   /* the status line runs under the buttons too, so an app's long name has room */
+      '.jvhd::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--jvc),transparent);opacity:.5}',
+      '.jvwm{display:block;min-width:0;white-space:nowrap;overflow:hidden;font:700 17px/1.15 var(--jvdisp);letter-spacing:.3em;color:#eafcff;text-shadow:0 0 16px #3ee8ff88}@media (max-width:420px){.jvwm{font-size:16px;letter-spacing:.22em}}',
+      '.jvstt{grid-column:2/4;display:flex;align-items:center;gap:6px;min-width:0;margin-top:5px;font:500 10px/1.2 var(--jvmono);letter-spacing:.14em;text-transform:uppercase;color:var(--jvmut);white-space:nowrap}',
+      '.jvstt i{width:6px;height:6px;border-radius:50%;flex:none;background:var(--jvok);box-shadow:0 0 8px var(--jvok)}.jvsttx{overflow:hidden;text-overflow:ellipsis}.jvthink .jvstt i{background:var(--jvc);box-shadow:0 0 8px var(--jvc)}',
+      '.jvbtn{flex:none;min-height:28px;padding:0 7px;font:500 9.5px/1 var(--jvmono);letter-spacing:.08em;text-transform:uppercase;color:#a9e9f7;background:transparent;border:1px solid #3ee8ff38;border-radius:3px;cursor:pointer}.jvbtn:hover{background:#3ee8ff14;color:#fff}',
+      '.jvbtn.jvx,.jvbtn.jvq{width:28px;padding:0;display:grid;place-items:center;font:500 12px/1 var(--jvmono)}.jvbtn.jvx{border-color:transparent;color:var(--jvmut)}.jvbtn.jvx:hover{color:var(--jvc);border-color:#3ee8ff38;background:transparent}',
+      '@media (pointer:coarse){.jvbtn{min-height:40px;padding:0 8px}.jvbtn.jvx,.jvbtn.jvq{width:36px}}',   /* 12 Dec: a thumb-sized Clear, Earlier and close on touch screens */
+      '.jvscanbar{position:absolute;left:0;right:0;bottom:-1px;height:2px;overflow:hidden;display:none}.jvthink .jvscanbar{display:block}',
+      '.jvscanbar::before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,var(--jvc),transparent);box-shadow:0 0 12px var(--jvc);animation:jvsweep 1.3s linear infinite}@keyframes jvsweep{from{left:-40%}to{left:100%}}',
+      '.jvmain{position:relative;z-index:1;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}',
+      '.jvbody{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 10px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:#3ee8ff33 transparent}',
+      '.jvscan{position:absolute;left:0;right:0;top:-60px;height:60px;pointer-events:none;display:none;background:linear-gradient(180deg,transparent,#3ee8ff10 85%,#3ee8ff55 100%);border-bottom:1px solid #3ee8ff66;animation:jvscandown 2.4s linear infinite}.jvthink .jvscan{display:block}@keyframes jvscandown{from{top:-60px}to{top:100%}}',
+      /* an empty conversation: his globe standing by */
+      '.jvsp{flex:1 1 0;min-height:0;container-type:size;display:grid;place-items:center}.jvsb{display:none;flex-direction:column;align-items:center;gap:10px;font:500 10px var(--jvmono);letter-spacing:.32em;text-transform:uppercase;color:var(--jvc)}',
+      '@container (min-height:130px){.jvsb{display:flex}}.jvsb .jvorb{filter:drop-shadow(0 0 22px #3ee8ff66);width:min(150px,calc(100cqh - 50px));height:min(150px,calc(100cqh - 50px))}',
+      '.jvmsg{flex:none;max-width:88%;overflow-wrap:anywhere}.jvmsg.them{align-self:flex-start;color:var(--jvink)}',
+      '.jvmsg.me,.jvmsg.other{align-self:flex-end;padding:9px 13px;border-radius:12px 12px 2px 12px;color:#eafcff;background:#3ee8ff12;border:1px solid #3ee8ff2e}.jvmsg.other{background:#b296ff12;border-color:#b296ff40}',
+      '.jvwho{font:500 10px/1.3 var(--jvmono);letter-spacing:.2em;text-transform:uppercase;color:var(--jvc);margin-bottom:4px}.jvmsg.me .jvwho{color:var(--jvmut);text-align:right}.jvmsg.other .jvwho{color:#cbbcff}',
+      '.jvtxt{white-space:pre-wrap;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}.jvtime{font:10px/1.3 var(--jvmono);letter-spacing:.06em;color:var(--jvmut);margin-top:5px}.jvmsg.me .jvtime,.jvmsg.other .jvtime{text-align:right}',
+      '.jvlink{color:var(--jvc);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}',
+      '.jvrefresh{display:inline-block;margin-top:9px;padding:8px 11px;font:600 10.5px/1 var(--jvmono);letter-spacing:.12em;text-transform:uppercase;color:var(--jvc);background:#3ee8ff0a;border:1px solid #3ee8ff55;border-radius:4px;box-shadow:0 0 14px #3ee8ff1a;cursor:pointer}.jvrefresh:hover{background:#3ee8ff1c}',
+      '.jvfile{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:10px 12px;border:1px solid #3ee8ff38;border-radius:8px;background:linear-gradient(180deg,#0a2232f0,#061522f0);box-shadow:inset 0 1px #3ee8ff22;color:var(--jvink);font:inherit;text-align:left;cursor:pointer}',
+      '.jvfile:hover{border-color:#3ee8ff77}.jvfile b{font-size:14.5px;font-weight:600;color:#eafcff}.jvfile small{display:block;margin-top:2px;font:11px var(--jvmono);letter-spacing:.04em;color:var(--jvmut)}',
+      '.jvpics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.jvpics.one{grid-template-columns:1fr}.jvpic{padding:0;border:1px solid #3ee8ff2a;background:none;cursor:pointer;border-radius:6px;overflow:hidden}.jvpic img{display:block;width:100%;max-height:220px;object-fit:cover}',
+      '.jvvoice{margin-top:6px}.jvvoice audio{width:220px;max-width:100%;height:36px}.jvvlen,.jvtrans{font-size:12px;color:#a9c6d3}.jvvlen{font-family:var(--jvmono);letter-spacing:.04em}',
+      /* thinking: the existing waiting and working states, as his think line (label, typed status with a cursor, a progress bar) */
+      '.jvwork{flex:none;align-self:stretch;display:flex;flex-direction:column;gap:6px}.jvtl{display:flex;align-items:center;gap:8px;font:500 10px var(--jvmono);letter-spacing:.2em;text-transform:uppercase;color:var(--jvc)}',
+      '.jvdt::after{content:"";animation:jvdots 1.2s steps(4) infinite}@keyframes jvdots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}',
+      '.jvtq{font:12px/1.4 var(--jvmono);color:#a9e9f7;white-space:nowrap;overflow:hidden}.jvtqx{display:inline-block;vertical-align:bottom;overflow:hidden;white-space:nowrap;width:calc(var(--n,20)*1ch);max-width:calc(100% - 12px);animation:jvtype calc(var(--n,20)*40ms) steps(var(--n,20)) both}',
+      '@keyframes jvtype{from{width:0}}.jvnotype .jvtqx{animation:none}.jvcur{display:inline-block;width:7px;height:13px;background:var(--jvc);vertical-align:-2px;margin-left:3px;box-shadow:0 0 8px var(--jvc);animation:jvblink 1s steps(2) infinite}@keyframes jvblink{50%{opacity:0}}',
+      '.jvtb{position:relative;width:88%;height:3px;border-radius:3px;background:#3ee8ff14;overflow:hidden}.jvtb::before{content:"";position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,var(--jvc2),var(--jvc));box-shadow:0 0 8px var(--jvc);animation:jvsweep 1.6s ease-in-out infinite alternate}',
+      '.jvnote{flex:none;align-self:center;text-align:center;font-size:12.5px;color:#a9c6d3;padding:6px 12px;border:1px dashed #3ee8ff38;border-radius:4px;background:#03060c99}',
+      '.jvold{flex:none;display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid #3ee8ff2a;border-radius:6px;background:#0a1a26cc;color:var(--jvink);cursor:pointer;font:inherit}.jvold:hover{border-color:#3ee8ff77;background:#0c2232cc}',
+      /* the input, as his */
+      '.jvtray{position:relative;z-index:1;flex:none;display:flex;gap:8px;padding:8px 14px 0;overflow-x:auto}.jvtray[hidden],.jvrec[hidden]{display:none}',
+      '.jvtray1{position:relative;flex:none;width:64px;height:64px;border-radius:6px;overflow:hidden;border:1px solid #3ee8ff44}.jvtray1 img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.jvtrayx{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font:700 15px/24px sans-serif;padding:0;cursor:pointer}',
+      '.jvrec{position:relative;z-index:1;flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px 0;flex-wrap:wrap;color:var(--jvink)}.jvrec audio{height:34px;max-width:200px}',
+      '.jvrecdot{width:10px;height:10px;border-radius:50%;background:var(--jvbad);box-shadow:0 0 8px var(--jvbad);animation:jvp 1s infinite}@keyframes jvp{50%{opacity:.3}}.jvrectime{font:500 12px var(--jvmono);letter-spacing:.04em}',
+      '.jvrecb{padding:6px 10px;font:600 10.5px/1 var(--jvmono);letter-spacing:.1em;text-transform:uppercase;color:var(--jvc);background:transparent;border:1px solid #3ee8ff55;border-radius:4px;cursor:pointer}.jvrecb.go{background:var(--jvc);color:#022231;border-color:var(--jvc)}',
+      '.jvbar{position:relative;z-index:1;flex:none;display:flex;gap:6px;align-items:flex-end;margin:8px 12px 12px;padding:6px;border:1px solid #3ee8ff38;border-radius:10px;background:#03060ccc;box-shadow:inset 0 0 20px #3ee8ff0a}.jvbar:focus-within{border-color:#3ee8ff77;box-shadow:inset 0 0 20px #3ee8ff12,0 0 18px #3ee8ff1f}',
+      '.jvbar textarea{flex:1;min-width:0;resize:none;height:40px;min-height:40px;max-height:140px;margin:0;padding:10px 6px;line-height:1.35;border:0;outline:0;border-radius:0;background:transparent;color:var(--jvink);font:14.5px/1.35 var(--jvsans);box-shadow:none}.jvbar textarea::placeholder{color:var(--jvmut);opacity:1}',
+      '.jvround,.jvsend{width:40px;height:40px;flex:none;padding:0;display:grid;place-items:center;border-radius:8px;cursor:pointer;color:var(--jvc);background:#3ee8ff18;border:1px solid #3ee8ff55}.jvround:hover{background:#3ee8ff2a}.jvround:disabled,.jvsend:disabled{opacity:.45;cursor:default}',
+      '.jvround.on{color:var(--jvbad);border-color:var(--jvbad);background:#ff6b6b18}.jvsend{background:var(--jvc);color:#022231;border-color:var(--jvc);box-shadow:0 0 16px #3ee8ff66}.jvsend:hover{box-shadow:0 0 22px #3ee8ff99}',
+      '.jvtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;max-width:90vw;padding:10px 16px;color:var(--jvink);background:#03060cf2;border:1px solid #3ee8ff55;border-radius:6px;font:500 13.5px/1.4 var(--jvsans);box-shadow:0 0 24px #3ee8ff22,0 6px 18px #000000aa}',
+      '.jvview{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.85);display:grid;place-items:center;cursor:zoom-out}.jvview img{max-width:96vw;max-height:92vh}',
+      /* reduced motion: everything holds still; the words still show */
+      '@media (prefers-reduced-motion:reduce){.jvw,.jvw::before,.jvw::after,.jvw *,.jvw *::before,.jvw *::after{animation:none!important;transition:none!important}.jvscan{display:none!important}.jvscanbar::before,.jvtb::before{left:30%}.jvdt::after{content:"..."}}'
     ].join('\n');
     document.head.appendChild(s);
+    if (!document.getElementById('jvdefs')) {   /* the globe's gradients, once a page */
+      var d = document.createElement('div');
+      d.innerHTML = '<svg id="jvdefs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>' +
+        '<radialGradient id="jvoF" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#3ee8ff" stop-opacity=".38"/><stop offset=".6" stop-color="#0b2a3e" stop-opacity=".55"/><stop offset="1" stop-color="#03060c" stop-opacity=".2"/></radialGradient>' +
+        '<radialGradient id="jvoH" cx="50%" cy="50%" r="50%"><stop offset=".45" stop-color="#3ee8ff" stop-opacity=".28"/><stop offset="1" stop-color="#3ee8ff" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="jvoC" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#dffbff"/><stop offset="1" stop-color="#3ee8ff" stop-opacity="0"/></radialGradient></defs></svg>';
+      document.body.appendChild(d.firstChild);
+    }
   }
+  /* his globe, small: tick ring, dashed ring, sweeping arc (while thinking), a wireframe globe whose meridians turn, a lit core */
+  function orb(size, cls) {
+    return '<svg class="jvorb ' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
+      '<circle class="jvo-h" cx="50" cy="50" r="49" fill="url(#jvoH)"/>' +
+      '<g class="jvo-r jvo-t"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="3" stroke-dasharray="1 3.2"/></g>' +
+      '<g class="jvo-r jvo-g"><circle cx="50" cy="50" r="39" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="22 5 3 5"/></g>' +
+      '<g class="jvo-r jvo-a"><circle cx="50" cy="50" r="39" fill="none" stroke="#eafcff" stroke-width="3" stroke-linecap="round" stroke-dasharray="34 211"/></g>' +
+      '<circle cx="50" cy="50" r="28" fill="url(#jvoF)" stroke="currentColor" stroke-width="2"/>' +
+      '<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-opacity=".75"><ellipse class="jvo-m" cx="50" cy="50" rx="28" ry="28"/><ellipse class="jvo-m m2" cx="50" cy="50" rx="28" ry="28"/><ellipse class="jvo-m m3" cx="50" cy="50" rx="28" ry="28"/>' +
+      '<ellipse cx="50" cy="50" rx="28" ry="7"/><ellipse cx="50" cy="38" rx="24" ry="4.5" stroke-opacity=".5"/><ellipse cx="50" cy="62" rx="24" ry="4.5" stroke-opacity=".5"/></g>' +
+      '<circle class="jvo-c" cx="50" cy="50" r="8" fill="url(#jvoC)"/></svg>';
+  }
+  /* the app's own name for the status line: what the mount passes (app: a name, or a function giving one), else the page's own name */
+  function appName() {
+    var n = O && O.app; if (typeof n === 'function') { try { n = n(); } catch (e) { n = ''; } }
+    if (!n) { var m = document.querySelector('meta[name="application-name"]'); n = (m && m.content) || document.title || ''; }
+    return String(n || '').replace(/\s+/g, ' ').trim();
+  }
+  function first() { var n = String((O && O.me && O.me()) || '').trim(); return n ? n.split(/\s+/)[0] : ''; }
   function theme(el) { if (el) el.classList.toggle('jvdark', !!(O.dark && O.dark())); }
   function toast(t, m) { var x = q('div', 'jvtoast jvw', t + (m ? ': ' + m : '')); document.body.appendChild(x); setTimeout(function () { x.remove(); }, 4200); }
   function len(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -173,28 +258,46 @@
   function fab() {
     if (document.getElementById('jvfab')) return;
     var b = q('button', 'jvfab jvw'); b.id = 'jvfab'; b.type = 'button'; b.setAttribute('aria-label', 'Chat with ' + NAME); b.title = NAME;
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4.5 3.6A.6.6 0 0 1 3.5 21V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 6.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg><span class="jvdot" hidden></span>';
-    if (O.offsetPhone && window.matchMedia && matchMedia('(max-width:760px)').matches) b.style.bottom = O.offsetPhone + 'px';
+    b.innerHTML = orb(54) + '<span class="jvdot" hidden></span>';
+    /* the speech tag beside the globe: says hello once a visit, says when a reply is waiting, and shows on hover; it never stays over the page */
+    var g = q('div', 'jvtag jvw'); g.id = 'jvtag'; g.setAttribute('aria-hidden', 'true');
+    if (O.offsetPhone && window.matchMedia && matchMedia('(max-width:760px)').matches) { b.style.bottom = 'calc(' + O.offsetPhone + 'px + env(safe-area-inset-bottom, 0px))'; g.style.bottom = 'calc(' + (O.offsetPhone + 12) + 'px + env(safe-area-inset-bottom, 0px))'; }
     b.addEventListener('click', function () { chat(); });
-    theme(b); document.body.appendChild(b); dot(); clearInterval(HC.dotTick); HC.dotTick = setInterval(dot, 120000);
+    g.addEventListener('click', function () { chat(); });
+    b.addEventListener('mouseenter', function () { tag(HC.news ? 'news' : 'hi', 0); });
+    b.addEventListener('mouseleave', function () { tag(null); });
+    theme(b); document.body.appendChild(g); document.body.appendChild(b); dot(); clearInterval(HC.dotTick); HC.dotTick = setInterval(dot, 120000);
+    var k = O.seenKey + '.hi'; try { if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); setTimeout(function () { if (!HC.news) tag('hi', 6000); }, 900); } } catch (e) {}
+  }
+  function tag(kind, ms) {
+    var g = document.getElementById('jvtag'); if (!g) return; clearTimeout(HC.tagT);
+    if (!kind) { g.classList.remove('on'); return; }
+    var f = first(); g.textContent = '';
+    g.appendChild(document.createTextNode(kind === 'news' ? (f ? f + ', a reply is waiting' : 'A reply is waiting') : (f ? 'Hi ' + f + ', need a hand?' : 'Need a hand?')));
+    g.appendChild(q('small', null, kind === 'news' ? 'Tap to read it' : 'Ask ' + NAME));
+    g.classList.add('on'); if (ms) HC.tagT = setTimeout(function () { g.classList.remove('on'); }, ms);
   }
   function dot() {
     var b = document.getElementById('jvfab'); if (!b || HC.el) return; theme(b);
-    O.call('jvlist').then(function (j) { if (!j || !j.ok) return; var s = seen(), un = (j.tickets || []).some(function (t) { var l = t.msgs[t.msgs.length - 1]; return t.status !== 'closed' && l && l.jarvis && (s[t.id] || 0) < t.updated; }); var d = b.querySelector('.jvdot'); if (d) d.hidden = !un; }).catch(function () {});
+    O.call('jvlist').then(function (j) { if (!j || !j.ok) return; var s = seen(), un = (j.tickets || []).some(function (t) { var l = t.msgs[t.msgs.length - 1]; return t.status !== 'closed' && l && l.jarvis && (s[t.id] || 0) < t.updated; }); var d = b.querySelector('.jvdot'); if (d) d.hidden = !un;
+      if (un && !HC.news) tag('news', 9000); HC.news = un; }).catch(function () {});
   }
   function chat(openId) {
     if (HC.voiceOff) { HC.voiceOff(); HC.voiceOff = null; }
     if (HC.el) HC.el.remove();
     var w = q('div', 'jvchat jvw'); HC.el = w; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', NAME); theme(w);
-    var hd = q('div', 'jvhd'); hd.appendChild(q('div', 'jvttl', NAME));
-    var nw = q('button', 'jvbtn', 'Clear'), er = q('button', 'jvbtn', 'Earlier'), cx = q('button', 'jvbtn jvx', '✕'); [nw, er, cx].forEach(function (x) { x.type = 'button'; }); cx.setAttribute('aria-label', 'Close');
+    var hd = q('div', 'jvhd'); hd.insertAdjacentHTML('beforeend', orb(38));
+    var hb = q('div', 'jvhb'), stt = q('div', 'jvstt'), sttx = q('span', 'jvsttx'); hd.appendChild(q('div', 'jvwm jvttl', NAME)); stt.appendChild(q('i')); stt.appendChild(sttx);
+    var nw = q('button', 'jvbtn', 'Clear'), er = q('button', 'jvbtn', 'Earlier'), cx = q('button', 'jvbtn jvx'); [nw, er, cx].forEach(function (x) { x.type = 'button'; }); cx.setAttribute('aria-label', 'Close');
+    cx.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>';
     /* 12 Dec 2026 (Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): ? opens the chat's own guide */
-    var hp = q('button', 'jvbtn jvx', '?'); hp.type = 'button'; hp.setAttribute('aria-label', 'How to use the chat'); hp.title = 'How to use the chat';
+    var hp = q('button', 'jvbtn jvq', '?'); hp.type = 'button'; hp.setAttribute('aria-label', 'How to use the chat'); hp.title = 'How to use the chat';
     hp.addEventListener('click', function () { window.open('/jv-help-5e1c2a/jarvis-chat-how-to.pdf', '_blank', 'noopener'); });
-    nw.title = 'Close this conversation; start fresh'; hd.appendChild(hp); hd.appendChild(nw); hd.appendChild(er); hd.appendChild(cx); w.appendChild(hd);
-    var body = q('div', 'jvbody'); w.appendChild(body);
-    var bar = q('div', 'jvbar'), ta = q('textarea'), sb = q('button', 'jvsend'); ta.rows = 1; ta.maxLength = 2000; ta.placeholder = 'Message ' + NAME + '…'; ta.setAttribute('aria-label', 'Message ' + NAME); sb.type = 'button'; sb.setAttribute('aria-label', 'Send');
-    sb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
+    nw.title = 'Close this conversation; start fresh'; hb.appendChild(hp); hb.appendChild(nw); hb.appendChild(er); hb.appendChild(cx); hd.appendChild(hb); hd.appendChild(stt); hd.appendChild(q('span', 'jvscanbar')); w.appendChild(hd);
+    var status = function (s) { var a = appName(), x = (a ? a + ' · ' : '') + (s || 'online'); sttx.textContent = x; stt.title = x; };
+    var main = q('div', 'jvmain'), body = q('div', 'jvbody'); main.appendChild(body); main.appendChild(q('div', 'jvscan')); w.appendChild(main);
+    var bar = q('div', 'jvbar'), ta = q('textarea'), sb = q('button', 'jvsend'); ta.rows = 1; ta.maxLength = 2000; ta.placeholder = 'Message ' + NAME; ta.setAttribute('aria-label', 'Message ' + NAME); sb.type = 'button'; sb.setAttribute('aria-label', 'Send');
+    sb.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>';
     var pb = q('button', 'jvround'); pb.type = 'button'; pb.setAttribute('aria-label', 'Add a photo'); pb.title = 'Add a photo';
     pb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
     var tray = q('div', 'jvtray'); tray.hidden = true; var picks = picker(tray); pb.addEventListener('click', function () { picks.pick(); });
@@ -213,13 +316,25 @@
       if (refresh) { var rb = q('button', 'jvrefresh', 'Refresh now'); rb.type = 'button'; rb.addEventListener('click', function () { location.reload(); }); b.appendChild(rb); }
       body.appendChild(b);
     };
+    var typed = '';   /* the thinking line types itself once per state, not again on every 15-second read */
     var draw = function (t) {
       theme(w); body.textContent = '';
+      var busy = !!t && (t.status === 'new' || t.status === 'working'), lab = !busy ? '' : t.status === 'new' ? 'Waiting' : 'Working';
+      w.classList.toggle('jvthink', busy); status(busy ? lab : '');
+      /* an empty space above a short conversation holds his globe, standing by (it shows only when there is room) */
+      var sp = q('div', 'jvsp'), sbx = q('div', 'jvsb'); sbx.insertAdjacentHTML('beforeend', orb(150)); sbx.appendChild(q('span', null, busy ? lab : 'Standing by')); sp.appendChild(sbx); body.appendChild(sp);
       var hr = new Date().getHours(), tod = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       bubble('them', NAME, tod + '. ' + (O.greeting || 'J.A.R.V.I.S. at your service. Tell me what you need changed, and I’ll see to it.'));
       if (t) {
-        t.msgs.forEach(function (m, i) { var cls = m.jarvis ? 'them' : (m.mine ? 'me' : 'other'); bubble(cls, m.jarvis ? NAME : (m.mine ? '' : m.from), m.text, m.at, m.jarvis && m.refresh && i === t.msgs.length - 1, m.files, t.id, m.photos, m.audio); });
-        if (t.status === 'new' || t.status === 'working') { var wk = q('div', 'jvwork'); wk.appendChild(q('span', 'jvdots')); wk.appendChild(q('span', null, t.status === 'new' ? 'Sent. ' + NAME + ' picks it up within a few minutes…' : NAME + ' is on it…')); body.appendChild(wk); }
+        var mf = first();
+        t.msgs.forEach(function (m, i) { var cls = m.jarvis ? 'them' : (m.mine ? 'me' : 'other'); bubble(cls, m.jarvis ? NAME : (m.mine ? mf : m.from), m.text, m.at, m.jarvis && m.refresh && i === t.msgs.length - 1, m.files, t.id, m.photos, m.audio); });
+        if (busy) {
+          var line = t.status === 'new' ? 'Sent · picks it up within a few minutes' : NAME + ' is on it', key = t.id + '/' + t.status;
+          var wk = q('div', 'jvwork' + (typed === key ? ' jvnotype' : '')), tl = q('div', 'jvtl'), tq = q('div', 'jvtq'), tx = q('span', 'jvtqx', line), lb = q('span', null, lab); typed = key;
+          tl.insertAdjacentHTML('beforeend', orb(16, 'sm is-think')); lb.appendChild(q('span', 'jvdt')); tl.appendChild(lb);
+          tx.style.setProperty('--n', String(line.length)); tq.appendChild(tx); tq.appendChild(q('span', 'jvcur')); wk.setAttribute('role', 'status');
+          wk.appendChild(tl); wk.appendChild(tq); wk.appendChild(q('div', 'jvtb')); body.appendChild(wk);
+        }
         else if (t.status === 'matthew') body.appendChild(q('div', 'jvnote', 'Passed to Matthew. He’ll get back to you.'));
         else if (t.status === 'closed') body.appendChild(q('div', 'jvnote', 'This chat is closed. Start a new one any time.'));
         seen(t);
@@ -228,7 +343,7 @@
     };
     er.addEventListener('click', function () {
       if (listing) { listing = false; er.textContent = 'Earlier'; draw(cur); return; }
-      listing = true; er.textContent = 'Back'; body.textContent = ''; body.appendChild(q('div', 'jvnote', 'Loading earlier conversations…'));
+      listing = true; er.textContent = 'Back'; body.textContent = ''; w.classList.remove('jvthink'); status('Earlier chats'); body.appendChild(q('div', 'jvnote', 'Loading earlier conversations…'));
       O.call('jvlist').then(function (j) {
         if (!listing || !HC.el) return; body.textContent = ''; var ts = (j && j.ok && j.tickets) || [];
         if (!ts.length) { body.appendChild(q('div', 'jvnote', 'No earlier conversations.')); return; }
@@ -297,6 +412,6 @@
       }, fileUrl: function (id, n) { return u('jvfile') + '&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); } };
       for (var x in (rest || {})) o[x] = rest[x]; return o;
     },
-    unmount: function () { clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); document.body.classList.remove('jvchat-on'); O = null; }
+    unmount: function () { clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); var g = document.getElementById('jvtag'); if (g) g.remove(); clearTimeout(HC.tagT); document.body.classList.remove('jvchat-on'); O = null; }
   };
 })();

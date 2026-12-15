@@ -5209,7 +5209,7 @@ try {
   ok(await jsUntil(`!!document.getElementById('jvfab')&&getComputedStyle(document.getElementById('jvfab')).position==='fixed'`), 'J.A.R.V.I.S.: the blue chat button is on every screen');
   await click('#jvfab', 700);
   ok(await js(`(()=>{const w=document.querySelector('.jvchat');return !!w&&/J\.A\.R\.V\.I\.S\. at your service/.test(w.textContent)&&!/Kaiser: called back/.test(w.textContent)})()`), 'J.A.R.V.I.S.: opens with the greeting, the closed chat not reopened');
-  ok(await jsUntil(`['rgb(125, 180, 238)','rgb(31, 95, 173)'].includes(getComputedStyle(document.querySelector('.jvhd')).backgroundColor)`), 'J.A.R.V.I.S.: stays J.A.R.V.I.S. blue on the Night Session look');
+  ok(await jsUntil(`getComputedStyle(document.querySelector('.jvchat')).backgroundColor==='rgb(3, 6, 12)'&&!!document.querySelector('.jvhd .jvorb')&&/PEAK SPONSOR DESK|Peak Sponsor Desk/.test(document.querySelector('.jvstt').textContent)`), "J.A.R.V.I.S.: his own look (always dark, the globe) on the Night Session look, the desk's name on the status line");   /* 14 Dec: Matthew's look */
   await js(`(()=>{const t=document.querySelector('.jvbar textarea');t.value='Add a Region column to Companies please';t.dispatchEvent(new Event('input'));return 1})()`); await click('.jvsend', 900);
   ok(await jsUntil(`[...document.querySelectorAll('.jvmsg.me')].some(m=>/Region column/.test(m.textContent))&&!!document.querySelector('.jvwork')`), 'J.A.R.V.I.S.: the message is sent and waits for the watcher');
   await shot('desk-jarvis.png');
@@ -7576,7 +7576,7 @@ try {
       ok(rt.code === 3 && /view only/.test(rt.out), 'jv.php tool for an ask-mode (research) conversation: REFUSED, view only: it goes to Matthew');
       ok((await jv(['reply', rq.ticket.id, 'matthew'], 'Passed to Matthew.')).code === 0, 'jv.php peak reply matthew for the research question'); }
     { const pg = ['home', 'qr', 'numbers'].map((d) => readFileSync(join(ROOT, 'app', d, 'index.html'), 'utf8'));
-      ok(pg.every((t) => t.includes('<script src="../jv-chat.js">') && t.includes("JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }") && t.includes("action=me")), 'the Peak home screen, the QR maker and Peak numbers each load the chat and mount it for whoever is signed in (9 Dec)'); }
+      ok(pg.every((t) => /<script src="\.\.\/jv-chat\.js(\?v=[\w.-]+)?">/.test(t) && t.includes("JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }") && t.includes("action=me")), 'the Peak home screen, the QR maker and Peak numbers each load the chat and mount it for whoever is signed in (9 Dec)'); }
     const rsw = client(); await rsw('signin', { code: addAccount('Role Swap Seller', 'seller') });
     ok((await rsw('data')).ok && /-> apps/.test(php(['setrole', 'Role Swap Seller', 'apps'])) && (await rsw('data'))._status === 403 && /-> seller/.test(php(['setrole', 'Role Swap Seller', 'seller'])) && (await rsw('data')).ok, 'setrole to apps takes the desk away at once; back to seller gives it back');
     ok((await hs('data')).ok && (await tiles(hs))[0].k === 'desk' && (await ha('data')).ok && (await hx('data')).ok, 'an existing seller, the admin and an expo account still have the desk and its tile');

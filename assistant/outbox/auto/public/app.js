@@ -67,7 +67,7 @@ let jvOn = false;
 function jvMount() {
   if (jvOn || !window.JVChat || !ME || window.OA_VA) return; jvOn = true;   /* 13 Dec: no chat while looking through someone's eyes */
   const view = !ME.me.super && ME.workspaces.every(w => w.role === 'viewer');
-  JVChat.mount(JVChat.plain(OA + 'api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen',
+  JVChat.mount(JVChat.plain(OA + 'api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen', app: () => document.title,   /* "Emails · <company>", the page's own name */
     dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
     greeting: view ? 'J.A.R.V.I.S. at your service. Ask me anything about these automations and newsletters. This sign-in is view only, so any change you want I pass to Matthew.'
       : 'J.A.R.V.I.S. at your service. Ask me about these automations and newsletters, or what you want changed. Approving, sending and the on/off switches stay with Matthew.',

@@ -11,7 +11,8 @@ The Sixfold field app's J.A.R.V.I.S. chat (rounds.php help.log, help-watch.sh) m
 |---|---|---|
 | `jv-lib.php` | the chat's store: help.log rows, photos, voice notes, PDFs; who sees what; the watcher's side (next, reply, transcript, attach, final-since) | a copy beside each app's API: `public_html/peak-desk-28d38d/api/jv-lib.php`, `post-calendar-tools/jv-lib.php` |
 | `jv.php` | the watcher's tool over SSH: `php jv.php <peak\|posts> next\|count\|reply\|transcript\|attach\|final-since`, and `posts act` (below) | `jv-tools/jv.php` (beside public_html) |
-| `jv-chat.js` | the page's chat: blue button, window, photos, voice notes, Earlier, Clear, Refresh now | `jv-chat.js` beside each page (minified) |
+| `jv-chat.js` | the page's chat: the floating globe, window, photos, voice notes, Earlier, Clear, Refresh now | `jv-chat.js` beside each page (minified) |
+| `fonts/` | Rajdhani, JetBrains Mono, Inter (woff2, OFL) for the chat's look | `public_html/jv-help-5e1c2a/fonts/`, once for every app (`fonts/upload.sh <label>`) |
 
 Each app keeps its own chat in its own data folder: `peak-desk-data/jarvis/`, `post-calendar-data/jarvis/` (help.log, help-files/<ticket>/).
 Your own conversations; the app's admin (Matthew) sees everyone's. The watchers (`traverse/ops/help-watch.sh` on the laptop,
@@ -71,3 +72,14 @@ contracts, agreements, payments, proposal money, settings, codes, other people's
   and window at phone size).
 - Watchers: `bash traverse/ops/help-watch-cloud.sh --guard-test` (on the VM) and `bash traverse/ops/jarvis-cloud.sh test` (section 11b).
 - Emails: `node assistant/outbox/tests/company-apps-test.mjs`. Hiring desk: `node matthew/hiring-system/tests/hiring-test.mjs`.
+
+## The look (14 Dec 2026)
+Matthew: "Go with the same as mine look plus the floating globe launcher" (mockup A with C's launcher, `design/mockups-2026-12-14-jarvis-chat/`).
+The open chat is his own J.A.R.V.I.S. screen as a panel, always dark whatever the app: his palette, the Rajdhani wordmark, JetBrains Mono
+labels, Inter text, corner brackets, grid and scanlines, his globe as a small SVG in the header, and the globe "standing by" in the empty
+space above a short conversation. While a message is `new` or `working` the panel thinks: the globe speeds up, a scan line runs down, and
+the thinking row types "Waiting"/"Working" with a cursor and a bar. Closed, it is the floating globe with a ripple ring, a green dot when a
+reply is waiting, and a speech tag (hello once a visit, "a reply is waiting" when there is one, and on hover; it fades, never stays over the
+page). The status line is the app's own name (`app:` in each mount: Peak Sponsor Desk, Peak, Peak numbers, Peak QR codes, Review replies,
+Post calendar, Hiring desk; Emails uses its page title "Emails · <company>"). Reduced motion holds everything still. Nothing on the server
+changed. The host caches .js for a year, so the Peak pages and the Hiring desk load `jv-chat.js?v=<date>`: bump it when the file changes.

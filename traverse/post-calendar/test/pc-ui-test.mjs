@@ -89,7 +89,7 @@ ok(await js(`document.getElementById('app').hidden===false`), 'signed in');
 ok(await js(`!!document.getElementById('jvfab') && getComputedStyle(document.getElementById('jvfab')).position==='fixed'`), 'J.A.R.V.I.S.: the chat button is on the page');
 await click(`document.getElementById('jvfab')`); await sleep(500);
 ok(await js(`(function(){var w=document.querySelector('.jvchat');if(!w)return false;var r=w.getBoundingClientRect();return r.width>=389&&r.top<=1&&w.textContent.indexOf('J.A.R.V.I.S. at your service')>=0})()`), 'J.A.R.V.I.S.: opens full screen on a phone with the greeting');
-ok(await js(`(function(){var h=document.querySelector('.jvhd');var c=getComputedStyle(h).backgroundColor;return c==='rgb(31, 95, 173)'||c==='rgb(125, 180, 238)'})()`), 'J.A.R.V.I.S.: stays blue');
+ok(await js(`(function(){var w=document.querySelector('.jvchat');return getComputedStyle(w).backgroundColor==='rgb(3, 6, 12)'&&!!w.querySelector('.jvhd .jvorb')&&/Post calendar/.test(w.querySelector('.jvstt').textContent)})()`), "J.A.R.V.I.S.: his own look (always dark, the globe), the app's name on the status line");   /* 14 Dec: Matthew's look */
 await js(`(function(){var t=document.querySelector('.jvbar textarea');t.value='Matthew test message for the chat';t.dispatchEvent(new Event('input'))})()`); await click(`document.querySelector('.jvsend')`); await sleep(900);
 ok(await js(`[].some.call(document.querySelectorAll('.jvmsg.me'),function(m){return m.textContent.indexOf('Matthew test message')>=0}) && document.querySelector('.jvwork')!==null`), 'J.A.R.V.I.S.: the message shows on the right, with the waiting line');
 await shot('20-jarvis-chat');
