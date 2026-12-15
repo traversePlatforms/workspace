@@ -143,9 +143,11 @@ function pcObHeifToJpeg(string $path): string {
        the host refuses the threads a tiled photo's dozens of decoders ask for ("Resource temporarily unavailable"). */
     $ff = pcVideoTools()['ffmpeg'];
     if ($ff !== '') {
-        @shell_exec(escapeshellarg($ff) . ' -hide_banner -v error -threads 1 -i ' . escapeshellarg($path) . ' -filter_threads 1 -frames:v 1 -q:v 2 -y ' . escapeshellarg($out) . ' 2>' . pcNull());
-        if (@filesize($out) > 0 && (int) (@getimagesize($out)[2] ?? 0) === IMAGETYPE_JPEG) return $out;
-        @unlink($out);
+        for ($try = 0; $try < 2; $try++) {   /* decoder, filters and encoder all on one thread; once more if the host was busy */
+            @shell_exec(escapeshellarg($ff) . ' -hide_banner -v error -threads 1 -i ' . escapeshellarg($path) . ' -filter_threads 1 -filter_complex_threads 1 -frames:v 1 -q:v 2 -threads 1 -y ' . escapeshellarg($out) . ' 2>' . pcNull());
+            clearstatcache(true, $out); if (@filesize($out) > 0 && (int) (@getimagesize($out)[2] ?? 0) === IMAGETYPE_JPEG) return $out;
+            @unlink($out);
+        }
     }
     foreach (['/usr/bin/heif-convert', '/bin/heif-convert', '/usr/local/bin/heif-convert'] as $b) if (@is_file($b)) {
         @shell_exec(escapeshellarg($b) . ' -q 92 ' . escapeshellarg($path) . ' ' . escapeshellarg($out) . ' 2>' . pcNull());
