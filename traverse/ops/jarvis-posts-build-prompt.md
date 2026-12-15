@@ -20,6 +20,11 @@ build their calendar as DRAFTS. You make those drafts now, one per planned slot,
 Write each JSON file with the Write tool in this folder, then run the command. Each prints JSON, or "REFUSED: <why>": fix what it says, or
 skip that slot and say so in your note.
 
+**How to run it (15 Dec: a build stopped here):** each Bash call must be plain `bash jv-build.sh ...` with the values typed out. Loops
+(`for u in ...; do ...; done`), `$variables`, `$(...)`, pipes, `cd` and any other command are refused by your permissions. Several plain
+calls may be joined with `&&` (e.g. `bash jv-build.sh look-upload u1... && bash jv-build.sh look-upload u2...`). If a call is refused for
+permission, run the same thing again in that plain form; never stop the build over it.
+
 ## How to build
 
 1. Run `plan`. Read the whole guide. Their answers are the rules: voice words, emoji level, hashtags to use and avoid, words they love and
