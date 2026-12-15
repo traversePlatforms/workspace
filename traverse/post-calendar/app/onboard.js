@@ -552,7 +552,10 @@
       var x = new XMLHttpRequest(); x.open('POST', 'api/cal.php?action=obupload'); x.setRequestHeader('X-PC', '1'); x.withCredentials = true;
       x.upload.onprogress = function (e) { if (prog && e.lengthComputable) prog.textContent = 'Uploading ' + i + ' of ' + list.length + ': ' + Math.round(100 * e.loaded / e.total) + '%'; };
       x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} if (j.ok) { good++; O.ups.push(j.upload); O.fresh.push(j.upload.id); if (O.cur) O.cur.swirl(); } else bad.push((f.name || 'A file') + ': ' + (j.error || (x.status === 413 ? 'too big to send from here.' : 'did not upload (' + x.status + ').'))); one(); };
-      x.onerror = function () { bad.push((f.name || 'A file') + ': the upload stopped. Check the connection and try again.'); one(); };
+      /* 15 Dec (Cammie: "1 did not go in. Check connection", her connection fine): a dropped request is tried once more by itself, and if it
+         drops again it is logged on the server like every other refusal, so the reason is never a guess */
+      x.onerror = function () { if (!f._pcRetry) { f._pcRetry = 1; i--; if (prog) prog.textContent = 'Trying ' + (f.name || 'that file') + ' again\u2026'; setTimeout(one, 1500); return; }
+        miss(f, 'the upload was cut off before it finished. Try it again in a moment.'); one(); };
       x.send(fd);
     }
     one();
