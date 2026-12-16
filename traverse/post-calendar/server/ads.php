@@ -195,7 +195,7 @@ function pcAdBuild(array &$ad, array $client, string $by): ?string {
         if (empty($r['id'])) return $fail('The ad\'s picture and words', $r); $M['creative'] = (string) $r['id'];
     }
     if (empty($M['campaign'])) {
-        $r = pcAdG('POST', $act . '/campaigns', ['name' => mb_substr($ad['name'], 0, 60) . ' · Posts ' . pcWall(pcNow(), 'j M Y'), 'objective' => 'OUTCOME_TRAFFIC', 'status' => 'PAUSED', 'buying_type' => 'AUCTION', 'special_ad_categories' => '[]']);
+        $r = pcAdG('POST', $act . '/campaigns', ['name' => mb_substr($ad['name'], 0, 60) . ' · Posts ' . pcWall(pcNow(), 'j M Y'), 'objective' => 'OUTCOME_TRAFFIC', 'status' => 'PAUSED', 'buying_type' => 'AUCTION', 'special_ad_categories' => '[]', 'is_adset_budget_sharing_enabled' => 'false']);   /* 15 Dec 2026: Meta now requires this when the budget is on the ad set */
         if (empty($r['id'])) return $fail('The campaign', $r); $M['campaign'] = (string) $r['id'];
     }
     if (empty($M['adset'])) {
