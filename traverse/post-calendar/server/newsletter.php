@@ -70,7 +70,7 @@ function pcNlProblems(array $S, array $p): array {
     $c = $S['clients'][$p['client']] ?? null; $why = []; $nl = (array) ($p['nl'] ?? []);
     if (!$c || !empty($c['archived'])) $why[] = 'This client is archived.';
     if (!pcNlSender((string) $p['client'])) $why[] = 'No newsletter sender connected for ' . ($c['name'] ?? $p['client']) . ', so a newsletter can\'t be approved or sent here.';
-    if (!$p['at']) $why[] = 'Pick a date and time.';
+    if (!$p['at']) { if (!pcNlSendNow($p)) $why[] = 'Pick a date and time.'; }   /* send when approved (16 Dec 2026): no time until it is approved */
     elseif ((int) $p['at'] < pcNow() + 60) $why[] = 'The time has passed. Pick a time in the future.';
     if (trim((string) ($nl['subject'] ?? '')) === '') $why[] = 'Write the subject line.';
     if (trim((string) ($nl['body'] ?? '')) === '') $why[] = 'Write the newsletter.';
@@ -117,7 +117,13 @@ function pcNlElsewhere(string $body, string $mode): array { return array_values(
 function pcNlLibFind(array $L, string $key): ?array {
     if ($key === '') return null; $hit = null;
     foreach ($L as $im) { $names = array_merge([(string) ($im['name'] ?? '')], (array) ($im['aka'] ?? [])); if (in_array($key, array_map('mb_strtolower', $names), true) && (!$hit || (int) $im['at'] >= (int) $hit['at'])) $hit = $im; }
-    return $hit;
+    if ($hit) return $hit;
+    /* 16 Dec 2026: the same name in another picture format (her page says sponsor-roe.jpg, the file she has is sponsor-roe.png): taken only
+       when exactly one picture in the library has that name */
+    $stem = fn(string $n) => preg_match('/^(.+)\.(jpe?g|png|gif|webp)$/i', $n, $m) ? mb_strtolower($m[1]) : null;
+    $want = $stem($key); if ($want === null) return null; $ids = []; $one = null;
+    foreach ($L as $im) foreach (array_merge([(string) ($im['name'] ?? '')], (array) ($im['aka'] ?? [])) as $n) if ($stem((string) $n) === $want) { $ids[(string) $im['id']] = 1; $one = $im; }
+    return count($ids) === 1 ? $one : null;
 }
 /** swap every picture whose file name is in the library (relative, or on another host) for our address. Returns [body, how many swapped] */
 function pcNlRewrite(string $body, string $mode, ?array $L = null): array {
@@ -192,4 +198,67 @@ function pcNlFetch(string $url): array {
     if ($got > PC_NL_IMG_MAX) { @unlink($t); return ['error' => 'That picture is over 5 MB.']; }
     if (!$ok || $code !== 200) { @unlink($t); return ['error' => 'That picture could not be fetched (' . ($code ?: 'no answer') . ').']; }
     return ['tmp' => $t];
+}
+
+/* ================================================================ send when approved (16 Dec 2026)
+   Matthew: "for this particular newsletter dont set a time just allow cammie to approve it when its done". A newsletter with sendNow and no
+   time: approving it gives it the approval's own time, so the runner hands it over at its next pass (within five minutes). Unapprove takes the
+   time off again. Setting a date turns it off. Set per post from the server only (php runner.php sendnow <post> on|off). */
+function pcNlSendNow(array $p): bool { return pcIsNl($p) && !empty($p['sendNow']); }
+
+/* ================================================================ every two weeks (16 Dec 2026)
+   Matthew's standing rules for Peak: a newsletter every 2 weeks. nl-cadence.json in the calendar's data folder, per client:
+     {"peak": {"on": true, "every": 14, "anchor": "2026-12-16", "time": "10:30", "remind": 7, "for": "Cammie", "set": "..."}}
+   Each runner pass: when the client has no newsletter dated after now, an empty draft (Paste HTML) is made on the next date of the grid
+   (anchor + every days, at time, Mountain wall clock) that is after now and after the latest dated newsletter. `remind` days before its
+   date, while it is still a draft, the post gets a reminder notice for whoever approves. It never approves anything: an unapproved slot
+   stays a draft and nothing is sent. A removed slot is not made again (the latest date counts removed newsletters too). */
+function pcNlCadenceCfg(): array {
+    $o = [];
+    foreach ((array) pcJread('nl-cadence.json', []) as $cid => $c) {
+        if (!is_array($c) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($c['anchor'] ?? '')) || pcAt((string) $c['anchor'], (string) ($c['time'] ?? '')) === null) continue;
+        $o[(string) $cid] = ['on' => !empty($c['on']), 'every' => max(7, min(62, (int) ($c['every'] ?? 14))), 'anchor' => (string) $c['anchor'], 'time' => (string) $c['time'],
+            'remind' => max(0, min(30, (int) ($c['remind'] ?? 7))), 'for' => (string) ($c['for'] ?? '')];
+    }
+    return $o;
+}
+/** the next $n grid dates after $after */
+function pcNlGrid(array $c, int $after, int $n = 3): array {
+    $o = []; $d = new DateTime($c['anchor'] . ' ' . $c['time'], new DateTimeZone(PC_TZ));
+    for ($k = 0; $k < 2000 && count($o) < $n; $k++) { if ($d->getTimestamp() > $after) $o[] = $d->getTimestamp(); $d->modify('+' . $c['every'] . ' days'); }
+    return $o;
+}
+/** the latest dated newsletter of a client (any status), 0 if none */
+function pcNlLatest(array $S, string $cid): int { $m = 0; foreach ($S['posts'] as $p) if (pcIsNl($p) && $p['client'] === $cid && !empty($p['at'])) $m = max($m, (int) $p['at']); return $m; }
+/** what the next slots would be (for the command line and the report) */
+function pcNlCadenceNext(string $cid, int $n = 3): array {
+    $c = pcNlCadenceCfg()[$cid] ?? null; if (!$c) return []; $S = pcState(); $now = pcNow(); $last = pcNlLatest($S, $cid);
+    return pcNlGrid($c, $last > $now ? $last : $now, $n);
+}
+function pcNlCadence(int $now, ?callable $say = null): void {
+    $C = pcNlCadenceCfg(); if (!$C) return;
+    pcMutate(function (array &$S) use ($C, $now, $say) {
+        foreach ($C as $cid => $c) {
+            if (!$c['on'] || !pcMine($cid) || !isset($S['clients'][$cid]) || !empty($S['clients'][$cid]['archived']) || !pcNlSender($cid)) continue;
+            $last = pcNlLatest($S, $cid);
+            if ($last <= $now) {
+                $at = pcNlGrid($c, $now, 1)[0] ?? null;
+                if ($at) {
+                    $p = pcNewPost($cid, ['type' => 'newsletter', 'targets' => ['email'], 'at' => $at, 'nl' => ['subject' => '', 'pre' => '', 'body' => '', 'list' => 'everyone', 'mode' => 'html'],
+                        'slot' => ['every' => $c['every'], 'made' => $now]], 'Posts (every ' . $c['every'] . ' days)');
+                    pcLog($p, 'Posts', 'Newsletter slot made as a draft for ' . pcWall($at) . ' (a newsletter every ' . $c['every'] . ' days). Paste its HTML, preview and approve; it is not sent until approved.');
+                    $S['posts'][$p['id']] = $p; if ($say) $say('newsletter slot ' . $p['id'] . ' ' . $cid . ' for ' . pcWall($at));
+                }
+            }
+            foreach ($S['posts'] as $id => &$p) {
+                if ($p['client'] !== $cid || !pcIsNl($p) || empty($p['slot']) || empty($p['at'])) continue;
+                $rem = ($p['notice']['kind'] ?? '') === 'remind';
+                if (in_array($p['status'], ['draft', 'changes'], true) && empty($p['slot']['reminded']) && (int) $p['at'] > $now && (int) $p['at'] - $now <= $c['remind'] * 86400 && empty($p['notice'])) {
+                    $p['notice'] = ['text' => ($c['for'] !== '' ? $c['for'] . ': ' : '') . 'this newsletter is due ' . pcWall((int) $p['at'], 'D j M, g:i a') . '. Paste its HTML, open the preview and approve it before then. Not approved = not sent.', 'kind' => 'remind', 'by' => 'Posts', 'at' => $now];
+                    $p['slot']['reminded'] = $now; pcLog($p, 'Posts', 'Reminder put on the post (' . $c['remind'] . ' days before its date)');
+                } elseif ($rem && !in_array($p['status'], ['draft', 'changes'], true)) { $p['notice'] = null; pcLog($p, 'Posts', 'Reminder taken off (' . $p['status'] . ')'); }
+            }
+            unset($p);
+        }
+    });
 }

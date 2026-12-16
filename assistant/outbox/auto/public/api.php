@@ -326,7 +326,7 @@ if ($action === 'rules') {
 }
 if ($action === 'state-to') {
     $i = $autoIdx(); $a = &$A[$i]; $to = (string) ($B['to'] ?? ''); $from = $a['state']; $note = trim((string) ($B['note'] ?? ''));
-    if ($to === 'Live') fail('Live needs a sender, and this build has none. Nothing sends.', 409, ['why' => oaSendBlockers($W, array_replace($a, ['state' => 'Live']))]);
+    if ($to === 'Live') fail('Automations cannot go Live in this build (only Peak\'s newsletters from Posts send). Nothing sends.', 409, ['why' => oaSendBlockers($W, array_replace($a, ['state' => 'Live']))]);
     $ok = [['Draft', 'Shadow', 'edit'], ['Shadow', 'Draft', 'edit'], ['Shadow', 'Awaiting approval', 'edit'], ['Awaiting approval', 'Approved', 'approve'], ['Awaiting approval', 'Shadow', 'approve'], ['Approved', 'Shadow', 'edit'], ['Awaiting approval', 'Draft', 'edit']];
     $rule = null; foreach ($ok as $x) if ($x[0] === $from && $x[1] === $to) $rule = $x; if (!$rule) fail('It cannot go from ' . $from . ' to ' . $to . '.', 409);
     $need($rule[2]);

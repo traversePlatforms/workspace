@@ -248,8 +248,10 @@ for (const [f, extra] of [['light-golden.php', []], ['design-test.php', [path.jo
 for (const f of fs.readdirSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public')).filter(f => f.endsWith('.php'))) {
   const s = fs.readFileSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public', f), 'utf8');
   /* 3 Dec 2026: the one exception is ses-events.php's oaSnsGet, a GET to Amazon's SNS only (signing certificate, subscribe link) */
-  const t = f === 'ses-events.php' ? s.replace(/function oaSnsGet\([^]*?\n\}/, m => /oaSnsHostOk\(\$url\)/.test(m) ? '' : m) : s;
-  ok(!/curl_|fsockopen|stream_socket_client|\bmail\s*\(|file_get_contents\(\s*['"]https?:|stream_context_create/.test(t), f + ': no network call anywhere' + (f === 'ses-events.php' ? ' (but the SNS-only reader)' : ''));
+  /* 16 Dec 2026: and send.php's oaSesSend, a POST to Amazon SES only (the URL oaSesRequest builds: https://email.<region>.amazonaws.com) */
+  let t = f === 'ses-events.php' ? s.replace(/function oaSnsGet\([^]*?\n\}/, m => /oaSnsHostOk\(\$url\)/.test(m) ? '' : m) : s;
+  if (f === 'send.php') t = t.replace(/function oaSesSend\([^]*?\n\}/, m => /oaSesRequest\(/.test(m) && /CURLPROTO_HTTPS/.test(m) && !/CURLOPT_URL => (?!\$q\['url'\])/.test(m) ? '' : m);
+  ok(!/curl_|fsockopen|stream_socket_client|\bmail\s*\(|file_get_contents\(\s*['"]https?:|stream_context_create/.test(t), f + ': no network call anywhere' + (f === 'ses-events.php' ? ' (but the SNS-only reader)' : f === 'send.php' ? ' (but the SES-only sender)' : ''));
 }
 const cr = fs.readFileSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), 'utf8');
 ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'the CourtReserve connector only uses the GET helper');
@@ -347,7 +349,7 @@ try {
   ok(s.facts.people > 50 && s.facts.source === 'demo', 'the Demo club has its made-up people');
   ok(!JSON.stringify(s).includes('"secret"') && !JSON.stringify(s.ws).includes(peakWs.secret), 'the unsubscribe secret never reaches the page');
   ok(s.automations.every(a => a.week && typeof a.week.people === 'number'), 'each automation carries "would match N this week"');
-  ok(s.sending.on === false && s.sending.inBuild === false && s.sending.missing.length > 0, 'sending: off, not in this build, and says what is missing');
+  ok(s.sending.on === false && s.sending.inBuild === true && s.sending.missing.length > 0, 'sending: off for the workspace, and says what is missing');
   const P = (await call('state', null, { w: 'peak' })).j;
   ok(P.ok && P.ws.on === true && P.ws.sending.on === false && P.me.can.approve === false && P.automations.every(a => a.blockers.length), 'Peak: shadow on, sending off; Matthew cannot approve there (only the client\'s approver); every automation still blocked (DRAFT words)');
   ok((await call('state', null, { w: 'nope' })).status === 404, 'an unknown workspace: 404');
@@ -486,7 +488,7 @@ try {
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Shadow', note: 'Shorter, please.' }); ok(r.j.ok, 'ask for changes, with a comment');
   await call('state-to', { w: 'demo', a: 'review', to: 'Awaiting approval' });
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Approved' }); ok(r.j.ok, 'the owner approves where the workspace allows it (Demo club)');
-  r = await call('state-to', { w: 'demo', a: 'review', to: 'Live' }); ok(r.status === 409 && /no(ne)?\b|Nothing sends/.test(r.j.error) && r.j.why[0].includes('does not send'), 'Live is refused: there is no sender in this build');
+  r = await call('state-to', { w: 'demo', a: 'review', to: 'Live' }); ok(r.status === 409 && /Nothing sends/.test(r.j.error) && r.j.why.length > 0, 'Live is refused: automations do not send in this build');
   ok(P.automations.find(a => a.id === 'google-review').state === 'Shadow', 'Peak: the automations run in Shadow since the connection');
   r = await call('state-to', { w: 'peak', a: 'google-review', to: 'Awaiting approval' }); ok(r.status === 409 && /DRAFT|bracket/.test(r.j.error), 'Peak: the DRAFT placeholder words block approval');
   r = await call('pause', { w: 'demo', a: 'review', paused: true }); ok(r.j.paused === true, 'pause');
@@ -703,7 +705,7 @@ try {
       pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
       const pw = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8'));
       ok(r.j.ok && pa.state === 'Approved' && pa.approved.by === 'Cammie' && pa.approved.versions[0].v === v1.v + 2, 'Cammie approves it (version ' + (v1.v + 2) + ' recorded)');
-      ok(pw.sending.on === false && pa.state !== 'Live' && (await call('state', null, { w: 'peak' })).j.sending.inBuild === false && (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Live' }, {}, cc)).status === 409, 'approving turns nothing on: sending stays off, Live is refused, the build sends nothing');
+      ok(pw.sending.on === false && pa.state !== 'Live' &&  (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Live' }, {}, cc)).status === 409, 'approving turns nothing on: sending stays off, Live is refused, the build sends nothing');
       r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.approvedV === v1.v + 2 && r.j.old.v === v1.v + 2 && r.j.new.v === v1.v + 2 && r.j.versions.find(x => x.v === v1.v + 2).tag === 'last approved', 'after approval, old defaults to the approved version');
       await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your Peak payment didn’t go through (2)', pre: 'x', blocks: [{ t: 'text', v: 'Hi {first_name}, please update your card.' }] });
       r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');

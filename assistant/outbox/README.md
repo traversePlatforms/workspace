@@ -129,18 +129,32 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
   `oaSanitizeHtml`) or the Posts markup in Peak's brand (`oaPnlMarkup`); the sender adds the preheader, the footer (public name, postal
   address, phone, why, Unsubscribe = `u.php`, the workspace's own token) and the List-Unsubscribe headers (`oaPnlMessage`).
 - Sending: `oaDeliver` with a "newsletter-<post>" opted-in promotional item, so every gate of the automations applies (OA_SENDING_IN_BUILD,
-  the workspace switch, the From address, the address, suppression checked last, tracking). **Nothing sends from this build.** Handoff
-  refuses while any gate is closed; Posts refuses approval then.
+  the newsletter switch, the From address, the address, suppression checked last, tracking). Handoff refuses while any gate is closed;
+  Posts refuses approval then.
 - Data: `ws/peak/posts-nl/<issue>.json` (the handed-over words, who approved, the queue of person ids) and `<issue>-sent.jsonl` (person id,
   sent or why not; never an address). Before every run it re-reads Posts' state (`OA_POSTS_STATE` in tests): the post publishing, the same
   approval fingerprint (by Matthew or Cammie, `OA_PNL_APPROVERS`), time and words; consent and suppression are read again per run. Runs:
-  the handoff, then each Posts runner pass (`status`, about 45 s, at most 10 a second; SES allows 14).
-- To actually send (Matthew's calls): a From address on `email.peakpickleball.us` (SES identity verified, DKIM and custom MAIL FROM
-  `bounce.email.peakpickleball.us` verified, production access granted, checked 16 Dec), a Reply-To, `OA_SENDING_IN_BUILD` and the SES call
-  in `oaDeliver` (still "not reachable in this build"), then the Peak sending switch. The roster already brings the members (opted in) here
+  the handoff, then each Posts runner pass (`status`, about 45 s, at most 12 a second; SES allows 14).
+- SES for `email.peakpickleball.us`: identity verified, DKIM and custom MAIL FROM `bounce.email.peakpickleball.us` verified, production
+  access granted (checked 16 Dec). The roster already brings the members (opted in) here
   since 2 Dec; no new ingest was added.
 - Deploy: the file goes up with the rest of `auto/` (`assemble.mjs`); in the other companies' folders it answers "The Peak workspace is
   missing" (their workspaces are not Peak's).
+- **Sending ON for Peak newsletters (16 Dec 2026).** Matthew: "go ahead and switch it on but for this particular newsletter dont set a time
+  just allow cammie to approve it when its done". `OA_SENDING_IN_BUILD` is true and `oaDeliver` really calls Amazon SES (`oaSesSend`: SES v2
+  SendEmail, raw MIME, one kept-open connection; throttling, Amazon errors or no answer = that person again next run, never marked sent).
+  The newsletters have **their own switch**, `sending.nlOn` (`php cli.php nlswitch peak on "who, when, why" | off | status`), switched on
+  16 Dec with his words above; the automations' switch (`sending.on`) stays off and api.php still refuses Live, so no automation sends.
+  From "Peak Pickleball" <newsletter@email.peakpickleball.us>, Reply-To cammiewilson@peakpickleball.us (Matthew's choice; workspace
+  `sending`). List-Unsubscribe is the https one-click link only (the From address has no mailbox for a mailto). At most 12 a second
+  (`OA_PNL_GAP`). Bounces and complaints: configuration set `traverse-outbox` -> SNS -> `ses-events.php` -> Peak's suppression list
+  (checked 16 Dec with the mailbox simulator: bounce and complaint both landed). `php cli.php sescheck peak <x@simulator.amazonses.com>`
+  sends one built newsletter to Amazon's mailbox simulator only (refuses any other address).
+- **Always include (16 Dec 2026).** Matthew: "yes add the staff and the 5 people. They should always recieve a newsletter". The list is
+  data, `ws/peak/always-include.json` (`people`: email, name, why, by, at): the @peakpickleball.us staff (not test or shared mailboxes) and
+  five named people. Added to the consent audience, deduped by id and address; the suppression list and CourtReserve's unsubscribe still
+  win (held off, by name, in `oaPnlAudience`). Someone not in the roster gets the id `ai-<sha256 prefix>`. Logs keep ids only. The preview
+  shows the total and how many the list added.
 
 ## J.A.R.V.I.S. (9 Dec 2026)
 

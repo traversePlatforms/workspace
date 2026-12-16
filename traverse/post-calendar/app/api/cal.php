@@ -265,7 +265,7 @@ if ($action === 'nlpreview') {
     if (empty($r['ok'])) out(['ok' => false, 'connected' => true, 'error' => (string) ($r['error'] ?? 'The preview did not come back.')]);
     out(['ok' => true, 'connected' => true, 'fingerprint' => pcFingerprint($p), 'list' => pcNlListText((string) $p['client'], (string) ($nl['list'] ?? '')), 'canApprove' => pcNlApprover((string) $p['client']),
         'missing' => pcNlMissing((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? '')), 'elsewhere' => pcNlElsewhere((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? ''))]
-        + array_intersect_key($r, array_flip(['subject', 'pre', 'html', 'text', 'recipients', 'unsubs', 'address', 'mail', 'from', 'fromName', 'replyTo', 'ready', 'blockers', 'left', 'audience', 'notes', 'bytes'])));
+        + array_intersect_key($r, array_flip(['subject', 'pre', 'html', 'text', 'recipients', 'unsubs', 'address', 'mail', 'from', 'fromName', 'replyTo', 'ready', 'blockers', 'left', 'always', 'audience', 'notes', 'bytes'])));
 }
 /* the newsletter image library (16 Dec 2026, newsletter.php): every picture with where it is used; anyone signed in to this calendar may look */
 if ($action === 'nlimages') {
@@ -401,7 +401,7 @@ function applyFields(array &$p, array $b, array $S, bool $new = false): ?string 
         if (array_key_exists('date', $b) || array_key_exists('time', $b)) {
             $d = (string) ($b['date'] ?? ''); $tm = (string) ($b['time'] ?? '');
             if ($d === '' && $tm === '') $p['at'] = null;
-            else { $at = pcAt($d, $tm); if ($at === null) return 'That date or time does not look right.'; $p['at'] = $at; }
+            else { $at = pcAt($d, $tm); if ($at === null) return 'That date or time does not look right.'; $p['at'] = $at; unset($p['sendNow']); }   /* a date: no longer "send when approved" */
         }
         $p['nl'] = pcNlFields($b, (array) ($p['nl'] ?? []));
         if (($p['nl']['mode'] ?? '') === 'html' && !pcNlHtmlOk((string) ($p['client'] ?? ''))) return 'This calendar\'s newsletter sender does not take pasted HTML. Use Write it here.';
@@ -660,8 +660,9 @@ switch ($action) {
             if (($fp = (string) ($GLOBALS['body']['fingerprint'] ?? '')) !== '' && $fp !== pcFingerprint($p)) fail('This post changed since you opened it. Look at it again before approving.', 409);
             if (pcIsNl($p) && ($fp === '' || ($GLOBALS['body']['seen'] ?? '') !== $fp)) fail('Open the newsletter\'s preview before approving it, so what you approve is what you saw.', 409);
             if ($why = pcProblems($S, $p)) fail(implode(' ', $why), 409);
+            $now0 = !$p['at'] && pcNlSendNow($p); if ($now0) $p['at'] = pcNow();   /* send when approved (16 Dec 2026): it goes at the runner's next pass */
             $p['status'] = 'approved'; $p['approval'] = ['by' => $ME, 'at' => pcNow(), 'hash' => pcFingerprint($p)];
-            pcLog($p, $ME, 'Approved for ' . pcWall((int) $p['at']));
+            pcLog($p, $ME, $now0 ? 'Approved: sends now (at the next pass, within 5 minutes)' : 'Approved for ' . pcWall((int) $p['at']));
             $S['posts'][$id] = $p; return pcPostView($S, $p);
         });
         out(['ok' => true, 'post' => $p]);
@@ -670,7 +671,7 @@ switch ($action) {
         needApprover();
         $p = pcMutate(function (array &$S) use ($id, $ME) {
             $p = needPost($S, $id); if ($p['status'] !== 'approved') fail('It is not approved.', 409);
-            $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, $ME, 'Unapproved'); $S['posts'][$id] = $p; return pcPostView($S, $p);
+            $p['status'] = 'draft'; $p['approval'] = null; if (pcNlSendNow($p)) $p['at'] = null; pcLog($p, $ME, 'Unapproved'); $S['posts'][$id] = $p; return pcPostView($S, $p);
         });
         out(['ok' => true, 'post' => $p]);
     }

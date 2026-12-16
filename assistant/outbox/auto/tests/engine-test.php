@@ -144,9 +144,9 @@ $bl = oaBlockers($W, oaFromTemplate($lib['birthday'], 'test')); t((bool) array_f
 $W4 = $W; $W4['address'] = ''; t((bool) array_filter(oaBlockers($W4, $A[3]), fn($x) => str_contains($x, 'postal address')), 'no postal address blocks approval');
 
 /* ---- the sender layer: disabled, every gate, and the fake adapter */
-t(OA_SENDING_IN_BUILD === false, 'this build has live sending switched off in the code');
+t(OA_SENDING_IN_BUILD === true, 'the code switch is on since 16 Dec 2026 (Posts newsletters; automations still cannot go Live)');
 $live = array_replace($A[0], ['state' => 'Live']);
-$b = oaSendBlockers($W, $live); t(str_contains($b[0], 'does not send'), 'the first gate is the build switch');
+$b = oaSendBlockers($W, $live); t(!array_filter($b, fn($x) => str_contains($x, 'does not send')) && (bool) array_filter($b, fn($x) => str_contains($x, 'only Matthew')), 'the build switch is on; the workspace\'s own switch still stops it');
 t((bool) array_filter(oaSendBlockers($W, $A[0]), fn($x) => str_contains($x, 'not Live')), 'an automation that is not Live does not send');
 t((bool) array_filter($b, fn($x) => str_contains($x, 'only Matthew')), 'sending is off for the workspace until Matthew switches it on');
 $Ws = $W; $Ws['sending']['adapter'] = 'ses'; t((bool) array_filter(oaAdapterBlockers($Ws, 'ses', 'opted-in'), fn($x) => str_contains($x, 'aws-ses.json')), 'SES refuses without the key file');

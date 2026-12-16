@@ -128,7 +128,7 @@ function pcFingerprint(array $p): string {
     /* LinkedIn (2026-11-18): its words and first comment count too, added only when there are any, so every post made before keeps its fingerprint */
     if (in_array('li', $t, true) || (string) ($p['li'] ?? '') !== '' || (string) ($p['li_comment'] ?? '') !== '') $a[] = ['li', (string) ($p['li'] ?? ''), (string) ($p['li_comment'] ?? '')];
     /* a newsletter (2026-12-12): its subject, preheader, body and list too, added only for newsletters, so every other post keeps its fingerprint */
-    if (($p['type'] ?? '') === 'newsletter') { $nl = (array) ($p['nl'] ?? []); $a[] = ['nl', (string) ($nl['subject'] ?? ''), (string) ($nl['pre'] ?? ''), (string) ($nl['body'] ?? ''), (string) ($nl['list'] ?? '')] + (($nl['mode'] ?? '') === 'html' ? [5 => 'html'] : []); }   /* + Paste HTML (16 Dec 2026): the mode, only when HTML, so older newsletters keep theirs */
+    if (($p['type'] ?? '') === 'newsletter') { $nl = (array) ($p['nl'] ?? []); $a[] = ['nl', (string) ($nl['subject'] ?? ''), (string) ($nl['pre'] ?? ''), (string) ($nl['body'] ?? ''), (string) ($nl['list'] ?? '')] + (($nl['mode'] ?? '') === 'html' ? [5 => 'html'] : []) + (!empty($p['sendNow']) ? [6 => 'send when approved'] : []); }   /* + Paste HTML (16 Dec 2026): the mode, only when HTML, so older newsletters keep theirs */
     return hash('sha256', json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 }
 function pcNewPost(string $client, array $f, string $by): array {

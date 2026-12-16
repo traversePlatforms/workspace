@@ -147,7 +147,15 @@ try {
   let pv = await call('cammie', 'nlpreview', undefined, '&id=' + NP);
   ok(pv.ok && pv.connected && pv.recipients === 4, 'preview: goes to 4 people now (opted in, less unsubscribed, suppressed, no consent, staff, no address, one per address)' + (pv.ok ? ' got ' + pv.recipients : ': ' + pv.error));
   ok(pv.left && pv.left['on the do-not-contact list'] === 1 && pv.left['not opted in to marketing email'] === 1 && pv.left['same address as another account (one email each)'] === 1, 'preview: who is left out, by reason');
-  ok(pv.ready === false && pv.blockers.some((x) => /Sending is off for this workspace/.test(x)), 'preview: the sender is off (Matthew\'s switch), and says so');
+  /* the always-include list (Matthew 16 Dec: "yes add the staff and the 5 people. They should always recieve a newsletter") */
+  writeFileSync(join(OAD, 'ws', 'peak', 'always-include.json'), JSON.stringify({ people: [
+    { email: 'A1@example.com', name: 'Already In' }, { email: 'staff@example.com', name: 'Staff Person' }, { email: 'sup@example.com', name: 'Suppressed Person' },
+    { email: 'unsub@example.com', name: 'Unsubscribed Person' }, { email: 'new.person@example.com', name: 'New Person' }, { email: 'NEW.person@example.com', name: 'Twice' }] }));
+  pv = await call('cammie', 'nlpreview', undefined, '&id=' + NP);
+  ok(pv.recipients === 6 && pv.always && pv.always.listed === 5 && pv.always.added === 2 && pv.always.already === 1 && pv.always.held === 2, 'always-include: staff and a new person added (6 now), one already in, the suppressed and the unsubscribed held off ' + JSON.stringify([pv.recipients, pv.always]));
+  { const ai = spawnSync('php', ['-r', 'require $argv[1]; $W = oaWs("peak"); $a = oaPnlAudience($W, true); echo json_encode(["held" => $a["held"], "extra" => array_keys($a["extra"]), "n" => count($a["ids"])]);', join(OB, 'auto', 'posts-nl.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' }); const aj = JSON.parse(ai.stdout || '{}');
+    ok(aj.n === 6 && aj.extra.length === 1 && /^ai-[0-9a-f]{16}$/.test(aj.extra[0]) && aj.held && aj.held['Suppressed Person'] && aj.held['Unsubscribed Person'] === 'unsubscribed at CourtReserve', 'held off by name with the reason; a person not in CourtReserve gets an ai- id ' + ai.stdout + ai.stderr); }
+  ok(pv.ready === false && pv.blockers.some((x) => /Newsletter sending is off for this workspace/.test(x)), 'preview: the sender is off (Matthew\'s switch), and says so');
   const H = pv.html || '';
   ok(/<style>[^<]*\.pad\{padding:30px 40px\}/.test(H) && /@media\(max-width:620px\)/.test(H) && /class="pad"/.test(H) && /bgcolor="#eef1f4"/.test(H), 'her <style> block, classes, tables and colours are kept');
   ok(!/<script|onclick|<iframe|<form|<input|evil\.example\/x\.css|@import|url\(/i.test(H), 'scripts, onclick, iframe, form, external CSS/JS, @import and url() are gone');
@@ -192,8 +200,8 @@ try {
   ok(r._status === 409 && /sender is not on yet/.test(r.error) && peakState().posts[NP].status === 'draft', 'with Peak\'s sender off, nothing can be approved (Cammie)');
   r = await call('matthew', 'approve', { id: NP, fingerprint: await fp(), seen: await fp() });
   ok(r._status === 409 && /sender is not on yet/.test(r.error), 'nor by Matthew');
-  setWs((W) => { W.sending.on = true; W.sending.onBy = 'Matthew Sharpe'; W.sending.fromEmail = 'news@email.peakpickleball.us'; });   /* the test's fake sender stands in for SES */
-  pv = await call('cammie', 'nlpreview', undefined, '&id=' + NP); ok(pv.ready === true && pv.from === 'news@email.peakpickleball.us', 'with the switch on (test only), the sender is ready');
+  setWs((W) => { W.sending.nlOn = true; W.sending.nlOnBy = 'Matthew Sharpe'; W.sending.fromEmail = 'newsletter@email.peakpickleball.us'; W.sending.replyTo = 'cammie@example.com'; });   /* the newsletter switch only; the automations' switch stays off */   /* the test's fake sender stands in for SES */
+  pv = await call('cammie', 'nlpreview', undefined, '&id=' + NP); ok(pv.ready === true && pv.from === 'newsletter@email.peakpickleball.us' && pv.replyTo === 'cammie@example.com', 'with the switch on (test only), the sender is ready');
   for (const w of ['tyler', 'bria', 'viewer', 'drafter', 'editor', 'check', 'other']) { const x = await call(w, 'approve', { id: NP, fingerprint: pv.fingerprint, seen: pv.fingerprint }); ok(x._status === 403 && peakState().posts[NP].status === 'draft', w + ' cannot approve a Peak newsletter (' + x._status + ')'); }
   { const x = await call('matthew', 'approve', { id: NP, fingerprint: pv.fingerprint, seen: pv.fingerprint }, '', 'peak', { 'X-View-As': 'Cammie' }); ok(x._status >= 400 && peakState().posts[NP].status === 'draft', 'Matthew looking through Cammie\'s eyes cannot approve (' + x._status + ')'); }
   r = await call('cammie', 'approve', { id: NP, fingerprint: pv.fingerprint });
@@ -231,22 +239,76 @@ try {
   ok(['publishing', 'published'].includes(p.status), 'the runner hands it over (' + p.status + ')' + (p.error ? ': ' + p.error : ''));
   rr = run(at + 330); p = peakState().posts[NP];
   const F = fakes();
-  ok(p.status === 'published' && p.done.email.ok === 4 && p.done.email.bad === 0, 'published with the counts: 4 emailed' + (p.done && p.done.email ? '' : ' (' + p.status + ' ' + (p.error || '') + ')'));
-  ok(F.length === 4 && F.map((x) => x.to).sort().join() === 'a1@example.com,a2@example.com,a3@example.com,a4@example.com', 'exactly the 4 opted-in, unsuppressed addresses got it, one each');
-  ok(F.every((x) => /^<https?:\/\/[^>]+\/auto\/u\.php\?t=/.test(x.headers['List-Unsubscribe']) && x.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click' && /news@email\.peakpickleball\.us/.test(x.headers.From)), 'each with List-Unsubscribe (one-click) and the From on Peak\'s sending domain');
-  rr = run(at + 630); ok(fakes().length === 4, 'nobody twice');
+  ok(p.status === 'published' && p.done.email.ok === 6 && p.done.email.bad === 0, 'published with the counts: 6 emailed' + (p.done && p.done.email ? '' : ' (' + p.status + ' ' + (p.error || '') + ')'));
+  ok(F.length === 6 && F.map((x) => x.to).sort().join() === 'a1@example.com,a2@example.com,a3@example.com,a4@example.com,new.person@example.com,staff@example.com', 'exactly the 4 opted-in addresses plus the 2 always-include people got it, one each; nobody suppressed');
+  ok(F.every((x) => /^<https?:\/\/[^>]+\/auto\/u\.php\?t=/.test(x.headers['List-Unsubscribe']) && x.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click' && /newsletter@email\.peakpickleball\.us/.test(x.headers.From) && x.headers['Reply-To'] === 'cammie@example.com' && !/mailto:/.test(x.headers['List-Unsubscribe'])), 'each with List-Unsubscribe (one-click) and the From on Peak\'s sending domain');
+  rr = run(at + 630); ok(fakes().length === 6, 'nobody twice');
   ok(!existsSync(join(OAD, 'ws', 'peak', 'posts-nl', 'n' + NP.slice(1) + '-sent.jsonl')) || !readFileSync(join(OAD, 'ws', 'peak', 'posts-nl', 'n' + NP.slice(1) + '-sent.jsonl'), 'utf8').includes('@'), 'the sent log keeps person ids, never addresses');
   /* a newsletter approved by someone else (state edited by hand) is refused by the runner and by Outbox */
   r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NP2 = r.id;
   const e2 = await call('cammie', 'edit', { id: NP2, subject: 'Second', body: '# Hello\n\nA short one.', date: day(4), time: '10:00' });
   const s2 = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); const q2 = s2.posts[NP2]; q2.status = 'approved'; q2.approval = { by: 'Tyler', at: now, hash: e2.post.fingerprint }; writeFileSync(PEAKSTATE, JSON.stringify(s2));
-  run(q2.at + 30); ok(peakState().posts[NP2].status === 'failed' && fakes().length === 4, 'approved by anyone else: failed, nothing sent ' + peakState().posts[NP2].status + ' ' + fakes().length);
+  run(q2.at + 30); ok(peakState().posts[NP2].status === 'failed' && fakes().length === 6, 'approved by anyone else: failed, nothing sent ' + peakState().posts[NP2].status + ' ' + fakes().length);
   const br = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'handoff'], { input: JSON.stringify({ post: NP2, fp: 'f'.repeat(64), at: q2.at, by: 'Tyler', subject: 'Second', body: 'x' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
-  ok(/only on Matthew's or Cammie's own approval/.test(br.stdout) && fakes().length === 4, 'Outbox itself refuses a handoff not approved by Matthew or Cammie');
+  ok(/only on Matthew's or Cammie's own approval/.test(br.stdout) && fakes().length === 6, 'Outbox itself refuses a handoff not approved by Matthew or Cammie');
+  /* ---- send when approved (16 Dec 2026, Matthew: "for this particular newsletter dont set a time just allow cammie to approve it when its done") ---- */
+  const rcli = (...a) => spawnSync('php', [join(SITE, 'post-calendar-tools', 'runner.php'), ...a], { env: { ...env, PC_INSTANCE: 'peak' }, encoding: 'utf8' });
+  r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NS = r.id;
+  r = await call('cammie', 'edit', { id: NS, subject: 'Right away', body: '# Now\n\nGoes when approved.' });
+  ok(r.post.at === null && r.post.problems.some((x) => /Pick a date/.test(x)), 'no time and not "send when approved": it needs a date');
+  ok(rcli('sendnow', NS, 'on').status === 1, 'sendnow on needs a reason');
+  ok(rcli('sendnow', NS, 'on', 'test: Matthew\'s words').status === 0 && peakState().posts[NS].sendNow === true && peakState().posts[NS].at === null, 'runner.php sendnow on: no time, send when approved');
+  pv = await call('cammie', 'nlpreview', undefined, '&id=' + NS);
+  ok(pv.ok && pv.recipients === 6 && pv.from === 'newsletter@email.peakpickleball.us', 'its preview: 6 people, From shown');
+  r = await call('cammie', 'approve', { id: NS, fingerprint: pv.fingerprint, seen: pv.fingerprint });
+  const apAt = peakState().posts[NS].at;
+  ok(r.ok && peakState().posts[NS].status === 'approved' && apAt && Math.abs(apAt - Date.now() / 1000) < 60 && /sends now/.test(peakState().posts[NS].log.at(-1).what), 'approving gives it the approval\'s own time (goes at the next pass)');
+  r = await call('cammie', 'unapprove', { id: NS }); ok(r.ok && peakState().posts[NS].at === null && peakState().posts[NS].status === 'draft', 'unapprove takes the time off again');
+  pv = await call('cammie', 'nlpreview', undefined, '&id=' + NS);
+  r = await call('cammie', 'approve', { id: NS, fingerprint: pv.fingerprint, seen: pv.fingerprint }); ok(r.ok, 'approved again');
+  { const t = peakState().posts[NS].at; run(t + 20); run(t + 320); const q = peakState().posts[NS];
+    ok(q.status === 'published' && q.done.email.ok === 6 && fakes().length === 12, 'the next pass sends it to everyone (' + q.status + ', ' + fakes().length + ' fake sends)'); }
+  r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NS2 = r.id; rcli('sendnow', NS2, 'on', 'test');
+  r = await call('cammie', 'edit', { id: NS2, subject: 'Dated after all', body: 'x', date: day(9), time: '10:30' }); ok(r.ok && !peakState().posts[NS2].sendNow && peakState().posts[NS2].at, 'picking a date turns "send when approved" off');
+  /* ---- a newsletter every 2 weeks (16 Dec 2026) ---- */
+  writeFileSync(join(SITE, INST.peak.data, 'nl-cadence.json'), JSON.stringify({ peak: { on: true, every: 14, anchor: '2026-12-16', time: '10:30', remind: 7, for: 'Cammie' } }));
+  const slots = () => Object.values(peakState().posts).filter((x) => x.slot);
+  const latest = Math.max(...Object.values(peakState().posts).filter((x) => x.type === 'newsletter' && x.at).map((x) => x.at));
+  run(latest - 3600); ok(slots().length === 0, 'no slot while a newsletter is still ahead');
+  run(latest + 60); let sl = slots();
+  const wd = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(t * 1000));
+  ok(sl.length === 1 && sl[0].status === 'draft' && sl[0].nl.mode === 'html' && sl[0].nl.body === '' && sl[0].at > latest && sl[0].at - latest <= 14 * 86400 && wd(sl[0].at) === 'Wed 10:30 AM', 'an empty Paste HTML draft on the next Wednesday 10:30 of the grid (' + (sl[0] ? wd(sl[0].at) : '-') + ')');
+  ok(Math.round((sl[0].at - Date.UTC(2026, 11, 16, 17, 30) / 1000) / 86400) % 14 === 0, 'on the 2-week grid from 16 Dec');
+  run(latest + 400); ok(slots().length === 1, 'one slot, not two');
+  const S1 = sl[0]; run(Math.max(latest + 500, S1.at - 6 * 86400)); let q = peakState().posts[S1.id];
+  ok(q.notice && q.notice.kind === 'remind' && /^Cammie: this newsletter is due/.test(q.notice.text) && q.status === 'draft', 'a week ahead: a reminder on the post for Cammie');
+  ok(/Not approved = not sent/.test(q.notice.text), 'the reminder says it is not sent unless approved');
+  run(S1.at + 60); q = peakState().posts[S1.id]; sl = slots();
+  ok(q.status === 'draft' && sl.length === 2 && sl.some((x) => x.at === S1.at + 14 * 86400), 'an unapproved slot stays a draft (nothing sent); the next one is made two weeks on');
+  { const st = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); const nx = Object.values(st.posts).find((x) => x.slot && x.at === S1.at + 14 * 86400); nx.status = 'removed'; writeFileSync(PEAKSTATE, JSON.stringify(st));
+    run(S1.at + 120); ok(slots().length === 2, 'a removed slot is not made again before its date'); }
+  ok(/peak: on, every 14 days from 2026-12-16 10:30, reminder 7 days ahead for Cammie; next: (Wed [^,]+, ){2}Wed /.test(rcli('cadence').stdout), 'runner.php cadence lists the next 3 dates');
+  ok(fakes().length === 12, 'the slots sent nothing');
+  /* ---- the same name in another format (her page says .jpg, the file is .png) ---- */
+  r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NX = r.id;
+  await up('cammie', 'logo-stem.png', png(30, 30, 7));
+  r = await call('cammie', 'edit', { id: NX, subject: 'x', mode: 'html', body: '<p><img src="assets/logo-stem.jpg"><img src="assets/two-stem.jpg"></p>' });
+  ok(/media\/nl-[0-9a-f]{24}\.png/.test(r.post.nl.body) && /assets\/two-stem\.jpg/.test(r.post.nl.body), 'a .jpg name matches the one .png of that name');
+  await up('cammie', 'two-stem.png', png(31, 31, 8)); await up('cammie', 'two-stem.gif.png', png(32, 32, 9)); await up('cammie', 'two-stem.jpeg', jpegWithGps());
+  r = await call('cammie', 'edit', { id: NX, body: '<p><img src="assets/two-stem.jpg"></p>' });
+  ok(/assets\/two-stem\.jpg/.test(r.post.nl.body), 'two pictures with that name: no guess');
   /* the markup mode in Peak's brand */
   const bm = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'preview'], { input: JSON.stringify({ subject: 'S', pre: 'P', body: '# Hello\n\nA **bold** [link](https://peakpickleball.us)\n\n## ! Book now\n\n- one\n- two', mode: 'markup' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
   const bj = JSON.parse(bm.stdout || '{}'); ok(bj.ok && /<h1[^>]*>Hello<\/h1>/.test(bj.html) && /<b>bold<\/b>/.test(bj.html) && /#23C5E2/i.test(bj.html) && /<li[^>]*>one<\/li>/.test(bj.html) && /u\.php\?t=/.test(bj.html), 'Write it here renders in Peak\'s brand with the footer');
-  ok(spawnSync('php', ['-r', 'echo 1;'], {}).status === 0 && !/OA_SENDING_IN_BUILD = true/.test(readFileSync(join(REPO, 'assistant', 'outbox', 'auto', 'public', 'send.php'), 'utf8')), 'the code switch stays off (OA_SENDING_IN_BUILD = false)');
+  ok(JSON.parse(readFileSync(wsFile, 'utf8')).sending.on !== true, 'the automations\' switch was never turned on: only the newsletter switch (nlOn)');
+  { const sc = spawnSync('php', [join(OB, 'auto', 'cli.php'), 'sescheck', 'peak', 'a1@example.com'], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    ok(sc.status === 1 && /Only an Amazon SES mailbox-simulator address/.test(sc.stdout), 'the SES check refuses any address but the mailbox simulator'); }
+  writeFileSync(join(T, 'fake-ses-key.json'), JSON.stringify({ accessKeyId: 'AKIAFAKEFORTESTS', secretAccessKey: 'not-a-real-secret', region: 'us-east-2' }));   /* made up: nlswitch only checks it is there */
+  { const sw = (...a) => spawnSync('php', [join(OB, 'auto', 'cli.php'), 'nlswitch', 'peak', ...a], { env: { ...process.env, ...oaEnv, OA_SES_KEY: join(T, 'fake-ses-key.json') }, encoding: 'utf8' });
+    ok(sw('on').status === 1 && /Say who and why/.test(sw('on').stdout), 'nlswitch on needs who and why');
+    ok(sw('on', 'Matthew Sharpe, 16 Dec (test)').status === 0 && JSON.parse(readFileSync(wsFile, 'utf8')).sending.nlOn === true && JSON.parse(readFileSync(wsFile, 'utf8')).sending.on !== true, 'nlswitch on: newsletters only');
+    ok(/newsletter sending: ON \(Matthew Sharpe, 16 Dec \(test\)\); automations sending: off; code switch: on/.test(sw('status').stdout), 'nlswitch status says both switches');
+    ok(sw('off').status === 0 && JSON.parse(readFileSync(wsFile, 'utf8')).sending.nlOn === false, 'nlswitch off'); }
 
   /* ---- the page (headless Chrome, 1440 and 390) ---- */
   const CH = process.env.CHROME || '/usr/bin/google-chrome';
@@ -254,7 +316,7 @@ try {
   else {
     r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NP3 = r.id;
     await call('cammie', 'edit', { id: NP3, subject: 'Peak Pickleball Newsletter | Holiday Cheer', pre: 'Holiday hours, NYE, 10% off lessons', body: HTML.replace('assets/sponsor-salus.jpg', 'assets/sponsor-new.jpg'), mode: 'html', date: day(5), time: '09:00' });
-    setWs((W) => { W.sending.on = false; });
+    setWs((W) => { W.sending.nlOn = false; });
     const prof = mkdtempSync(join(tmpdir(), 'pknl-chrome-')); const dport = 9600 + Math.floor(Math.random() * 300);
     const chrome = spawn(CH, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + dport, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
     let tg; for (let i = 0; i < 40 && !tg; i++) { await sleep(250); try { tg = (await (await fetch('http://127.0.0.1:' + dport + '/json')).json()).find((x) => x.type === 'page'); } catch {} }

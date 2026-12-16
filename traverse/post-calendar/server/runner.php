@@ -210,11 +210,31 @@ if ($cmd === 'ads') {
     foreach ($L as $a) { $r = (array) ($a['results'] ?? []); echo $a['id'], ' | ', $a['label'], ' | ', $a['name'], ' | ', pcMoney((int) $a['daily']), '/day ', $a['start'], ' to ', $a['end'], ' (most ', pcMoney((int) $a['most']), ')', $r ? ' | spent $' . number_format((float) $r['spend'], 2) . ', reach ' . $r['reach'] . ', link clicks ' . $r['linkClicks'] : '', "\n"; }
     exit(0);
 }
+/* 16 Dec 2026: `php runner.php sendnow <post> on "why" | off`: a newsletter with no time that goes out when it is approved (only a draft) */
+if ($cmd === 'sendnow') {
+    $pid = (string) ($args[1] ?? ''); $on = (string) ($args[2] ?? ''); $why = trim((string) ($args[3] ?? ''));
+    if (!in_array($on, ['on', 'off'], true) || ($on === 'on' && $why === '')) { fwrite(STDERR, "usage: php runner.php sendnow <post> on \"why\" | off\n"); exit(1); }
+    $r = pcMutate(function (array &$S) use ($pid, $on, $why) {
+        $p = &$S['posts'][$pid]; if (!is_array($p) || !pcIsNl($p)) return 'not a newsletter';
+        if (!in_array($p['status'], ['draft', 'changes'], true)) return 'only a draft (it is ' . $p['status'] . ')';
+        if ($on === 'on') { $p['sendNow'] = true; $p['at'] = null; pcLog($p, 'Matthew Sharpe', 'Send when approved: no time; approving sends it at the next pass (' . $why . ')'); }
+        else { unset($p['sendNow']); pcLog($p, 'Matthew Sharpe', 'Send when approved: off (pick a date and time)'); }
+        return 'ok';
+    });
+    echo $pid, ': ', $r, "\n"; exit($r === 'ok' ? 0 : 1);
+}
+/* 16 Dec 2026: `php runner.php cadence [client]`: the every-2-weeks newsletter settings and the next 3 dates (read only) */
+if ($cmd === 'cadence') {
+    foreach (pcNlCadenceCfg() as $cid => $c) { if (isset($args[1]) && $args[1] !== $cid) continue;
+        echo $cid, ': ', $c['on'] ? 'on' : 'off', ', every ', $c['every'], ' days from ', $c['anchor'], ' ', $c['time'], ', reminder ', $c['remind'], ' days ahead', $c['for'] !== '' ? ' for ' . $c['for'] : '', '; next: ', implode(', ', array_map(fn($t) => pcWall($t, 'D j M Y g:i a T'), pcNlCadenceNext($cid, 3))), "\n"; }
+    exit(0);
+}
 if ($cmd !== '') { fwrite(STDERR, "unknown command\n"); exit(1); }
 
 /* ---- the run ---- */
 $lk = fopen(pcDir() . '/runner.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) exit(0);
 $now = pcNow();
+pcNlCadence($now, $say);   /* 16 Dec: a newsletter every 2 weeks (nl-cadence.json): the next empty draft, and the reminder a week ahead */
 pcRollForward($now);   /* 21 Nov: a client waiting on its sign-ins keeps its posts ahead of today (roll <client> on) */
 /* the old runner (sixfold-tools/social-queue.php) owns its own posts until its queue file is retired: a post brought over from it is
    left alone while that file is still there, so the two can never both send one */

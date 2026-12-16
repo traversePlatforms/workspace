@@ -26,6 +26,7 @@ const OA_PNL_WS = 'peak';                 /* the Outbox workspace this sender se
 const OA_PNL_CLIENT = 'peak';             /* and the Posts client it takes newsletters from */
 const OA_PNL_APPROVERS = ['Matthew Sharpe', 'Cammie'];   /* 16 Dec 2026 (Matthew: "let cammie approve peak newsletters herself") */
 const OA_PNL_MARKUP_MAX = 20000;
+const OA_PNL_GAP = 1 / 12;   /* seconds between the starts of two sends: at most 12 a second, under SES's 14 */
 const OA_PNL_HTML_MAX = 100000;           /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
 const OA_PNL_CSS_MAX = 40000;
 
@@ -176,7 +177,7 @@ function oaPnlMessage(array $W, array $is, array $person): array {
     $S = $W['sending']; $from = trim((string) $S['fromEmail']); $name = oaPublicName($W);
     $hdr = ['From' => oaAddr((string) ($S['fromName'] !== '' ? $S['fromName'] : $name), $from !== '' ? $from : 'not-set@invalid'), 'To' => $email !== '' ? $email : 'preview@invalid', 'Subject' => $is['subject']];
     if (trim((string) $S['replyTo']) !== '') $hdr['Reply-To'] = trim((string) $S['replyTo']);
-    $hdr['List-Unsubscribe'] = '<' . $unsub . '>' . ($from !== '' ? ', <mailto:' . $from . '?subject=unsubscribe>' : '');
+    $hdr['List-Unsubscribe'] = '<' . $unsub . '>';   /* https one-click only (16 Dec 2026): the From address has no mailbox to read a mailto unsubscribe */
     $hdr['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
     $post = (string) ($is['post'] ?? ($person['post'] ?? ''));
     $hdr['X-Outbox-Automation'] = $W['id'] . '/posts-newsletter/' . $post;
@@ -186,14 +187,45 @@ function oaPnlMessage(array $W, array $is, array $person): array {
 
 /* ================================================================ who, and whether it can send */
 /** the newsletter as the sender layer sees it: promotional, opted-in, "Live" only because a named approver approved it in Posts */
-function oaPnlAuto(string $post): array { return ['id' => 'newsletter-' . $post, 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Live', 'paused' => false]; }
+function oaPnlAuto(string $post): array { return ['id' => 'newsletter-' . $post, 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Live', 'paused' => false, 'postsNl' => true]; }
 /** every reason it could not send now (empty = it could). The first, in this build, is always the code switch. */
 function oaPnlBlockers(array $W): array { $o = oaSendBlockers($W, oaPnlAuto('x'), oaFakeOn()); if (!oaSupOk((string) $W['id'])) $o[] = 'The suppression list could not be read.'; return $o; }
-/** Matthew's rule (2 Dec 2026): newsletters are promotional, so everyone opted in to marketing email, less every unsubscribe and suppression */
-function oaPnlAudience(array $W, bool $ids = false): array { return oaBlastAudience($W, ['who' => 'consent'], null, $ids); }
+/* The always-include list (16 Dec 2026, Matthew: "yes add the staff and the 5 people. They should always recieve a newsletter, dont send
+ * anything out yet."): ws/peak/always-include.json {people: [{email, name, why, by, at}]}, a data file on the server (never in git), kept by
+ * hand or `cli.php`-free maintenance. Each person is added to the newsletter audience unless already in it (one email per address); the
+ * suppression list and CourtReserve's unsubscribe still win (held off, with the reason). Someone not in the workspace's people gets the id
+ * "ai-<16 hex of the address's sha256>", so the logs and the unsubscribe link still name an id, never an address. */
+function oaPnlAlways(string $ws): array {
+    $j = oaJ('ws/' . $ws . '/always-include.json', []);
+    return array_values(array_filter((array) ($j['people'] ?? []), fn($x) => is_array($x) && filter_var(trim((string) ($x['email'] ?? '')), FILTER_VALIDATE_EMAIL)));
+}
+/** Matthew's rule (2 Dec 2026): newsletters are promotional, so everyone opted in to marketing email, less every unsubscribe and suppression;
+ *  plus the always-include list. With $ids: ids (everyone), extra (person records for list people who are not in the facts) and held (name => why). */
+function oaPnlAudience(array $W, bool $ids = false): array {
+    $ws = (string) $W['id']; $F = oaFacts($ws); $a = oaBlastAudience($W, ['who' => 'consent'], $F, true);
+    $byId = []; $byH = []; foreach ((array) ($F['people'] ?? []) as $p) { $byId[(string) $p['id']] = $p; $e = strtolower(trim((string) ($p['email'] ?? ''))); if ($e !== '') $byH[oaEmailHash($e)][] = $p; }
+    $inH = []; foreach ($a['ids'] as $pid) { $e = strtolower(trim((string) ($byId[$pid]['email'] ?? ''))); if ($e !== '') $inH[oaEmailHash($e)] = 1; }
+    $S = oaSup($ws); $L = oaPnlAlways($ws); $added = 0; $already = 0; $held = []; $extra = []; $seen = [];
+    foreach ($L as $x) {
+        $e = strtolower(trim((string) $x['email'])); $h = oaEmailHash($e); if (isset($seen[$h])) continue; $seen[$h] = 1;
+        $name = trim((string) ($x['name'] ?? '')) ?: $e;
+        if (isset($inH[$h])) { $already++; continue; }
+        $match = $byH[$h] ?? []; $why = null;
+        foreach ($match as $p) { if (!empty($p['unsubscribed'])) $why = 'unsubscribed at CourtReserve'; elseif (($w = oaSupWhy($S, $p)) !== null) $why = $w; if ($why !== null) break; }
+        $pid = $match ? (string) $match[0]['id'] : 'ai-' . substr($h, 0, 16);
+        if ($why === null) $why = oaSupWhy($S, ['id' => $pid, 'email' => $e]);
+        if ($why !== null) { $held[$name] = $why; continue; }
+        $a['ids'][] = $pid; $added++; $inH[$h] = 1;
+        if (!$match) $extra[$pid] = ['id' => $pid, 'email' => $e, 'first_name' => (string) (preg_split('/\s+/', $name)[0] ?? ''), 'email_ok' => true, 'unsubscribed' => false, 'tags' => ['always-include']];
+    }
+    $a['count'] += $added;
+    $a['always'] = ['listed' => count($seen), 'added' => $added, 'already' => $already, 'held' => count($held)];
+    if ($ids) { $a['extra'] = $extra; $a['held'] = $held; } else unset($a['ids']);
+    return $a;
+}
 function oaPnlInfo(array $W): array {
     $a = oaPnlAudience($W); $bl = oaPnlBlockers($W); $S = $W['sending'];
-    return ['recipients' => (int) $a['count'], 'unsubs' => array_sum($a['out']), 'left' => $a['out'], 'audience' => $a['text'], 'factsAt' => (int) $a['factsAt'],
+    return ['recipients' => (int) $a['count'], 'unsubs' => array_sum($a['out']), 'left' => $a['out'], 'always' => $a['always'], 'audience' => $a['text'] . ($a['always']['listed'] ? ' Plus the always-include list (staff and named people), unless unsubscribed or suppressed.' : ''), 'factsAt' => (int) $a['factsAt'],
         'address' => trim((string) $W['address']), 'mail' => !$bl, 'ready' => !$bl, 'blockers' => $bl,
         'from' => trim((string) $S['fromEmail']), 'fromName' => (string) ($S['fromName'] !== '' ? $S['fromName'] : oaPublicName($W)), 'replyTo' => trim((string) $S['replyTo']), 'html' => true];
 }
@@ -215,7 +247,7 @@ function oaPnlCheck(array $is): ?string {
     return null;
 }
 
-/** one sending run for an issue: about $budget seconds, ten a second at most (SES allows 14), resumable, never anyone twice */
+/** one sending run for an issue: about $budget seconds, twelve a second at most (SES allows 14), resumable, never anyone twice */
 function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
     $out = ['sent' => 0];
     $lk = @fopen(oaPnlDir() . '/send.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return $out + ['skipped' => 'busy'];
@@ -226,7 +258,7 @@ function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
         unset($is['held']);
         $done = []; foreach (oaPnlSentRows($iid) as $r) $done[(string) $r['p']] = true;
         $now = oaPnlAudience($W, true); $okNow = array_flip($now['ids']);   /* consent and suppression read again at every run */
-        $F = []; foreach ((array) (oaFacts((string) $W['id'])['people'] ?? []) as $p) $F[(string) $p['id']] = $p;
+        $F = $now['extra']; foreach ((array) (oaFacts((string) $W['id'])['people'] ?? []) as $p) $F[(string) $p['id']] = $p;
         $t0 = microtime(true); $a = oaPnlAuto((string) $is['post']); $over = false;
         foreach ((array) $is['sent']['queue'] as $pid) {
             $pid = (string) $pid; if (isset($done[$pid])) continue;
@@ -235,10 +267,11 @@ function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
             if (!isset($okNow[$pid]) || !isset($F[$pid])) { $row += ['ok' => false, 'stage' => 'left out now (unsubscribed, suppressed or no consent)']; }
             else {
                 $m = oaPnlMessage($W, $is, $F[$pid]); unset($m['notes']);
-                $r = oaDeliver($W, $a, $F[$pid], $m);
+                $ts = microtime(true); $r = oaDeliver($W, $a, $F[$pid], $m);
+                if (empty($r['ok']) && !empty($r['retry'])) { $over = true; $out['retry'] = (string) ($r['error'] ?? ''); break; }   /* throttled or no answer: this person again next run */
                 $row += ['ok' => !empty($r['ok']), 'stage' => !empty($r['ok']) ? 'sent' : (string) ($r['error'] ?? 'refused')];
                 if (!empty($r['ok'])) $out['sent']++;
-                if (!oaFakeOn() || !getenv('OA_FAST')) usleep(100000);
+                if (!oaFakeOn() || !getenv('OA_FAST')) { $w = OA_PNL_GAP - (microtime(true) - $ts); if ($w > 0) usleep((int) ($w * 1e6)); }   /* at most 12 a second (SES allows 14) */
             }
             @file_put_contents(oaPnlSentLog($iid), json_encode($row, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX); $done[$pid] = true;
         }
@@ -252,6 +285,25 @@ function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
 function oaPnlStatus(string $iid): array {
     $x = oaPnlIssue($iid); if (!$x) return ['issue' => null, 'sent' => null, 'held' => null];
     return ['issue' => $iid, 'sent' => is_array($x['sent'] ?? null) ? array_diff_key($x['sent'], ['queue' => 1]) + ['of' => count((array) ($x['sent']['queue'] ?? []))] : null, 'held' => $x['held'] ?? null];
+}
+
+/** the real SES path, checked against Amazon's mailbox simulator only (16 Dec 2026): one email built exactly as a newsletter is (raw MIME,
+ *  List-Unsubscribe + One-Click) and handed to SES, whatever the switches say, because the simulator is not a person. Any other address: refused. */
+function oaPnlSimCheck(array $W, string $to): array {
+    if (!preg_match('/^[a-z0-9+._-]+@simulator\.amazonses\.com$/iD', $to)) return ['ok' => false, 'error' => 'Only an Amazon SES mailbox-simulator address (...@simulator.amazonses.com).'];
+    if (($W['sending']['adapter'] ?? '') !== 'ses') return ['ok' => false, 'error' => 'This workspace does not send through Amazon SES.'];
+    if ($bl = oaAdapterBlockers($W, 'ses', 'opted-in')) return ['ok' => false, 'error' => $bl[0]];
+    $m = oaPnlMessage($W, ['subject' => 'SES path check (mailbox simulator)', 'pre' => '', 'body' => "# Path check\n\nThe sender's own check, to Amazon's mailbox simulator only.", 'mode' => 'markup', 'post' => 'p0000000000'], ['id' => 'simulator', 'email' => $to]);
+    $mime = oaMime($m); $r = oaSesSend($W, $mime, $to);
+    oaLog((string) $W['id'], ['by' => 'command line', 'what' => 'SES path check to the mailbox simulator: ' . (!empty($r['ok']) ? 'accepted by Amazon' : 'refused')]);
+    return $r + ['headers' => array_keys($m['headers']), 'bytes' => strlen($mime)];
+}
+/** the newsletter switch (Posts newsletters only; never the automations' switch). On needs a ready sender and a who-and-why. */
+function oaPnlSwitch(array $W, bool $on, string $who): array {
+    if ($on) { if ($bl = oaAdapterBlockers($W, (string) $W['sending']['adapter'], 'opted-in')) return ['ok' => false, 'error' => 'Not ready: ' . $bl[0]]; if (trim($who) === '') return ['ok' => false, 'error' => 'Say who and why.']; }
+    $W['sending']['nlOn'] = $on; $W['sending']['nlOnBy'] = mb_substr(trim($who), 0, 300); $W['sending']['nlOnAt'] = obNow(); oaWsSave($W);
+    oaLog((string) $W['id'], ['by' => 'command line', 'what' => 'newsletter sending (Posts) switched ' . ($on ? 'ON' : 'off') . ($who !== '' ? ': ' . mb_substr($who, 0, 300) : '') . '; the automations\' switch is untouched']);
+    return ['ok' => true, 'on' => $on];
 }
 
 /** the bridge's one call (nl-bridge.php): always an array with ok */

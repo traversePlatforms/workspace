@@ -10,7 +10,7 @@ t(oaSeed('peak') === 'workspace peak set up: 39 automations', 'the Peak seed has
 $W = oaWs('peak'); $W['on'] = true; oaWsSave($W); $W = oaWs('peak');
 $today = oaDay($W); $d = fn(int $n) => oaAddDays($today, $n); $at = fn(int $n, string $hm = '09:00') => $d($n) . 'T' . $hm . ':00';
 t($today === '2026-11-17' && (int) $W['rules']['capN'] === 2 && (int) $W['rules']['capDays'] === 7 && !empty($W['rules']['serviceExempt']), 'the cap is 2 emails per person in 7 days, service emails not counted');
-t($W['sending']['on'] === false && OA_SENDING_IN_BUILD === false, 'sending is off for Peak and in the build');
+t($W['sending']['on'] === false && empty($W['sending']['nlOn']), 'sending is off for Peak (automations and newsletters)');
 $A = oaAutos('peak'); $by = []; foreach ($A as $a) $by[$a['id']] = $a;
 foreach (['members-not-playing', 'regulars-to-members', 'first-visit-no-return', 'visit-milestones'] as $id) t(isset($by[$id]) && ($by[$id]['origin']['src'] ?? '') === 'cammie' && $by[$id]['purpose'] === 'promotional' && !empty($by[$id]['audience']['consent']) && $by[$id]['kind'] === 'opted-in', "$id: a Cammie-blueprint addition, marketing consent");
 t(array_sum(array_map(fn($a) => count(array_filter($a['steps'], fn($s) => ($s['ch'] ?? 'email') !== 'email')), array_intersect_key($by, array_flip(['members-not-playing', 'regulars-to-members', 'first-visit-no-return', 'visit-milestones'])))) === 0, 'the four are email only');
@@ -172,5 +172,5 @@ $sd = oaShadowDay($W, $today);
 t(count(array_filter($sd['rows'], fn($x) => $x['ok'])) > 0 && !array_filter($sd['rows'], fn($x) => preg_match('/[^•]{2,}@/u', (string) $x['email'])), 'the shadow run counts and masks: no whole address in a row');
 $per = []; foreach (oaLedger('peak') as $l) $per[$l['p']][] = $l;
 t(max(array_map('count', $per)) <= 2, 'the shadow day gives nobody more than 2 marketing emails (the cap holds in the run itself)');
-t(oaWs('peak')['sending']['on'] === false && !function_exists('oaSesSend'), 'sending is still off after the runs');
+t(oaWs('peak')['sending']['on'] === false && empty(oaWs('peak')['sending']['nlOn']), 'sending is still off after the runs');
 echo "peak4: $P passed, $F failed\n"; exit($F ? 1 : 0);

@@ -2,7 +2,8 @@
 declare(strict_types=1);
 /* Outbox automations: the sender layer (29 Nov 2026). Pluggable: each workspace picks a sender for opted-in email and, separately, a mailbox
  * for cold outreach. Matthew: build it now (an Amazon SES v2 adapter, plus the Microsoft 365 and Google Workspace mailbox path), ship it
- * DISABLED, test it with fake adapters. NOTHING SENDS FROM THIS BUILD. Every gate in oaSendBlockers() must pass, and the first one cannot:
+ * DISABLED, test it with fake adapters. 16 Dec 2026: Amazon SES now really sends, for Peak's newsletters from Posts only (posts-nl.php; their own
+ * switch, nlOn). Automations still cannot send: Live stays refused (api.php). Every gate in oaSendBlockers() must pass:
  *   1. OA_SENDING_IN_BUILD is false: no real adapter runs from this code, whatever the settings say.
  *   2. The automation must be Live, and Live is not reachable in this build (api.php refuses it).
  *   3. The workspace's own "sending on" switch, which only Matthew (the super user) can flip, and only once its sender is ready.
@@ -12,7 +13,8 @@ declare(strict_types=1);
  * The only adapter that "sends" is the fake one, and it exists only under the test server (OA_FAKE_SENDER, a file it appends to). */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const OA_SENDING_IN_BUILD = false;
+const OA_SENDING_IN_BUILD = true;   /* 16 Dec 2026 (Matthew: "go ahead and switch it on"): the SES path is real. Each workspace's own switches still
+   decide: Posts newsletters need nlOn; automations need "sending on" AND Live, which api.php still refuses, so no automation sends. */
 const OA_ADAPTERS = [
     'none' => ['name' => 'No sender', 'cold' => true, 'optin' => true, 'mailbox' => false],
     'ses' => ['name' => 'Amazon SES (bulk, opted-in email only)', 'cold' => false, 'optin' => true, 'mailbox' => false],
@@ -20,7 +22,7 @@ const OA_ADAPTERS = [
     'google' => ['name' => 'Google Workspace mailbox (Gmail API)', 'cold' => true, 'optin' => true, 'mailbox' => true],
 ];
 function oaSendDefaults(array $s): array {
-    $s += ['on' => false, 'onBy' => '', 'onAt' => 0, 'adapter' => 'none', 'coldAdapter' => 'none', 'fromName' => '', 'fromEmail' => '', 'replyTo' => '',
+    $s += ['on' => false, 'onBy' => '', 'onAt' => 0, 'nlOn' => false, 'nlOnBy' => '', 'nlOnAt' => 0, 'nlOnWhy' => '', 'adapter' => 'none', 'coldAdapter' => 'none', 'fromName' => '', 'fromEmail' => '', 'replyTo' => '',
         'domain' => '', 'mailFrom' => '', 'region' => 'us-east-1', 'configurationSet' => '', 'mailbox' => '', 'coldMailbox' => ''];
     if (!isset(OA_ADAPTERS[$s['adapter']])) $s['adapter'] = 'none';
     if (!isset(OA_ADAPTERS[$s['coldAdapter']]) || !OA_ADAPTERS[$s['coldAdapter']]['cold']) $s['coldAdapter'] = 'none';   /* SES is never a cold sender */
@@ -62,7 +64,10 @@ function oaSendBlockers(array $W, array $a, bool $fake = false): array {
     if (!OA_SENDING_IN_BUILD && !$fake) $o[] = 'This build does not send: live sending is switched off in the code.';
     if (($a['state'] ?? '') !== 'Live') $o[] = 'The automation is not Live.';
     if (!empty($a['paused'])) $o[] = 'The automation is paused.';
-    if (empty($W['sending']['on'])) $o[] = 'Sending is off for this workspace (only Matthew can switch it on).';
+    /* 16 Dec 2026: the newsletters from Posts have their own switch (nlOn), so switching them on never turns on an automation; automations
+       keep the workspace's "sending on" (and Live, which api.php still refuses) */
+    if (!empty($a['postsNl'])) { if (empty($W['sending']['nlOn'])) $o[] = 'Newsletter sending is off for this workspace (only Matthew can switch it on).'; }
+    elseif (empty($W['sending']['on'])) $o[] = 'Sending is off for this workspace (only Matthew can switch it on).';
     if (!$fake) $o = array_merge($o, oaAdapterBlockers($W, oaAdapterFor($W, $a), (string) ($a['kind'] ?? 'opted-in')));
     elseif (($a['kind'] ?? '') === 'cold' && oaAdapterFor($W, $a) === 'ses') $o[] = 'Cold outreach can never go through Amazon SES.';
     if (trim((string) $W['address']) === '') $o[] = 'No postal address.';
@@ -88,8 +93,32 @@ function oaDeliver(array $W, array $a, array $person, array $msg, array $o = [])
         file_put_contents((string) getenv('OA_FAKE_SENDER'), $line . "\n", FILE_APPEND | LOCK_EX);
         return ['ok' => true, 'adapter' => 'fake (' . $adapter . ')', 'trackId' => (string) ($msg['trackId'] ?? '')];
     }
+    if ($adapter === 'ses') {   /* 16 Dec 2026: the real send, Amazon SES v2 with the raw MIME (List-Unsubscribe and One-Click go with it) */
+        $r = oaSesSend($W, $mime, trim((string) ($person['email'] ?? '')));
+        if (!empty($r['ok'])) return ['ok' => true, 'adapter' => 'ses', 'trackId' => (string) ($msg['trackId'] ?? '')];
+        oaTrackFail((string) $W['id'], (string) ($msg['trackId'] ?? ''));
+        return ['ok' => false, 'adapter' => 'ses', 'error' => (string) $r['error'], 'retry' => !empty($r['retry'])];
+    }
     oaTrackFail((string) $W['id'], (string) ($msg['trackId'] ?? ''));
-    return ['ok' => false, 'adapter' => $adapter, 'error' => 'not reachable in this build'];   /* never reached: OA_SENDING_IN_BUILD is false */
+    return ['ok' => false, 'adapter' => $adapter, 'error' => 'No ' . (OA_ADAPTERS[$adapter]['name'] ?? $adapter) . ' sending in this build.'];   /* the mailbox adapters stay unsent */
+}
+/** one email through Amazon SES (SendEmail v2, raw). {ok} or {ok:false, error, retry}: retry = throttled, Amazon's own fault or no answer,
+ *  so the sender stops this run and tries that person again next run (nobody is marked as sent who was not). Never prints or returns a key. */
+function oaSesSend(array $W, string $mime, string $to): array {
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'error' => 'No email address.', 'retry' => false];
+    $key = oaSesKey(); if (!$key) return ['ok' => false, 'error' => 'No AWS key file on the server.', 'retry' => false];
+    $q = oaSesRequest($W, $mime, $key, $to, time());
+    static $ch = null; if ($ch === null) $ch = curl_init(); else curl_reset($ch);   /* one connection kept open between emails */
+    $h = []; foreach ($q['headers'] as $k => $v) if (strtolower((string) $k) !== 'host') $h[] = $k . ': ' . $v;
+    curl_setopt_array($ch, [CURLOPT_URL => $q['url'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => $q['body'], CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
+    $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if (!is_string($body)) return ['ok' => false, 'error' => 'Amazon SES did not answer.', 'retry' => true];
+    $j = json_decode($body, true); $j = is_array($j) ? $j : [];
+    if ($code === 200 && !empty($j['MessageId'])) return ['ok' => true, 'id' => (string) $j['MessageId']];
+    $m = (string) ($j['message'] ?? $j['Message'] ?? ''); $t = (string) ($j['__type'] ?? '');
+    $retry = $code === 429 || $code >= 500 || $code === 0 || stripos($t . ' ' . $m, 'throttl') !== false || stripos($m, 'rate exceeded') !== false || stripos($t, 'TooManyRequests') !== false;
+    return ['ok' => false, 'error' => 'Amazon SES refused it (' . $code . ($m !== '' ? ': ' . mb_substr(preg_replace('/\s+/', ' ', $m), 0, 200) : '') . ').', 'retry' => $retry];
 }
 
 /* ================================================================ the adapters' requests (built, signed and tested; never sent from this build) */

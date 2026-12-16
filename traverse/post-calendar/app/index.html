@@ -387,7 +387,7 @@ main{padding-bottom:96px}
     var line = (p.fb || p.ig || '').split('\n')[0] || '(no caption yet)';
     var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span>' + (p.type === 'photoset' ? '<span class="pill">Photo set</span>' : '') + p.targets.map(function (t) { return '<span class="pill">' + ({ fb: 'FB', ig: 'IG', li: 'LinkedIn' }[t] || t) + '</span>'; }).join('')
       + (/needs matthew/i.test(p.note || '') && st === 'draft' ? '<span class="pill s-publishing">Needs review</span>' : '')
-      + (p.notice && p.notice.text ? '<span class="pill s-publishing">' + (p.notice.kind === 'waiting' ? 'Waiting on Matthew' : 'Note') + '</span>' : '')   /* 30 Nov: the notice line */
+      + (p.notice && p.notice.text ? '<span class="pill s-publishing">' + (p.notice.kind === 'waiting' ? 'Waiting on Matthew' : p.notice.kind === 'remind' ? 'Reminder' : 'Note') + '</span>' : '')   /* 30 Nov: the notice line */
       + (p.pinned ? '<span class="pill s-keep" title="Skip this day never moves it">Keeps its date</span>' : '');   /* 12 Dec: Keep on its date */
     var by = p.approval && p.approval.by && ['approved', 'publishing', 'published', 'failed'].indexOf(st) >= 0 ? '<div class="line">Approved by ' + esc(p.approval.by) + '</div>' : '';   /* who approved (2026-11-16: two approvers now) */
     var nt = p.notice && p.notice.text ? '<div class="line ntc">' + esc(p.notice.text) + '</div>' : '';
@@ -566,7 +566,7 @@ main{padding-bottom:96px}
   var NLPV = null;   /* the preview last drawn: { id, r } */
   function nlCard(p) {
     var st = statusOf(p), nl = p.nl || {};
-    var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span><span class="pill">Newsletter</span><span class="pill">Email</span>' + (p.notice && p.notice.text ? '<span class="pill s-publishing">Note</span>' : '');
+    var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span><span class="pill">Newsletter</span><span class="pill">Email</span>' + (p.notice && p.notice.text ? '<span class="pill s-publishing">' + (p.notice.kind === 'remind' ? 'Reminder' : 'Note') + '</span>' : '');
     var by = p.approval && p.approval.by && ['approved', 'publishing', 'published', 'failed'].indexOf(st) >= 0 ? '<div class="line">Approved by ' + esc(p.approval.by) + '</div>' : '';
     var sent = p.done && p.done.email ? '<div class="line">' + p.done.email.ok + ' emailed' + (p.done.email.bad ? ', ' + p.done.email.bad + ' not sent' : '') + '</div>' : (st === 'publishing' && p.nlSend ? '<div class="line">Sending: ' + (p.nlSend.n || 0) + ' of ' + (p.nlSend.of || p.nlSend.recipients || '?') + '</div>' : '');
     var nt = p.notice && p.notice.text ? '<div class="line ntc">' + esc(p.notice.text) + '</div>' : '';
@@ -579,17 +579,18 @@ main{padding-bottom:96px}
     if (P.notice && P.notice.text) h += '<div class="req" id="notice"><p>' + esc(P.notice.text) + '</p><small>' + esc(when(P.notice.at)) + '</small></div>';
     var orq = P.openRequest;
     if (orq) h += '<div class="req"><b>Change requested</b><p>' + esc(orq.text) + '</p>' + rqThumbs(orq) + '<small>' + esc(orq.by) + ', ' + esc(when(orq.at)) + '</small>' + (admin ? '<div class="acts"><button class="btn small ghost" id="withdraw">Close the request (no new version needed)</button></div>' : '') + '</div>';
-    if (P.status === 'approved') h += '<div class="good"><b>Approved</b> by ' + esc(P.approval.by) + ', ' + esc(when(P.approval.at)) + '. It goes out ' + esc(when(P.at)) + ', by email, about one a second.' + (admin ? '<div class="acts"><button class="btn small ghost" id="unapprove">Unapprove</button></div>' : '') + '</div>';
+    if (P.status === 'approved') h += '<div class="good"><b>Approved</b> by ' + esc(P.approval.by) + ', ' + esc(when(P.approval.at)) + '. It goes out ' + (P.sendNow ? 'now (within 5 minutes)' : esc(when(P.at))) + ', by email, about ten a second.' + (admin ? '<div class="acts"><button class="btn small ghost" id="unapprove">Unapprove</button></div>' : '') + '</div>';
     if (P.status === 'publishing') h += '<div class="req"><b>Going out now.</b> ' + (P.nlSend ? esc((P.nlSend.n || 0) + ' of ' + (P.nlSend.of || P.nlSend.recipients || '?') + ' done so far.') : '') + '</div>';
     if (P.status === 'published' && P.done && P.done.email) h += '<div class="good"><b>Sent</b> ' + esc(when(P.done.email.at)) + ': ' + P.done.email.ok + ' emailed' + (P.done.email.bad ? ', ' + P.done.email.bad + ' not sent' : '') + '.</div>';
     if (P.status === 'failed') h += '<div class="bad"><b>Did not go out.</b> ' + esc(P.error) + (admin ? '<div class="acts"><button class="btn small" id="todraft">Back to draft</button></div>' : '') + '</div>';
     if (P.status === 'draft' && !orq) {
       if (P.problems.length) h += '<div class="bad"><b>Before it can be approved:</b><ul>' + P.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
-      else if (mine) h += '<div class="box"><button class="btn flag wide" id="approve" disabled>Open the preview below first</button><p class="empty" style="margin-top:8px">Goes by email to the list below, as shown in the preview. Nothing else is approved by this tap.</p></div>';
+      else if (mine) h += '<div class="box"><button class="btn flag wide" id="approve" disabled>Open the preview below first</button><p class="empty" style="margin-top:8px">' + (P.sendNow && !P.at ? '<b>Approving sends it now</b> (within 5 minutes) by email to the list below, as shown in the preview. Nothing else is approved by this tap.' : 'Goes by email to the list below, as shown in the preview. Nothing else is approved by this tap.') + '</p></div>';
       else { var who = ['Matthew'].concat((c.nl && c.nl.approvers) || []).join(' or '); h += '<div class="box empty">' + (viewer() ? 'Waiting for ' + who + '. View only: this sign-in can look, not change.' : 'Waiting for ' + who + '. Newsletters are approved from ' + who + '\'s own sign-in.') + '</div>'; }
     }
     h += '<div class="box"><h3>Newsletter</h3>';
     var dv = p.at ? dstr(p.at) : '', tv = p.at ? tstr(p.at) : '';
+    if (P.sendNow && !P.at) h += '<p class="empty" style="margin:0 0 6px"><b>Send when approved:</b> no time is set. Approving sends it at once. Pick a date and time below only to schedule it instead.</p>';
     h += '<label class="f">Send on <small>(Mountain time)</small></label><div class="row2"><input type="date" id="fdate" value="' + dv + '"' + dis + ' aria-label="Date"><input type="time" id="ftime" value="' + tv + '"' + dis + ' aria-label="Time"></div>';
     h += '<label class="f" for="nsub">Subject line</label><input type="text" id="nsub" maxlength="150" value="' + esc(nl.subject || '') + '"' + dis + '>';
     h += '<label class="f" for="npre">Preheader <small>(the grey line after the subject in the inbox)</small></label><input type="text" id="npre" maxlength="200" value="' + esc(nl.pre || '') + '"' + dis + '>';
@@ -623,7 +624,9 @@ main{padding-bottom:96px}
     return o;
   }
   function nlOurs(u) { return u.indexOf(location.origin + location.pathname.replace(/[^/]*$/, '') + 'media/') === 0 || /\/media\/nl-[0-9a-f]{24}\.(jpg|png)$/.test(u); }
-  function nlLibFind(k) { var hit = null; (NLLIB || []).forEach(function (im) { var n = [im.name].concat(im.aka || []); if (n.indexOf(k) >= 0 && (!hit || im.at >= hit.at)) hit = im; }); return hit; }
+  function nlLibFind(k) { var hit = null; (NLLIB || []).forEach(function (im) { var n = [im.name].concat(im.aka || []); if (n.indexOf(k) >= 0 && (!hit || im.at >= hit.at)) hit = im; }); if (hit) return hit;
+    var stem = function (n) { var m = /^(.+)\.(jpe?g|png|gif|webp)$/i.exec(n || ''); return m ? m[1].toLowerCase() : null; }, want = stem(k), ids = {}, one = null, c = 0;   /* 16 Dec: same name, other format, only if one picture has it */
+    if (want === null) return null; (NLLIB || []).forEach(function (im) { [im.name].concat(im.aka || []).forEach(function (n) { if (stem(n) === want && !ids[im.id]) { ids[im.id] = 1; c++; one = im; } }); }); return c === 1 ? one : null; }
   function nlRewriteLocal() {
     var ta = $('nbody'); if (!ta || !NLLIB || !NLLIB.length) return 0; var mode = (W.nl && W.nl.mode) === 'html' ? 'html' : 'markup', n = 0;
     var sw = function (v) { var r = v.replace(/&amp;/g, '&').trim(); if (!r || nlOurs(r) || /^(data:|cid:|\[|\{)/i.test(r)) return null; var im = nlLibFind(nlKey(r)); if (!im) return null; n++; return im.url; };
@@ -679,11 +682,12 @@ main{padding-bottom:96px}
       var el = $('nlpv'); if (!el || !P || P.id !== id) return;
       if (!r.ok) { el.innerHTML = '<div class="bad">' + esc(r.error || 'The preview did not come back.') + '</div>'; return; }
       el.innerHTML = '<div class="nlinbox"><small>From ' + esc(r.fromName || '') + (r.from ? ' &lt;' + esc(r.from) + '&gt;' : '') + (r.replyTo ? ' &middot; replies to ' + esc(r.replyTo) : '') + '</small><b>' + esc(r.subject || '') + '</b><small>' + esc(r.pre || '') + '</small></div>'
-        + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + (r.left ? esc(Object.keys(r.left).map(function (k) { return r.left[k] + ' ' + k; }).join(', ') || 'nobody') + ' left out' : esc(String(r.unsubs || 0)) + ' unsubscribed are left out') + '; the list is read again when it sends).' + (r.mail || r.ready === false ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
+        + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + (r.left ? esc(Object.keys(r.left).map(function (k) { return r.left[k] + ' ' + k; }).join(', ') || 'nobody') + ' left out' : esc(String(r.unsubs || 0)) + ' unsubscribed are left out') + '; the list is read again when it sends).' + (r.always && r.always.listed ? ' Includes ' + r.always.added + ' from the always-include list (staff and named people)' + (r.always.already ? '; ' + r.always.already + ' already on the list' : '') + (r.always.held ? '; ' + r.always.held + ' held off: unsubscribed, bounced or complained' : '') + '.' : '') + (r.mail || r.ready === false ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
       if (r.ready === false) el.insertAdjacentHTML('beforeend', '<div class="bad"><b>The sender is off, so nothing can be approved or sent yet.</b><ul>' + (r.blockers || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>');
       if (r.notes && r.notes.length) el.insertAdjacentHTML('beforeend', '<p class="empty" style="margin:0 0 8px">Left out of the email for safety: ' + esc(r.notes.join('; ')) + '.</p>');
       var fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.title = 'The newsletter as it arrives'; fr.srcdoc = r.html; el.appendChild(fr);
-      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint && r.ready !== false) { ap.disabled = false; ap.textContent = 'Approve for ' + when(P.at); }
+      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint && r.ready !== false) { ap.disabled = false; ap.textContent = P.sendNow && !P.at ? 'Approving sends now to ' + Number(r.recipients || 0).toLocaleString('en-US') + ' people' : 'Approve for ' + when(P.at);
+        if (r.from && ap.nextElementSibling && !ap.nextElementSibling.querySelector('.nlfrom')) ap.nextElementSibling.insertAdjacentHTML('beforeend', '<span class="nlfrom" style="display:block;margin-top:4px">From ' + esc(r.fromName || '') + ' &lt;' + esc(r.from) + '&gt;' + (r.replyTo ? ', replies go to ' + esc(r.replyTo) : '') + '.</span>'); }
     };
     if (NLPV && NLPV.id === id && NLPV.r.ok && NLPV.r.fingerprint === fp) { show(NLPV.r); return; }
     api('nlpreview', null, '&id=' + encodeURIComponent(id)).then(function (r) { NLPV = { id: id, r: r }; show(r); }).catch(function (e) { show({ ok: false, error: e.message }); });

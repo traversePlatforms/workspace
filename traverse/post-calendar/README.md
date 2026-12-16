@@ -225,6 +225,21 @@ needs to go off line for that." And: "let cammie approve peak newsletters hersel
   with her HTML untouched on 16 Dec (body md5 unchanged; state backup `~/upload-backups/peak-state.before-newsletter-sender-1216.json`). Its
   time (16 Dec 10:30 am) has passed, so it needs a new date as well as her pictures.
 
+### Sending on, send when approved, every 2 weeks (16 Dec 2026)
+- Peak's newsletter sending is ON (Outbox's newsletter switch only; see assistant/outbox/README.md). Matthew: "go ahead and switch it on
+  but for this particular newsletter dont set a time just allow cammie to approve it when its done".
+- **Send when approved** (`sendNow` on the post; `php runner.php sendnow <post> on "why" | off`, a draft only): no time; approving gives it
+  the approval's own time, so the runner hands it over at its next pass (within 5 minutes). Unapprove takes the time off again; picking a
+  date turns it off. In the fingerprint only when set. The approve button reads "Approving sends now to N people"; the From and Reply-To
+  show under it. Set on Cammie's 16 Dec issue (p52b659c72f).
+- **Every 2 weeks** (Matthew's standing rule): `nl-cadence.json` in the calendar's data folder, e.g. `{"peak": {"on": true, "every": 14,
+  "anchor": "2026-12-16", "time": "10:30", "remind": 7, "for": "Cammie"}}`. Each runner pass (`pcNlCadence`): with no newsletter dated
+  after now, an empty Paste HTML draft on the next grid date (anchor + 14 days, 10:30 am MT); 7 days before, while still a draft, a
+  "Reminder" notice for Cammie. It never approves: an unapproved slot stays a draft and nothing is sent. A removed slot is not remade.
+  `php runner.php cadence` lists the next 3 dates.
+- Picture names: her page may say `.jpg` where the file is `.png`; the library matches the same name in another format when exactly one
+  picture has it (`pcNlLibFind`, and `nlLibFind` on the page).
+
 ## LinkedIn (Surge only, built 18 Nov 2026)
 
 Matthew, 18 Nov: "I want this connected to my posts app under the surge section. We are going to schedule posts similiar to how we do with
