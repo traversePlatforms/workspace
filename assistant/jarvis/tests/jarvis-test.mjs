@@ -725,7 +725,7 @@ try {
   /* ================================================================ 14. J.A.R.V.I.S. on its own (19 Nov): desk store, alerts, app */
   { /* top bar (8 Dec): one Traverse home button in place of Outbox, Peak, Posts and the Sixfold app */
     const vw = await ev('[...document.querySelectorAll(".top .vw button")].map(b=>b.title).join("|")');
-    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Traverse home/.test(vw) && !/Outbox|Posts|Sixfold app|^Peak$|\|Peak\|/.test(vw) && /Write-offs/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), '8 Dec top bar: inbox, groceries, Traverse home, write-offs, settings; no Outbox, Peak, Posts or Sixfold app buttons (' + vw + ')');
+    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Base Camp/.test(vw) && !/Outbox|Posts|Sixfold app|^Peak$|\|Peak\|/.test(vw) && /Write-offs/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), '8 Dec top bar: inbox, groceries, Base Camp (was Traverse home), write-offs, settings; no Outbox, Peak, Posts or Sixfold app buttons (' + vw + ')');
     await click('.top .vw button[data-view=home]'); await sleep(900);
     ok(await ev('(()=>{const f=document.querySelector("#view iframe");return !!f && /\\/home-bb5624\\/$/.test(new URL(f.src).pathname)})()'), 'the Traverse home opens inside J.A.R.V.I.S.');
     await click('#vclose'); await sleep(200);
@@ -1782,7 +1782,7 @@ try {
   ok(await ev('["today","remind","cal","builds","money"].every(k=>!!document.getElementById("p-"+k)) && !document.getElementById("p-brief")'), 'phone Today tab: Today, Reminders, Calendar, Builds, Money; no brief panel unless asked (19 Nov)');
   await click('.tabs button[data-tab=more]'); await sleep(300);
   ok(/Full inbox/.test(await ev('document.querySelector(".pscroll").innerText')) && /Groceries/.test(await ev('document.querySelector(".pscroll").innerText')) && /Settings/.test(await ev('document.querySelector(".pscroll").innerText')), 'phone More: the Assistant\'s own pages are reachable');
-  ok(/Traverse home/.test(await ev('document.querySelector(".pscroll").innerText')) && !/Sixfold app|The post calendar/.test(await ev('document.querySelector(".pscroll").innerText')) && /Phone alerts and the app/.test(await ev('document.querySelector(".pscroll").innerText')), '8 Dec phone More: Traverse home (no separate Posts or Sixfold app), and Phone alerts and the app');
+  ok(/Base Camp/.test(await ev('document.querySelector(".pscroll").innerText')) && !/Sixfold app|The post calendar/.test(await ev('document.querySelector(".pscroll").innerText')) && /Phone alerts and the app/.test(await ev('document.querySelector(".pscroll").innerText')), '8 Dec phone More: Base Camp (was Traverse home; no separate Posts or Sixfold app), and Phone alerts and the app');
   await ev('[...document.querySelectorAll(".vlist button")].find(b=>/Full inbox/.test(b.textContent)).click()'); await sleep(1500);
   ok(await ev('(()=>{const f=document.querySelector("#view iframe");try{return f && /a-e018bb82\\/$/.test(f.contentWindow.location.pathname)}catch(e){return false}})()'), 'the full inbox opens inside, as a view');
   ok(errs.length === 0, 'no script errors on the phone (' + errs.join(' | ') + ')');

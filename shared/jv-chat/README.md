@@ -1,5 +1,7 @@
 # J.A.R.V.I.S. in the apps (built 2026-11-21, TASKS JV-APPS)
 
+**App names (16 Dec 2026, white label):** Waypoint = the Peak desk, Base Camp = the homes, Dispatch = the Emails apps, Benchmark = Peak numbers, Logbook = Home Base. The prompts in `traverse/ops/jarvis-*-prompt.md` carry the list; the app keys below (`peak`, `emails`, ...) are unchanged.
+
 Matthew, 21 Nov 2026: "I need Jarvis built into the post application, I need it built into the peak application. That way everyone has
 access to a version of Jarvis they can use to make changes that they need. Also go ahead and build Jarvis into the Houston version." Then,
 for Peak: "I need cai brandon and nneka to be able to make changes to the peak application ... not spend time fixing working as the

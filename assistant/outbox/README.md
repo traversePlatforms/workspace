@@ -1,5 +1,9 @@
 # Emails: one page per company, Sending + Automations (12 Dec 2026)
 
+**Name (16 Dec 2026, Matthew: "Dispatch is good"; white label):** the app is called **Dispatch** on screen (was Emails). Folders, addresses,
+API and data names are unchanged. Its icon is the Dispatch drawing in each company's colours: `public/icons/<co>/` (made by
+`shared/app-icons/make.cjs`), copied beside each company's `index.php` by `assemble.mjs`.
+
 Matthew, 12 Dec 2026: "I guess I still dont really know the difference between outbox and automations. If one isn't needed get rid of it or merge the two", and "make look like and operate like peaks version of patch retention since thats our more refined build (make this the same for sixfolds email version as well)". Both jobs are needed, so they are now **tabs of one page** per company (one header, one Home button, one sign-in box), in the Automations (Patch Retention replica) look:
 
 - **Sending** (was Outbox): every email that goes out by itself now. Peak: the list blasts (the Peak sender's own Start/Pause, same question first), tour confirmations, desk emails, the Peak controls frame and the Microsoft redirect switch. Sixfold: the app's own emails, read only except Change the words. Traverse: read only. Surge: nothing yet. Source `public/sending.js` (Outbox's old page script, same API calls and checks, drawn with the Automations classes); `public/index.php` is the page.

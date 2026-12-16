@@ -1,5 +1,8 @@
 # Traverse Prospect Desk (TR-21, built 2026-10-26)
 
+**Name (16 Dec 2026, white label):** on screen it is the **Prospect Desk** (no "Traverse" in front); icons from `shared/app-icons/make.cjs`
+(the old `tools/desk-icons.cjs` is superseded).
+
 Matthew's desk for selling Traverse: the Colorado companies by trade (roofing, roofing and solar, solar, pest, security, yards) from
 the prospect list, worked like the Peak Sponsor Desk. Status from Not contacted to Customer, notes, next steps, contact details,
 add a company by hand, knock a company off (No / Not now, one tap to undo), and email many companies at once.

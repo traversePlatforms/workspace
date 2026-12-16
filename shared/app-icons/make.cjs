@@ -27,15 +27,24 @@ const T = [
   ['traverse/post-calendar/app', 'posts', 'traverse'],   // the source folder's own copy (tests, local use); deploy.sh sends each company's set
   // Traverse's own tools
   ['traverse/prospect-desk/app', 'prospect', 'traverse'],
+  // Peak (Peak navy/cyan): the desk = Waypoint (app root: the desk's own icons), Base Camp = the Peak home, and each Peak app
+  ['matthew/peak-pickleball-sponsorship/app', 'waypoint', 'peak'],
+  ['matthew/peak-pickleball-sponsorship/app/home', 'basecamp', 'peak'],
+  ['matthew/peak-pickleball-sponsorship/app/numbers', 'benchmark', 'peak', SUB],
+  ['matthew/peak-pickleball-sponsorship/app/qr', 'qr', 'peak', SUB],
+  ['matthew/peak-pickleball-sponsorship/app/reviews', 'reviews', 'peak', SUB],
+  ['matthew/peak-pickleball-sponsorship/app/tours', 'tours', 'peak', SUB],
+  ['matthew/peak-pickleball-sponsorship/app/design', 'design', 'peak', SUB],
+  ['matthew/peak-pickleball-sponsorship/app/contracts', 'contracts', 'peak', SUB],   // used by the Contracts page (peak-numbers/index.php)
 ];
-const BROWSER = ['assistant/home/app-icons.js'];
+const BROWSER = ['assistant/home/app-icons.js', 'matthew/peak-pickleball-sponsorship/app/app-icons.js'];
 const check = process.argv.includes('--check');
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'appicons-')); let bad = 0, n = 0;
   for (const [dir, kind, co, o] of T) {
     const out = check ? path.join(tmp, dir) : path.join(R, dir);
     await I.write(out, kind, co, o);
-    if (check) for (const f of fs.readdirSync(out)) { n++; const a = path.join(R, dir, f); if (!fs.existsSync(a) || !fs.readFileSync(a).equals(fs.readFileSync(path.join(out, f)))) { bad++; console.log('differs: ' + dir + '/' + f); } }
+    if (check) for (const f of fs.readdirSync(out).filter(x => fs.statSync(path.join(out, x)).isFile())) { n++; const a = path.join(R, dir, f); if (!fs.existsSync(a) || !fs.readFileSync(a).equals(fs.readFileSync(path.join(out, f)))) { bad++; console.log('differs: ' + dir + '/' + f); } }
   }
   const js = I.browserJs();
   for (const f of BROWSER) { n++; const a = path.join(R, f); if (check) { if (!fs.existsSync(a) || fs.readFileSync(a, 'utf8') !== js) { bad++; console.log('differs: ' + f); } } else fs.writeFileSync(a, js); }

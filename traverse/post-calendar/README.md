@@ -1,5 +1,8 @@
 # Post calendar (built 2026-10-31)
 
+**16 Dec 2026:** Posts keeps its name (Matthew has not picked a new one); its icon is the new Posts drawing in each company's colours
+(`app/icons/<co>/`, `shared/app-icons/make.cjs`); `tools/deploy.sh` sends each calendar its company's set (`inst_icons`).
+
 ## One calendar per company (9 Dec 2026)
 
 Matthew, 9 Dec 2026: "build out one post app for each company ... Rather than having the ability to switch between them inside the app itself." `server/instances.php` lists four calendars; the code (`post-calendar-tools/`) is shared, each company has its own page folder and data folder, and every view, change, handoff and runner pass keeps to that one company (`lib.php` `PC_COMPANY`, `pcMine`), Matthew's admin included.
