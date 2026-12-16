@@ -65,7 +65,7 @@ function jvLook(string $app, array $TK, array $LAST, string $what): array {
     if ($app === 'emails') {
         /* the company the conversation was written in, its automations and newsletters in the workspaces the writer's sign-in had */
         $co = (string) ($TK['pcapp'] ?? ''); $dirs = ['peak' => 'outbox-092b0f', 'sixfold' => 'emails-946ea2', 'traverse' => 'emails-e0c051', 'surge' => 'emails-edef7a'];
-        if (!isset($dirs[$co])) return ['refused' => 'this conversation has no Emails app on it'];
+        if (!isset($dirs[$co])) return ['refused' => 'this conversation has no Dispatch (emails) app on it'];
         require_once (getenv('JV_AUTO_LIB') ?: $GLOBALS['SITE'] . '/public_html/' . $dirs[$co] . '/auto/lib.php');
         $ws = array_values(array_intersect(array_map('strval', (array) ($LAST['scope'] ?? [])), (array) (obInst()['ws'] ?? [])));
         $o = ['person' => $who, 'role' => (string) ($LAST['role'] ?? ''), 'company' => $co, 'workspaces' => []];
