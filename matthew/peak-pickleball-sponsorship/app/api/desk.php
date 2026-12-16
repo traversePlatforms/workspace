@@ -169,7 +169,7 @@ function foldsSave(string $name, array $set): array {
    the latest moment, never page by page. First sign-in: kept the first time a person is seen; before that it is seeded from sessions.json
    and home-go.log. Matthew alone reads it (action active, More, Settings). Never through J.A.R.V.I.S. (php desk.php as is not noted). */
 const ACT_EVERY = 60;
-const ACT_WHAT = ['desk' => 'Desk', 'home' => 'Home', 'qr' => 'QR codes', 'numbers' => 'Peak numbers', 'reviews' => 'Review replies', 'contracts' => 'Contracts', 'tours' => 'Tours', 'design' => 'Design studio', 'emails' => 'Member emails', 'posts' => 'Posts'];
+const ACT_WHAT = ['desk' => 'Waypoint', 'home' => 'Base Camp', 'qr' => 'QR Maker', 'numbers' => 'Benchmark', 'reviews' => 'Reviews', 'contracts' => 'Contracts', 'tours' => 'Tours', 'design' => 'Design studio', 'emails' => 'Dispatch', 'posts' => 'Posts'];   /* 16 Dec 2026: the new app names (Matthew; keys unchanged) */
 function actWhat(string $action): string {
     if ($action === 'me') return 'home';
     if (in_array($action, QR_ACTIONS, true)) return 'qr';

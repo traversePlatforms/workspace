@@ -217,7 +217,7 @@ try {
   ok(dialogs.length === 1 && /publicly under Peak Pickleball/.test(dialogs[0]) && G.puts.length === n0 + 1 && /thank you for telling us/.test(G.puts[n0].comment), 'Approve & post asks "Post this reply on Google now?" first, then posts exactly the box');
   await sleep(1500);
   await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('[data-app="reviews"]')`, 'the home tile');
-  ok(await js(`(()=>{const t=document.querySelector('[data-app="reviews"]');return t.getAttribute('href')==='../reviews/'&&/Review replies/.test(t.textContent)&&/3 replies to approve, 2 at 1–3 stars/.test(t.textContent)})()`), 'home: the Review replies tile with what waits');
+  ok(await js(`(()=>{const t=document.querySelector('[data-app="reviews"]');return t.getAttribute('href')==='../reviews/'&&/Reviews/.test(t.textContent)&&/3 replies to approve, 2 at 1–3 stars/.test(t.textContent)})()`), 'home: the Reviews tile (was Review replies) with what waits');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   ok(G.puts.every((x) => x.status === 200 ? true : x.status === 403) && G.puts.length === n0 + 1, `in all, ${G.puts.length} reply calls, every one to the stand-in on 127.0.0.1, none to Google`);
 

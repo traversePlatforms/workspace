@@ -5,10 +5,10 @@
 <script>/* the look (2026-10-26; 2026-11-18 facelift: DARK is the default): the desk's own setting, kept on this device (localStorage "peakdesk.theme": "light", "auto" = this device's own light or dark, anything else = dark), each person's choice, not tied to the Traverse app; updated live across this desk's open tabs */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",m==="light"?"#292823":"#0f0f0e")}a();window.__lookApply=a;document.addEventListener("DOMContentLoaded",a);if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme"){a();if(window.__lookChanged)window.__lookChanged()}})})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Peak Sponsor Desk</title>
+<title>Waypoint</title>
 <meta name="theme-color" content="#0f0f0e">
 <link rel="preload" href="fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Peak Desk"><meta name="mobile-web-app-capable" content="yes">
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});   /* only so it installs as an app (2026-10-22); it keeps nothing */</script>
 <style>
@@ -65,6 +65,7 @@ a.pk-home[hidden]{display:none!important}
 @media (max-width:640px){#brandHome{display:none}} /* 11 Dec: the Home button (top left, the same on every Peak page) is the way home; on a phone the Peak mark makes room for it, so Sponsors / Expo leads keep their words */
 .brand .mk{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;border:2px solid var(--acc);color:var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent);flex:none}
 :root[data-theme="light"] .brand .mk{background:var(--acc);color:#fff;border-color:var(--acc);box-shadow:none}
+.brand .mk:has(img){background:none;border:0;box-shadow:none;overflow:hidden}   /* 16 Dec: the Waypoint icon */
 .brand .mk svg{width:22px;height:22px;fill:currentColor;stroke:none}
 .world{display:flex;background:var(--wbg);border-radius:11px;padding:3px;gap:3px}
 .world button{border:0;background:none;padding:7px 13px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--wInk);white-space:nowrap;display:flex;align-items:center;gap:7px}
@@ -1065,7 +1066,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <div class="ubar" id="ubar" hidden>The desk was updated.<button class="btn small" type="button" onclick="location.reload()">Reload</button></div>
 <div class="bar" id="bar" hidden>
   <a class="pk-home" id="homeLink" href="home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
-  <div class="brand" id="brandHome" role="link" tabindex="0" title="All Peak apps" aria-label="Back to the Peak home screen" style="cursor:pointer"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
+  <div class="brand" id="brandHome" role="link" tabindex="0" title="All Peak apps" aria-label="Back to the Peak home screen" style="cursor:pointer"><span class="mk" id="brandMk"></span><span><span id="brandName">Waypoint</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
   <div class="world" id="world" role="group" aria-label="Which list"></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><button class="btn propbtn" id="propbtn" type="button" data-act="proptop" aria-label="Make a proposal" hidden><span class="pbp">+</span><span class="pbw">Make a proposal</span><span class="pbm">Proposal</span></button><button class="lnk proplist" id="proplist" type="button" data-act="proplist" hidden>Proposals</button><a class="lnk howto-top" id="howtoTop" href="api/desk.php?action=howto&k=seller" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="18" height="18"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button class="lookbtn" id="lookbtn" type="button"></button><button class="whobtn" id="whobtn" type="button" title="Your profile: My calendar, My booking link, Look" aria-label="Your profile"><span id="whoAv"></span><span id="whoName"></span></button><button class="lnk" id="signout" type="button">Sign out</button></div>
@@ -1135,7 +1136,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', clip: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>', copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>'
   };
-  var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 19.5L9 6.5l3.6 6.2 2.4-3.7 7.5 10.5h-4.2l-3.3-4.7-1.3 2 1.6 2.7h-4L9 13.6l-3.4 5.9z"/></svg>';
+  /* 16 Dec 2026 (Matthew: "Waypoint", icons in each company's colours): the mark is the Waypoint icon (icon.svg, shared/app-icons) */
+  var MARK = '<img src="icon.svg" alt="" width="34" height="34" style="display:block;width:34px;height:34px;border-radius:9px">';
   var ic = function (n) { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON[n] || ''; return s; };   /* the icons are fixed markup above, never data */
   var icBox = function (n, cls) { var b = el('span', cls || 'ico'); b.appendChild(ic(n)); return b; };
   var HUEOF = { 'new': 'slate', called: 'blue', voicemail: 'indigo', emailed: 'violet', texted: 'teal', contacted: 'blue', meeting: 'amber', tour: 'amber', proposal: 'pink', quote: 'pink', signed: 'green', booked: 'green', notnow: 'stone', lost: 'red' };
@@ -1302,7 +1304,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   /* ---- sign-in ---- */
   function signin(msg) {
     $('bar').hidden = true; main.textContent = '';
-    var b = el('form', 'signin'), mk = el('div', 'brand'); mk.innerHTML = '<span class="mk">' + MARK + '</span>'; mk.style.justifyContent = 'center'; b.appendChild(mk); b.appendChild(el('h1', null, 'Peak Sponsor Desk')); b.appendChild(el('p', null, 'Enter your 6-digit code'));
+    var b = el('form', 'signin'), mk = el('div', 'brand'); mk.innerHTML = '<span class="mk">' + MARK + '</span>'; mk.style.justifyContent = 'center'; b.appendChild(mk); b.appendChild(el('h1', null, 'Waypoint')); b.appendChild(el('p', null, 'Enter your 6-digit code'));
     var i = el('input'); i.inputMode = 'numeric'; i.maxLength = 6; i.autocomplete = 'one-time-code'; i.setAttribute('aria-label', 'Your code'); b.appendChild(i);
     var go = el('button', 'btn', 'Sign in'); go.type = 'submit'; go.style.marginTop = '12px'; go.style.width = '100%'; b.appendChild(go);
     var er = el('div', 'err', msg || ''); b.appendChild(er);
@@ -1468,7 +1470,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!S.data) return;   /* 8 Dec .3: signed out (a late answer can still call it) */
     var wb = $('world'); wb.textContent = ''; wb.hidden = expoOnly();
     document.documentElement.setAttribute('data-world', S.world);
-    $('brandName').textContent = isX() ? 'Peak Expo Desk' : 'Peak Sponsor Desk';
+    $('brandName').textContent = isX() ? 'Waypoint · Expo' : 'Waypoint';   /* 16 Dec 2026 (Matthew): the desk is Waypoint (was Peak Sponsor / Expo Desk) */
     (expoOnly() ? [] : [['sponsor', 'Sponsors'], ['expo', 'Expo leads']]).forEach(function (x) {   /* the expo-only account gets no sponsor data at all */
       var b = el('button'); b.appendChild(el('i')); b.appendChild(document.createTextNode(x[1])); b.type = 'button'; b.setAttribute('data-world', x[0]); b.setAttribute('aria-pressed', String(S.world === x[0]));
       var sw0 = S.world; S.world = x[0]; var due = pinGolf(false, function () { return mineRecs().filter(isDue).length; }); S.world = sw0;   /* 7 Dec: your own */
@@ -2520,8 +2522,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function drawHowto() {
     var c = el('div', 'card info'); c.appendChild(el('h3', null, 'How to use'));
     c.appendChild(el('p', 'soft', 'Step-by-step guides with pictures. Each opens as a PDF in a new tab, to read or print.'));
-    var L = [['seller', 'How to use the Peak Sponsor Desk', 'Cards, calls, tours, the Inbox and proposals']];
-    if (S.data.me.role === 'admin') L.push(['admin', 'How to use More and Peak numbers', 'The admin tools in More, and the Peak numbers app']);   /* 13 Dec 2026: QR codes, Review replies and the Design studio have their own guides, in each app */
+    var L = [['seller', 'How to use Waypoint', 'Cards, calls, tours, the Inbox and proposals']];
+    if (S.data.me.role === 'admin') L.push(['admin', 'How to use More and Benchmark', 'The admin tools in More, and Benchmark (Peak numbers)']);   /* 13 Dec 2026: QR codes, Review replies and the Design studio have their own guides, in each app */
     L.forEach(function (t) {
       var a = el('a', 'mitem'); a.href = API + '?action=howto&k=' + t[0]; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-howto', t[0]);
       a.appendChild(icBox('doc', 'ico mic')); var tx = el('span', 'mt'); tx.appendChild(el('b', null, t[1])); tx.appendChild(el('small', null, t[2])); a.appendChild(tx); a.appendChild(el('span', 'mgo', '›'));
@@ -5129,7 +5131,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function jvMount() {
     if (jvOn || !window.JVChat || !S.data) return; jvOn = true;   /* 2026-12-09: the research and outreach accounts too, ask only (the server marks it) */
     JVChat.mount({ call: function (a, b) { return api(a, b); }, fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
-      me: me, dark: function () { return !isLight(); }, seenKey: 'peakdesk.jvSeen', offsetPhone: 86, app: 'Peak Sponsor Desk',   /* 14 Dec: the name on the chat's status line */
+      me: me, dark: function () { return !isLight(); }, seenKey: 'peakdesk.jvSeen', offsetPhone: 86, app: 'Waypoint',   /* 14 Dec: the name on the chat's status line */
       greeting: research() ? 'J.A.R.V.I.S. at your service. Ask me anything about the desk or what you are looking at. Changes beyond your own buttons I pass to Matthew.' : 'J.A.R.V.I.S. at your service. Tell me what needs doing on the desk, a fix, a change, a new column, and I’ll see to it myself.',
       ctx: function () { return { screen: S.world + '/' + S.tab }; },
       /* 14 Dec 2026 (Matthew: staff go to J.A.R.V.I.S. first): quick buttons for what this sign-in's J.A.R.V.I.S. can do (a desk account's works the

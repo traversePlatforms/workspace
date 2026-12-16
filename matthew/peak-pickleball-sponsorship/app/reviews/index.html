@@ -5,11 +5,11 @@
 <script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Review replies</title>
+<title>Reviews</title>
 <script src="../va.js"></script>   <!-- 13 Dec 2026: See someone's home, inside their apps (Matthew only; the desk decides) -->
 <meta name="theme-color" content="#1F3D67">
 <link rel="preload" href="../fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
 <style>
 /* Review replies (9 Dec 2026, Matthew: a system for replying to Peak's Google reviews; HE approves every reply, nothing posts by itself, not
@@ -106,9 +106,11 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
 /* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
 @media (pointer:coarse){main>p a,.soft a{display:inline-block;padding:10px 0}}
 </style>
+<style>/* 16 Dec 2026 (Matthew: white label names, icons in Peak's colours): this app's icon beside its name (shared/app-icons) */
+.top img.appic{height:26px;width:26px;filter:none;border-radius:7px;flex:none}@media (max-width:420px){.top img.appic{display:none}}</style>
 </head>
 <body>
-<header class="top"><a class="pk-home" href="../home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="../peak-logo.png" alt="Peak Pickleball"><span class="t">Review replies</span><span class="sp"></span><a class="hwtop" id="hwtop" href="../api/desk.php?action=howto&k=reviews" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button type="button" id="look">Light</button></header><script>(function(){var a=document.getElementById("hwtop");if(!a)return;a.addEventListener("click",function(e){e.preventDefault();var u=a.getAttribute("href"),s=u.replace("k=admin","k=seller"),w=window.open("","_blank");if(!w){location.href=u;return}fetch(u,{credentials:"same-origin"}).then(function(r){w.location.href=r.ok?u:s}).catch(function(){w.location.href=s})})})();</script>
+<header class="top"><a class="pk-home" href="../home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="../peak-logo.png" alt="Peak Pickleball"><img class="appic" src="icon.svg" alt="" width="26" height="26"><span class="t">Reviews</span><span class="sp"></span><a class="hwtop" id="hwtop" href="../api/desk.php?action=howto&k=reviews" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button type="button" id="look">Light</button></header><script>(function(){var a=document.getElementById("hwtop");if(!a)return;a.addEventListener("click",function(e){e.preventDefault();var u=a.getAttribute("href"),s=u.replace("k=admin","k=seller"),w=window.open("","_blank");if(!w){location.href=u;return}fetch(u,{credentials:"same-origin"}).then(function(r){w.location.href=r.ok?u:s}).catch(function(){w.location.href=s})})})();</script>
 <main id="main"><div class="empty" role="status">Loading…</div></main>
 <script>
 (function () {
@@ -345,7 +347,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
   function load() {
     call('rvlist').then(function (j) {
       if (!j) return;
-      if (j._status === 403) { var m = $('main'); m.textContent = ''; m.appendChild(el('h1', null, 'Review replies')); m.appendChild(el('p', 'soft', j.error || 'Review replies aren’t part of this account.')); var a = el('a', null, 'Back to the home screen'); a.href = '../home/'; m.appendChild(a); return; }
+      if (j._status === 403) { var m = $('main'); m.textContent = ''; m.appendChild(el('h1', null, 'Reviews')); m.appendChild(el('p', 'soft', j.error || 'Review replies aren’t part of this account.')); var a = el('a', null, 'Back to the home screen'); a.href = '../home/'; m.appendChild(a); return; }
       if (!j.ok) { $('main').textContent = j.error || 'Something went wrong. Try again.'; return; }
       draw(j);
     }).catch(function () { $('main').textContent = 'No connection. The app needs the internet.'; });
@@ -361,7 +363,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
   if (!window.JVChat) return;
   fetch('../api/desk.php?action=me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j || !j.ok || !j.name) return;
-    JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', app: 'Review replies', greeting: 'J.A.R.V.I.S. at your service. I draft the review replies; only your Approve & post sends one to Google.',
+    JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', app: 'Reviews', greeting: 'J.A.R.V.I.S. at your service. I draft the review replies; only your Approve & post sends one to Google.',
       dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'reviews' }; },
       /* 14 Dec 2026 (build jv-chips-brief): quick buttons for what this sign-in's J.A.R.V.I.S. can do here, and the sign-in brief (api/desk-brief.php) */
       chips: function () { return (function (j) { return [{ label: 'Draft a reply', fill: 'Draft a reply to this review: ' }]; })(j); }, brief: 'jvbrief' }));

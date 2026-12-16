@@ -1,5 +1,11 @@
 # Peak Pickleball corporate sponsorships — Brandon + Matthew (2026-10-19)
 
+**Names (16 Dec 2026, Matthew; white label):** the desk is **Waypoint** (was Peak Sponsor Desk / Sponsors & Expo; expo view "Waypoint ·
+Expo"), the home screen is **Base Camp** (was the Peak home), Peak numbers is **Benchmark**, QR codes is **QR Maker**, Review replies is
+**Reviews**, Member emails & texts is **Dispatch**; Contracts ("Peak contracts" on its page), Tours, Design studio, Posts keep their names.
+Visible names only: addresses, folders, API actions, data keys and cookies are unchanged. Icons: the same drawings in Peak navy/cyan
+(`shared/app-icons/make.cjs` writes app/icon*, home/icon*, numbers/, qr/, reviews/, tours/, design/, contracts/ and app/app-icons.js).
+
 **The arrangement (proposed, nothing signed):** Brandon sells corporate sponsorships for Peak Pickleball (Colorado
 Springs); Matthew provides the infrastructure (prospect lists, sponsor pipeline, proposal maker, tracked QR codes,
 monthly sponsor reports, inventory and renewal tracking). Paid by commission. Peak offered office space.
