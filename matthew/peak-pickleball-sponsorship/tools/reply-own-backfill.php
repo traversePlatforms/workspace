@@ -21,6 +21,22 @@ foreach (['deskMailHis', 'deskAutoMail', 'deskRepliedOf', 'deskAutoKind', 'deskB
 $out = ['take' => [], 'mine' => [], 'seller' => [], 'notHis' => [], 'missed' => []];
 $line = fn(string $w, array $R, string $what) => sprintf('%-7s %-11s %-34s owner=%-22s stage=%-9s %s', $w, $R['id'], mb_substr((string) $R['name'], 0, 34), (string) ($R['owner'] ?: '-'), (string) $R['stage'], $what);
 
+/* the next step for an automatic reply (only when there is none, or the one there is the sender's own "They replied" step) */
+$nextAuto = function (string $w, string $id, array $last) {
+    withLock(function () use ($w, $id, $last) {
+        sync($w, true); $R = recs($w)[$id]; $now = time();
+        if (!empty($R['off']) || in_array($R['stage'], W($w)['done'], true) || (string) ($R['owner'] ?? '') !== IN_OWNER) return;
+        if (!empty($R['next']['date']) && (string) ($R['next']['by'] ?? '') !== PM_BY) return;
+        $m = (array) ($last['m'] ?? []); $kind = deskAutoKind($m); $when = (int) $last['t']['when'];
+        $back = $kind === 'ooo' ? deskBackDate((string) ($m['subject'] ?? '') . "\n" . (string) ($m['text'] ?? ''), $when) : null;
+        $n = $kind === 'dead' ? ['date' => date('Y-m-d', $now), 'what' => 'Their mailbox is no longer monitored: find another contact']
+            : ($back ? ['date' => max(date('Y-m-d', $now), deskNextWorkday($back)), 'what' => 'Back in office ' . date('M j', (int) strtotime($back)) . ': email them again']
+            : ['date' => date('Y-m-d', max($now, $when + 7 * 86400)), 'what' => 'Automatic reply, no date given: email them again']);
+        if (($R['next']['date'] ?? '') === $n['date'] && ($R['next']['what'] ?? '') === $n['what']) return;
+        commit($w, [rowNext($w, $id, $n, PM_BY, $now)]);
+    });
+};
+
 /* 2 first (it adds touches that 1 then sees): Matthew's own mailbox */
 $S = pmState(); $who = pmWho($S, 'me'); $logged = [];
 foreach (pmRows() as $r) if (is_array($r['mail'] ?? null) && !empty($r['mail']['mid'])) $logged[(string) $r['mail']['mid']] = 1;
@@ -69,23 +85,12 @@ foreach (['sponsor', 'expo'] as $w) foreach ((array) pmDeskRecs($w, true) as $id
     if ($what === '') continue;
     $own = (string) ($R['owner'] ?? '');
     if (!$his) { $out['notHis'][] = $line($w, $R, $what); continue; }
-    if ($own === IN_OWNER) { $out['mine'][] = $line($w, $R, $what); continue; }
+    if ($own === IN_OWNER) { $out['mine'][] = $line($w, $R, $what); if ($APPLY && $auto) $nextAuto($w, (string) $id, $last); continue; }
     if (!ownerOpen($own)) { $out['seller'][] = $line($w, $R, $what); continue; }
     $out['take'][] = $line($w, $R, $what) . (!empty($R['off']) ? ' (removed)' : '');
     if ($APPLY) {
-        withLock(function () use ($w, $id, $auto, $last) {
-            sync($w, true); $R = recs($w)[$id]; if (!ownerOpen((string) $R['owner'])) return;
-            $now = time(); $rows = [rowOwner($w, (string) $id, IN_OWNER, PM_BY, $now)];
-            if ($auto && empty($R['off']) && empty($R['next']['date']) && !in_array($R['stage'], W($w)['done'], true)) {
-                $m = (array) ($last['m'] ?? []); $kind = deskAutoKind($m); $when = (int) $last['t']['when'];
-                $back = $kind === 'ooo' ? deskBackDate((string) ($m['subject'] ?? '') . "\n" . (string) ($m['text'] ?? ''), $when) : null;
-                $n = $kind === 'dead' ? ['date' => date('Y-m-d', $now), 'what' => 'Their mailbox is no longer monitored: find another contact']
-                    : ($back ? ['date' => deskNextWorkday($back), 'what' => 'Back in office ' . date('M j', (int) strtotime($back)) . ': email them again']
-                    : ['date' => date('Y-m-d', max($now, $when + 7 * 86400)), 'what' => 'Automatic reply, no date given: email them again']);
-                $rows[] = rowNext($w, (string) $id, $n, PM_BY, $now);
-            }
-            commit($w, $rows);
-        });
+        withLock(function () use ($w, $id) { sync($w, true); $R = recs($w)[$id]; if (!ownerOpen((string) $R['owner'])) return; commit($w, [rowOwner($w, (string) $id, IN_OWNER, PM_BY, time())]); });
+        if ($auto) $nextAuto($w, (string) $id, $last);
     }
 }
 foreach (['missed' => 'In Matthew\'s mailbox, never logged (put on the card' . ($APPLY ? ')' : ' with --apply)'), 'take' => 'Made Matthew\'s' . ($APPLY ? '' : ' (with --apply)'), 'mine' => 'Already Matthew\'s', 'seller' => 'A seller owns it (left as it is; listed for Matthew)', 'notHis' => 'Answers a seller\'s or the team\'s email (not his)'] as $k => $h) {
