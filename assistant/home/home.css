@@ -138,3 +138,15 @@ button.tile.grp{font:inherit;text-align:left;cursor:pointer;width:100%}button.ti
 .subtiles{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:18px}.subtiles .subh{margin:0 0 10px;font-size:15px}
 .tile .grpm{margin-top:auto;font-style:normal;font-weight:700;font-size:13px;color:var(--acc,#d6400c)}button.tile.grp.on .grpm{opacity:.7}
 .tile .ic.kit{background:none;box-shadow:none;width:46px;height:46px}.tile .ic.kit svg{width:46px;height:46px;stroke:none;fill:initial}
+/* 16 Dec 2026 (Matthew: "I think we also need to add some more colors to the homepages. just the image just looks bland."): each app its own
+   colour (shared/app-icons/icons.cjs HUE, the same on every company's home and on Peak's Base Camp): the icon square filled with it, the glyph
+   white or near-black (whichever passes 4.5:1), the accent point the other, and a 3 px top edge on the card. AppIcons.paint() sets --hd/--hdi/
+   --hdo (dark look) and --hl/--hli/--hlo (light); home.js picks the key (HUE there). The text keeps its colours; the company band is unchanged. */
+[data-hue]{--app-bg:var(--hl);--app-ink:var(--hli);--app-dot:var(--hlo)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) [data-hue]{--app-bg:var(--hd);--app-ink:var(--hdi);--app-dot:var(--hdo)}}
+:root[data-theme="dark"] [data-hue]{--app-bg:var(--hd);--app-ink:var(--hdi);--app-dot:var(--hdo)}
+.tile[data-hue],.sv[data-hue]{box-shadow:inset 0 3px 0 var(--app-bg)}
+a.tile[data-hue]:hover,button.tile[data-hue]:hover,a.sv[data-hue]:hover{border-color:var(--app-bg)}
+.tile[data-hue] .ic,.sv[data-hue] .ic{background:var(--app-bg);color:var(--app-ink);box-shadow:none}
+.tile[data-hue] .ic svg,.sv[data-hue] .ic svg{width:24px;height:24px}
+.tile.soon[data-hue]{box-shadow:none}

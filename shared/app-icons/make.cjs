@@ -49,6 +49,8 @@ const check = process.argv.includes('--check');
   const js = I.browserJs();
   for (const f of BROWSER) { n++; const a = path.join(R, f); if (check) { if (!fs.existsSync(a) || fs.readFileSync(a, 'utf8') !== js) { bad++; console.log('differs: ' + f); } } else fs.writeFileSync(a, js); }
   fs.rmSync(tmp, { recursive: true, force: true });
+  // 16 Dec 2026, the homes' app colours (icons.cjs HUE): each glyph passes 4.5:1 on its square, in both looks
+  for (const [k, h] of Object.entries(I.HUES)) for (const t of ['d', 'l']) { n++; const c = I.contrast(h[t].bg, h[t].ink); if (c < 4.5) { bad++; console.log('contrast: ' + k + ' (' + t + ') ' + c.toFixed(2) + ':1'); } }
   if (check) { console.log(bad ? bad + ' of ' + n + ' differ' : 'all ' + n + ' icon files match'); process.exit(bad ? 1 : 0); }
   console.log('icons written');
 })();

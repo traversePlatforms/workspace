@@ -47,7 +47,7 @@
      opens its own tiles under the row (a tap again closes it). */
   function groupTile(it, sec) {
     var a = el('button', 'tile grp'); a.type = 'button'; a.setAttribute('role', 'listitem'); a.setAttribute('aria-expanded', 'false'); if (it.k) a.setAttribute('data-app', it.k);
-    var ic = el('span', 'ic'); ic.innerHTML = IC[it.ic] || ''; a.appendChild(ic);
+    hue(a, hueOf(it)); var ic = el('span', 'ic'); ic.innerHTML = IC[it.ic] || ''; a.appendChild(ic);
     a.appendChild(el('b', 'nm', it.name)); a.appendChild(el('span', 'd', it.line || (it.sub.length + ' editions'))); a.appendChild(el('i', 'grpm', 'Open ›'));
     var box = el('div', 'subtiles'); box.hidden = true; box.setAttribute('data-group', it.k || '');
     box.appendChild(el('h3', 'subh', it.name));
@@ -56,14 +56,21 @@
     sec._subs = (sec._subs || []).concat([box]);
     return a;
   }
+  /* 16 Dec 2026: the colour each home tile takes (shared/app-icons/icons.cjs HUE, the same map as Peak's Base Camp): it.hue, else its app
+     icon's, else by what it is; the editions inside Field sales app and anything not listed keep the neutral look */
+  var HUE_K = { hire: 'hiring', docs: 'docs', app: 'app', fieldapp: 'app', site: 'website', connections: 'link' };
+  function hueOf(it) { return it.hue || it.app || HUE_K[it.k] || ''; }
+  function hue(e, k) { return !!(k && window.AppIcons && window.AppIcons.paint && window.AppIcons.paint(e, k)); }
   function tile(it) {
     var a = el(it.soon ? 'div' : 'a', 'tile' + (it.soon ? ' soon' : '')); a.setAttribute('role', 'listitem');
     if (!it.soon) { a.href = it.href; if (it.ext) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', go(it)); }
     if (it.k) a.setAttribute('data-app', it.k);
     /* 16 Dec 2026 (Matthew: "Go ahead with the icons you made for them. Have each one branded in the company colors"): a tile with app: '<kind>'
        shows that app's icon (shared/app-icons, app-icons.js) in this home's company colours (HOME.co); the rest keep their line icons */
-    var kit = it.app && window.AppIcons && window.AppIcons.tile(it.app, H.co || 'traverse', 46);
-    var ic = el('span', kit ? 'ic kit' : 'ic'); ic.innerHTML = kit || IC[it.ic] || ''; a.appendChild(ic);
+    /* 16 Dec, later (Matthew: "add some more colors to the homepages"): each app's own colour (hueOf, hue; AppIcons.paint), its glyph in it */
+    var hued = hue(a, hueOf(it));
+    var kit = hued ? (it.app && window.AppIcons.glyphVar(it.app)) : it.app && window.AppIcons && window.AppIcons.tile(it.app, H.co || 'traverse', 46);
+    var ic = el('span', kit && !hued ? 'ic kit' : 'ic'); ic.innerHTML = kit || IC[it.ic] || ''; a.appendChild(ic);
     a.appendChild(el('b', 'nm', it.name));
     var d = el('span', 'd', it.soon ? 'Coming soon' : it.line); if (it.ext && !it.soon) { var x = el('em', null, 'Opens a new window ↗'); d.appendChild(x); } a.appendChild(d);
     return a;
@@ -79,7 +86,8 @@
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
   function statsCard(it) {
     var a = el('a', 'sv'); a.href = it.href; a.setAttribute('role', 'listitem');
-    var hd = el('div', 'svh'), ic = el('span', 'ic'); ic.innerHTML = IC.stats; hd.appendChild(ic);
+    var hued = hue(a, 'stats');   /* 16 Dec: Site stats' own colour, its app icon */
+    var hd = el('div', 'svh'), ic = el('span', 'ic'); ic.innerHTML = hued ? window.AppIcons.glyphVar('stats') : IC.stats; hd.appendChild(ic);
     var tx = el('div'); tx.appendChild(el('b', 'nm', it.name)); tx.appendChild(el('span', 'd', it.line)); hd.appendChild(tx);
     var op = el('i', null, 'Open ›'); op.setAttribute('aria-hidden', 'true'); hd.appendChild(op); a.appendChild(hd);
     var body = el('div', 'svb', 'Loading the numbers…'); body.setAttribute('aria-live', 'polite'); a.appendChild(body);
