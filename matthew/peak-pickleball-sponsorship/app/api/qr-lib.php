@@ -50,6 +50,12 @@ function qrDb(): PDO {
         if (!in_array('img', $cols, true)) $db->exec("ALTER TABLE code ADD COLUMN img TEXT NOT NULL DEFAULT ''");
         $db->exec('PRAGMA user_version = 2');
     }
+    /* 16 Dec 2026: digital business cards (card-lib.php): a card's details beside its code, and its page's opens and contact saves per day */
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 3) {
+        $db->exec('CREATE TABLE IF NOT EXISTS card (id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT \'{}\', photo TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS card_day (id TEXT NOT NULL, date TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, uniq INTEGER NOT NULL DEFAULT 0, saves INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (id, date));');
+        $db->exec('PRAGMA user_version = 3');
+    }
     return $db;
 }
 /* the code alphabet: no lookalikes (no 0 o 1 l i), lower case only; a code is read in lower case, so a capital typed by hand still works */

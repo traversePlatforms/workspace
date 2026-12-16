@@ -42,9 +42,11 @@ L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.p
 # 10 Dec .10: J.A.R.V.I.S. designs freely (api/design-lib.php, above, cleans and sizes it); the studio's fonts fonts/*.woff2 (SIL Open Font
 # Licence, fonts/OFL.txt) and design/kit/swish-black.png. Its downloads are drawn by tools/design-render.mjs on the VM (not uploaded: it reads the
 # render queue over SSH), and the chat tool assistant-private/design-chat.php still goes up by hand.
+# 16 Dec: Digital business cards: api/card.php (the public card page, links.peakpickleball.us/c/<code>) and api/card-lib.php go with api/*.php;
+# qr/card-icon.png is the card's home-screen icon; the card's logo is design/kit/logo-fit-white.png. The /c/ rule is in the site's root .htaccess.
 # 13 Dec: va.js (See someone's home inside their apps: X-View-As on the Peak app pages' desk calls), minified like the pages
 for f in home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html tours/index.html va.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
-for f in home/manifest.json qr/qrcode.js qr/peak-mark.png peak-logo.png design/kit/logo-fit-white.png design/kit/logo-fit-black.png design/kit/swish-white.png design/kit/slogan-white.png design/kit/swish-black.png fonts/golos-text.woff2 fonts/inter.woff2 fonts/montserrat.woff2 fonts/bebas-neue.woff2 fonts/great-vibes.woff2 fonts/cormorant-garamond.woff2 fonts/cormorant-garamond-italic.woff2 fonts/OFL.txt; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
+for f in home/manifest.json qr/qrcode.js qr/peak-mark.png qr/card-icon.png peak-logo.png design/kit/logo-fit-white.png design/kit/logo-fit-black.png design/kit/swish-white.png design/kit/slogan-white.png design/kit/swish-black.png fonts/golos-text.woff2 fonts/inter.woff2 fonts/montserrat.woff2 fonts/bebas-neue.woff2 fonts/great-vibes.woff2 fonts/cormorant-garamond.woff2 fonts/cormorant-garamond-italic.woff2 fonts/OFL.txt; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
 L+=("$P/app/peak-autopay/index.php|matthew/peak-pickleball-sponsorship/app/peak-autopay/index.php|public_html/peak-autopay/index.php|copy")   # 7 Dec: the public ACH autopay page (it requires api/autopay.php)
 # what git <base> would have uploaded

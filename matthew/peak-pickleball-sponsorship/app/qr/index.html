@@ -47,7 +47,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.ghost:hover{border-color:var(--cyan)}
 .btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-input[type=text],input[type=url],input[type=search],select{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+input[type=text],input[type=url],input[type=search],input[type=tel],input[type=email],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 12px}
 .bar .grow{flex:1 1 220px}.bar select{width:auto;flex:0 1 auto}
@@ -83,6 +83,16 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .colr{display:flex;align-items:center;gap:8px}.colr input[type=color]{width:48px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:3px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px}.chk input{width:20px;height:20px}
+textarea{padding:10px 12px;min-height:96px;resize:vertical;line-height:1.45}
+/* 16 Dec 2026: Digital business cards (the kind switch on + New code, the card form's photo, the row's round photo) */
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.kinds button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--chip);font-weight:700;cursor:pointer;padding:6px 10px;line-height:1.25}
+.kinds button span{display:block;font-weight:500;font-size:12.5px;color:var(--soft)}
+.kinds button[aria-pressed="true"]{background:var(--btn);color:var(--btnInk);border-color:transparent}.kinds button[aria-pressed="true"] span{color:inherit;opacity:.85}
+.cph{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.cph img,.cph .none{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--chip);border:2px solid var(--line);display:grid;place-items:center;color:var(--soft);font-size:12px;text-align:center}
+.cph [hidden]{display:none!important}
+.row .thumb.round{border-radius:50%;object-fit:cover}
+.sec{font:700 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:14px 0 8px}
 .msg{font-size:13.5px;margin:6px 0 0}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
 .log{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px}.log li{border-left:3px solid var(--line);padding-left:10px}
 .sheet{position:fixed;inset:0;background:#0009;display:grid;place-items:end center;z-index:20}
@@ -257,6 +267,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
       if (S.view === 'qrcg' && c.src !== 'qrcg') return false;
       if (S.view === 'need' && !(c.src === 'qrcg' && c.kind === 'url' && !c.link)) return false;
       if (S.view === 'paused' && c.status !== 'paused') return false;
+      if (S.view === 'cards' && !(c.kind === 'card' && c.src === 'ours')) return false;
       if (S.folder && c.folder !== S.folder) return false;
       if (q && (nameOf(c) + ' ' + c.folder + ' ' + c.url + ' ' + c.short).toLowerCase().indexOf(q) < 0) return false;
       return true;
@@ -268,9 +279,10 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
   function tagsOf(c, box) {
     if (c.folder) box.appendChild(el('span', 'tag folder', c.folder));
     if (c.src === 'qrcg') { box.appendChild(el('span', 'tag qrcg', 'Printed with QRCG'));
-      if (c.kind !== 'url') box.appendChild(el('span', 'tag', (c.kind === 'vcard' ? 'vCard' : 'Not a web link') + ', rebuild by hand'));
+      if (c.kind !== 'url') box.appendChild(el('span', 'tag', (c.kind === 'vcard' ? 'vCard, rebuild as a business card' : 'Not a web link, rebuild by hand')));
       else box.appendChild(el('span', c.link ? 'tag ok' : 'tag', c.link ? 'Our version made' : 'Needs our version')); }
     else if (c.link) box.appendChild(el('span', 'tag ok', 'Replaces a QRCG code'));
+    if (c.kind === 'card' && c.src === 'ours') box.appendChild(el('span', 'tag folder', 'Business card'));
     if (c.status === 'paused') box.appendChild(el('span', 'tag paused', 'Paused'));
     if (c.hidden) box.appendChild(el('span', 'tag', 'Removed'));
   }
@@ -289,7 +301,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     fs.addEventListener('change', function () { S.folder = fs.value; paintRows(); }); bar.appendChild(fs);
     var so = el('select'); so.setAttribute('aria-label', 'Sort'); [['d90', 'Most scans, last 90 days'], ['d30', 'Most scans, last 30 days'], ['total', 'Most scans, all time'], ['newest', 'Newest'], ['name', 'Name A to Z']].forEach(function (x) { so.appendChild(new Option(x[1], x[0])); });
     so.value = S.sort; so.addEventListener('change', function () { S.sort = so.value; paintRows(); }); bar.appendChild(so); m.appendChild(bar);
-    var ch = el('div', 'chips'); [['all', 'All'], ['ours', 'Ours'], ['qrcg', 'Printed with QRCG'], ['need', 'Needs our version'], ['paused', 'Paused'], ['removed', 'Removed']].forEach(function (x) {
+    var ch = el('div', 'chips'); [['all', 'All'], ['ours', 'Ours'], ['cards', 'Business cards'], ['qrcg', 'Printed with QRCG'], ['need', 'Needs our version'], ['paused', 'Paused'], ['removed', 'Removed']].forEach(function (x) {
       var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('data-view', x[0]); b.setAttribute('aria-pressed', S.view === x[0] ? 'true' : 'false');
       b.addEventListener('click', function () { S.view = x[0]; ch.querySelectorAll('button').forEach(function (y) { y.setAttribute('aria-pressed', y === b ? 'true' : 'false'); }); paintRows(); }); ch.appendChild(b); });
     m.appendChild(ch); var lst = el('div', 'list'); lst.id = 'list'; m.appendChild(lst); paintRows();
@@ -299,7 +311,8 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     if (!R.length) { lst.appendChild(el('div', 'empty', S.list.codes.length ? 'No codes match.' : 'No codes yet. Make the first one with + New code.')); return; }
     R.forEach(function (c) {
       var r = el('button', 'row'); r.type = 'button'; r.setAttribute('data-id', c.id);
-      var a = el('div'); if (c.src === 'qrcg' && c.img) { var th = el('img', 'thumb'); th.loading = 'lazy'; th.alt = 'QRCG’s image'; th.src = API + '?action=qrimg&id=' + encodeURIComponent(c.id); a.appendChild(th); }
+      var a = el('div'); if (c.kind === 'card' && c.photo) { var cp = el('img', 'thumb round'); cp.loading = 'lazy'; cp.alt = ''; cp.src = API + '?action=qrcardimg&id=' + encodeURIComponent(c.id) + '&f=' + encodeURIComponent(c.photo + '.jpg'); a.appendChild(cp); }
+      else if (c.src === 'qrcg' && c.img) { var th = el('img', 'thumb'); th.loading = 'lazy'; th.alt = 'QRCG’s image'; th.src = API + '?action=qrimg&id=' + encodeURIComponent(c.id); a.appendChild(th); }
       a.appendChild(el('div', 'nm', nameOf(c))); var t = el('div'); t.style.margin = '4px 0'; tagsOf(c, t); a.appendChild(t);
       a.appendChild(el('div', 'meta', c.short.replace(/^https?:\/\//, '') + (c.created ? ' · made ' + dayName(c.created) : ''))); r.appendChild(a);
       var nm = el('div', 'nums'); [[c.total, 'total'], [c.d7, '7 days'], [c.d30, '30 days']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, n(x[0]))); d.appendChild(el('span', null, x[1])); nm.appendChild(d); }); r.appendChild(nm);
@@ -312,6 +325,11 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
   function form(c) {
     var sh = el('div', 'sheet'), f = el('form'); f.noValidate = true; sh.appendChild(f); f.setAttribute('data-form', c ? 'edit' : 'new');
     f.appendChild(el('h2', null, c ? 'Edit this code' : 'New QR code'));
+    /* 16 Dec 2026 (Matthew: "yes build the digital business card option"): what the new code is: a web link, or a Peak digital business card */
+    if (!c) { var kd = el('div', 'kinds'); kd.setAttribute('role', 'group'); kd.setAttribute('aria-label', 'Kind of code');
+      [['url', 'Link', 'Opens a web page'], ['card', 'Digital business card', 'A pro’s card with Save contact']].forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-kind', x[0]); b.setAttribute('aria-pressed', x[0] === 'url' ? 'true' : 'false');
+        b.appendChild(document.createTextNode(x[1])); b.appendChild(el('span', null, x[2])); if (x[0] === 'card') b.addEventListener('click', function () { sh.remove(); cardForm(null, null); }); kd.appendChild(b); });
+      f.appendChild(kd); }
     var fld = function (lb, inp, hint) { var d = el('div', 'fld'), l = el('label', null, lb); var id = 'f' + Math.random().toString(36).slice(2); l.htmlFor = id; inp.id = id; d.appendChild(l); d.appendChild(inp); if (hint) d.appendChild(el('div', 'soft small', hint)); f.appendChild(d); return inp; };
     var ti = el('input'); ti.type = 'text'; ti.maxLength = 80; ti.name = 'title'; ti.value = c ? c.title : ''; fld('Name (only you see this)', ti);
     var fo = el('input'); fo.type = 'text'; fo.maxLength = 40; fo.name = 'folder'; fo.value = c ? c.folder : (S.folder || ''); fo.setAttribute('list', 'qrfolders');
@@ -338,6 +356,58 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     });
     document.body.appendChild(sh); setTimeout(function () { ti.focus(); }, 30);
   }
+  /* ---- a digital business card (16 Dec 2026): the details, the photo, Peak's look added by itself. The server checks every field
+     (api/card-lib.php) and draws the photo again with no location or camera data; the code is made the same way as a link, so the
+     downloads, Pause and Remove work as for every code ---- */
+  var CARD_F = [['name', 'Name', 'text', 80, 'Stephen Moore'], ['title', 'Title', 'text', 60, 'Pickleball Pro'], ['phone', 'Phone', 'tel', 30, '(719) 555-0100'], ['email', 'Email', 'email', 120, 'name@peakpickleball.us'],
+    ['book', 'Book a lesson link (optional)', 'url', 1000, 'https://app.courtreserve.com/...'], ['site', 'Website (optional)', 'url', 1000, 'https://...'],
+    ['ig', 'Instagram (optional)', 'text', 200, '@name or a link'], ['fb', 'Facebook (optional)', 'text', 200, 'A page name or a link'], ['other', 'DUPR or other link (optional)', 'url', 1000, 'https://dashboard.dupr.com/...']];
+  var CARD_NAMES = { name: 'name', title: 'title', phone: 'phone', email: 'email', book: 'Book a lesson link', site: 'website', ig: 'Instagram', fb: 'Facebook', other: 'DUPR / other link', bio: 'bio', photo: 'photo', folder: 'folder' };
+  function cardForm(c, card) {
+    var d = (card && card.data) || {}, sh = el('div', 'sheet'), f = el('form'); f.noValidate = true; sh.appendChild(f); f.setAttribute('data-form', c ? 'cardedit' : 'cardnew');
+    f.appendChild(el('h2', null, c ? 'Edit this business card' : 'New digital business card'));
+    if (!c) { var kd = el('div', 'kinds'); [['url', 'Link', 'Opens a web page'], ['card', 'Digital business card', 'A pro’s card with Save contact']].forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-kind', x[0]); b.setAttribute('aria-pressed', x[0] === 'card' ? 'true' : 'false');
+      b.appendChild(document.createTextNode(x[1])); b.appendChild(el('span', null, x[2])); if (x[0] === 'url') b.addEventListener('click', function () { sh.remove(); form(null); }); kd.appendChild(b); }); f.appendChild(kd); }
+    f.appendChild(el('div', 'soft small', 'Peak’s colours, logo, address and website go on every card by themselves. The QR code opens the card, so you can change these details any time without reprinting.'));
+    var I = {}, fld = function (lb, inp, hint, box) { var w = el('div', 'fld'), l = el('label', null, lb), id = 'cf' + Math.random().toString(36).slice(2); l.htmlFor = id; inp.id = id; w.appendChild(l); w.appendChild(inp); if (hint) w.appendChild(el('div', 'soft small', hint)); (box || f).appendChild(w); return inp; };
+    f.appendChild(el('div', 'sec', 'Who'));
+    /* the photo: made at most 1200 px here (a phone's photo is large); the server draws it again and keeps a new copy */
+    var photo = { cur: card && card.photo ? API + '?action=qrcardimg&id=' + encodeURIComponent(c.id) + '&f=' + encodeURIComponent(card.photo + '.jpg') : '', send: undefined };
+    var pw = el('div', 'fld'); pw.appendChild(el('span', 'lb', 'Photo')); var cph = el('div', 'cph'); pw.appendChild(cph); f.appendChild(pw);
+    var pimg = el('img'); pimg.alt = 'The photo'; var pnone = el('div', 'none', 'No photo'); var pb = el('button', 'btn ghost', 'Choose a photo'); pb.type = 'button'; pb.id = 'cardphotobtn';
+    var prm = el('button', 'btn ghost', 'Take it off'); prm.type = 'button'; prm.id = 'cardphotorm'; var pf = el('input'); pf.type = 'file'; pf.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif'; pf.hidden = true; pf.id = 'cardphotofile';
+    cph.appendChild(pimg); cph.appendChild(pnone); cph.appendChild(pb); cph.appendChild(prm); cph.appendChild(pf);
+    var pshow = function () { var u = photo.send ? photo.send : (photo.send === '' ? '' : photo.cur); pimg.hidden = !u; pnone.hidden = !!u; if (u) pimg.src = u; prm.hidden = !u; pb.textContent = u ? 'Change the photo' : 'Choose a photo'; };
+    pb.addEventListener('click', function () { pf.click(); }); prm.addEventListener('click', function () { photo.send = ''; pshow(); });
+    pf.addEventListener('change', function () { var file = pf.files && pf.files[0]; pf.value = ''; if (!file) return; if (file.size > 25e6) { toast('That photo is too big (over 25 MB).'); return; }
+      var rd = new FileReader(); rd.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k)); var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        photo.send = cv.toDataURL('image/jpeg', 0.9); pshow(); }; im.onerror = function () { toast('That photo couldn’t be read here. On an iPhone, share it as a JPG.'); }; im.src = rd.result; }; rd.readAsDataURL(file); });
+    pshow();
+    CARD_F.forEach(function (x, i) { if (i === 2) f.appendChild(el('div', 'sec', 'Contact')); if (i === 4) f.appendChild(el('div', 'sec', 'Links'));
+      var inp = el('input'); inp.type = x[2]; inp.name = x[0]; inp.maxLength = x[3]; inp.placeholder = x[4]; inp.value = d[x[0]] != null ? d[x[0]] : (!c && x[0] === 'title' ? 'Pickleball Pro' : '');
+      if (x[2] === 'url') inp.inputMode = 'url'; if (x[2] === 'email') inp.autocomplete = 'off'; I[x[0]] = fld(x[1], inp); });
+    var bio = el('textarea'); bio.name = 'bio'; bio.maxLength = 500; bio.value = d.bio || ''; bio.placeholder = 'A line or two about their coaching (optional)'; I.bio = fld('Short bio (optional)', bio, 'Up to 500 characters.');
+    f.appendChild(el('div', 'sec', 'In the list'));
+    var fo = el('input'); fo.type = 'text'; fo.maxLength = 40; fo.name = 'folder'; fo.value = c ? c.folder : 'Pros'; fo.setAttribute('list', 'qrfolders2');
+    var dl = el('datalist'); dl.id = 'qrfolders2'; S.list.folders.forEach(function (x) { var o = el('option'); o.value = x; dl.appendChild(o); }); f.appendChild(dl); fld('Folder', fo);
+    var dr = null; if (!c) { var lb = el('label', 'chk'); dr = el('input'); dr.type = 'checkbox'; dr.name = 'draft'; lb.appendChild(dr); lb.appendChild(document.createTextNode('Keep it paused as a draft until it’s ready')); f.appendChild(lb); }
+    var er = el('div', 'err'); f.appendChild(er);
+    var acts = el('div', 'acts'), go = el('button', 'btn', c ? 'Save' : 'Make the card'); go.type = 'submit'; var no = el('button', 'btn ghost', 'Cancel'); no.type = 'button'; acts.appendChild(go); acts.appendChild(no); f.appendChild(acts);
+    no.addEventListener('click', function () { sh.remove(); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); er.textContent = '';
+      if (!I.name.value.trim()) { er.textContent = 'Add the person’s name.'; I.name.focus(); return; }
+      var b = { folder: fo.value }; Object.keys(I).forEach(function (k) { b[k] = I[k].value; }); if (photo.send !== undefined) b.photo = photo.send; if (c) b.id = c.id; else b.draft = !!(dr && dr.checked);
+      go.disabled = true;
+      api(c ? 'qrcardedit' : 'qrcardnew', b).then(function (j) {
+        go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That didn’t work.'; return; }
+        sh.remove(); toast(c ? 'Saved. The card shows it now.' : (b.draft ? 'Made, paused as a draft.' : 'Made. Download the code to print it.'));
+        load(function () { if (location.hash === '#c/' + j.id) route(); else location.hash = '#c/' + j.id; });
+      }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; });
+    });
+    document.body.appendChild(sh); setTimeout(function () { I.name.focus(); }, 30);
+  }
   function act(a, id, msg) { return api(a, { id: id }).then(function (j) { if (!j.ok) { toast(j.error || 'That didn’t work.'); return j; } toast(msg); return load(route).then(function () { return j; }); }); }
 
   /* ---- one code ---- */
@@ -350,8 +420,11 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     var info = el('div', 'card'); L.appendChild(info); var kv = el('dl', 'kv'); info.appendChild(kv);
     var row = function (k, v) { kv.appendChild(el('dt', null, k)); var d = el('dd'); if (v instanceof Node) d.appendChild(v); else d.textContent = v; kv.appendChild(d); };
     var link = el('span'); link.appendChild(el('span', null, c.short)); link.id = 'shortlink'; row(c.src === 'qrcg' ? 'QRCG link' : 'Short link', link);
-    if (c.url) { var a = el('a', null, c.url); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; row('Goes to', a); }
-    else row('Goes to', c.kind === 'vcard' ? 'A contact card (vCard) on QRCG. We don’t copy its details: rebuild it by hand.' : 'Not a web link on QRCG. Rebuild it by hand.');
+    if (c.kind === 'card' && o.card) { var cpa = el('a', null, o.card.page); cpa.href = o.card.page; cpa.target = '_blank'; cpa.rel = 'noopener noreferrer'; cpa.id = 'cardpage'; row('Card page', cpa);
+      var cdd = (o.card.data || {}), have = [['phone', 'phone'], ['email', 'email'], ['book', 'Book a lesson'], ['site', 'website'], ['ig', 'Instagram'], ['fb', 'Facebook'], ['other', 'DUPR / other'], ['bio', 'bio']].filter(function (x) { return cdd[x[0]]; }).map(function (x) { return x[1]; });
+      row('On the card', (cdd.title ? cdd.title + ' · ' : '') + (o.card.photo ? 'photo' : 'no photo yet') + (have.length ? ', ' + have.join(', ') : '') + (!cdd.phone && !cdd.email ? ' (no phone or email yet)' : '')); }
+    else if (c.url) { var a = el('a', null, c.url); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; row('Goes to', a); }
+    else row('Goes to', c.kind === 'vcard' ? 'A contact card (vCard) on QRCG. We don’t copy its details: make it again as a Digital business card (+ New code).' : 'Not a web link on QRCG. Rebuild it by hand.');
     if (c.folder) row('Folder', c.folder); row('Made', dayName(c.created) + (c.by && c.src === 'ours' ? ' by ' + c.by : ''));
     row('Status', c.hidden ? 'Removed (it doesn’t work)' : c.src === 'qrcg' ? 'On QRCG: works while Peak pays QRCG (paid through Aug 12, 2027)' : c.status === 'paused' ? 'Paused: people see “This code isn’t active”' : 'Active');
     if (o.linked) { var la = el('a', null, (o.linked.src === 'ours' ? 'Our version: ' : 'Replaces the QRCG code: ') + (o.linked.title || o.linked.short)); la.href = '#c/' + o.linked.id; row('Linked', la); }
@@ -359,11 +432,13 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     var cp = B('Copy link', 'ghost', function () { (navigator.clipboard ? navigator.clipboard.writeText(c.short) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { toast(c.short); }); });
     if (S.list.canEdit) {
       if (c.src === 'ours' && !c.hidden) {
-        B('Edit', 'ghost', function () { form(c); }, 'editbtn');
+        B('Edit', 'ghost', function () { if (c.kind === 'card') cardForm(c, o.card); else form(c); }, 'editbtn');
         if (c.status === 'paused') B('Turn back on', 'btn', function () { act('qrresume', c.id, 'On again: scans go through.'); }, 'resumebtn');
         else B('Pause', 'ghost', function () { if (confirm('Pause this code? People who scan it will see “This code isn’t active” until you turn it back on.')) act('qrpause', c.id, 'Paused.'); }, 'pausebtn');
       }
       if (c.src === 'qrcg' && c.kind === 'url' && !c.link && !c.hidden) B('Make our version', 'btn', function () { api('qrfrom', { id: c.id }).then(function (j) { if (!j.ok) { toast(j.error); return; } toast('Made. Download it and reprint to stop paying QRCG for it.'); load(function () { location.hash = '#c/' + j.id; }); }); }, 'makeours');
+      if (c.kind === 'card' && c.src === 'ours') { var pva = el('a', 'btn ghost', 'Preview the card'); pva.id = 'cardprev'; pva.href = API + '?action=qrcardprev&id=' + encodeURIComponent(c.id); pva.target = '_blank'; pva.rel = 'noopener'; ac.appendChild(pva);
+        var vca = el('a', 'btn ghost', 'Contact file (.vcf)'); vca.id = 'cardvcf'; vca.href = API + '?action=qrcardimg&f=vcf&id=' + encodeURIComponent(c.id); vca.setAttribute('download', slug(nameOf(c)) + '.vcf'); ac.appendChild(vca); }
       if (c.hidden) B('Bring back', 'ghost', function () { act('qrback', c.id, 'Back.'); }, 'backbtn');
       else B('Remove', 'danger', function () { if (confirm(c.src === 'ours' ? 'Remove this code? It stops working and moves to Removed. You can bring it back.' : 'Hide this QRCG code from the list? It moves to Removed.')) act('qrremove', c.id, 'Removed.'); }, 'removebtn');
     }
@@ -381,6 +456,11 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
       sc.appendChild(dv); }
     var days = o.days.filter(function (d) { return d[1]; }).slice(-60).reverse();
     if (days.length) { var de = el('details'), su = el('summary', null, 'Show the days as a list'); de.appendChild(su); var tb = el('table', 'days'); days.forEach(function (d) { var tr = el('tr'); tr.appendChild(el('td', null, dayName(d[0]))); tr.appendChild(el('td', null, n(d[1]) + ' scans')); tr.appendChild(el('td', 'soft', n(d[2]) + ' unique')); tb.appendChild(tr); }); de.appendChild(tb); sc.appendChild(de); }
+    /* 16 Dec: a business card's page: how often it was opened and how many saved the contact (people who type or tap the card's link count here too) */
+    if (o.card) { var cv = el('div', 'card'); cv.id = 'cardstats'; L.appendChild(cv); cv.appendChild(el('h2', null, 'Card page'));
+      var d30 = addD(todayD(), -29), r30 = o.card.days.filter(function (x) { return x[0] >= d30; }).reduce(function (s, x) { return [s[0] + x[1], s[1] + x[3]]; }, [0, 0]);
+      var cs = el('div', 'stats'); [[o.card.views, 'opens'], [o.card.uniq, 'unique'], [o.card.saves, 'contacts saved'], [r30[0], 'opens, 30 days']].forEach(function (x) { var dd = el('div'); dd.appendChild(el('b', null, n(x[0]))); dd.appendChild(el('span', null, x[1])); cs.appendChild(dd); }); cv.appendChild(cs);
+      cv.appendChild(el('div', 'soft small', 'Counted like scans: numbers per day only, no names, no IP addresses, no cookies.')); }
     /* history */
     var hi = el('div', 'card'); L.appendChild(hi); hi.appendChild(el('h2', null, 'History')); var ul = el('ul', 'log'); ul.id = 'history'; hi.appendChild(ul);
     var W = { create: 'Made', edit: 'Changed', pause: 'Paused', resume: 'Turned back on', remove: 'Removed', back: 'Brought back', ourversion: 'Made from the QRCG code', style: 'Look changed' };
@@ -388,7 +468,9 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     if (!o.log.length) ul.appendChild(el('li', 'soft', c.src === 'qrcg' ? 'Imported from QRCG.' : 'Nothing yet.'));
     o.log.slice().reverse().forEach(function (x) {
       var t = x.t === 'ourversion' && x.from === c.id ? 'Our version made' : (W[x.t] || x.t);
-      if (x.t === 'edit' && x.changes) t += ' ' + Object.keys(x.changes).map(function (k) { return F[k] + ' to “' + x.changes[k].now + '”'; }).join(', ');
+      if (x.t === 'edit' && x.changes && x.kind === 'card') t += ' ' + Object.keys(x.changes).map(function (k) { return CARD_NAMES[k] || k; }).join(', ');
+      else if (x.t === 'edit' && x.changes) t += ' ' + Object.keys(x.changes).map(function (k) { return F[k] + ' to “' + x.changes[k].now + '”'; }).join(', ');
+      if (x.t === 'create' && x.kind === 'card') t = x.draft ? 'Made as a draft (paused)' : 'Made';
       ul.appendChild(el('li', null, t + ' · ' + x.by + ', ' + when(x.at)));
     });
   }

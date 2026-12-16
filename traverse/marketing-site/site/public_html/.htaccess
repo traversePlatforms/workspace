@@ -7,6 +7,18 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.traverseplatforms\.com$ [NC]
 RewriteRule ^ https://traverseplatforms.com%{REQUEST_URI} [R=301,L]
+# 13 Dec 2026 (Matthew: old ACH links in emails should not land on traverse): an autopay link already sent (traverseplatforms.com/peak-autopay/?d=..&token=..)
+# forwards to Peak's own address with the same query; GET only, so a form already open on the old address still posts.
+RewriteCond %{HTTP_HOST} ^traverseplatforms\.com$ [NC]
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteRule ^peak-autopay(/(index\.php)?)?$ https://links.peakpickleball.us/autopay/ [R=302,L]
+# SITE PAUSED (10 Dec 2026, Matthew: "take the traverseplatforms down until I tell you to put it back up"). The public pages answer 503 with
+# site-paused.html; the apps, the Peak links, legal pages, cancellation and Find my app are untouched. To reopen: delete this block (backup:
+# ~/upload-backups/htaccess.before-site-pause-20261210).
+ErrorDocument 503 /site-paused.html
+RewriteCond %{HTTP_HOST} ^traverseplatforms\.com$ [NC]
+RewriteRule ^(index\.html?|services(/.*)?|editions(/.*)?|demo(/.*)?|start(/.*)?|sitemap\.xml)?$ - [R=503,L]
+# END SITE PAUSED
 # 6 Dec 2026 (Matthew: "make it public"): the Websites and growth services page moved from its private folder to /services/; links already shared keep working
 RewriteCond %{HTTP_HOST} !^links\.peakpickleball\.us$ [NC]
 RewriteRule ^services-8ff344(/.*)?$ /services/ [R=301,L]
@@ -37,11 +49,22 @@ RewriteRule ^t/k5zget/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=2026-12-03
 # (and ?pdf= / ?cs= / ?adopt=) is the desk's signing page, peak-sign/index.php; the query string goes along. The old traverseplatforms.com/peak-sign/ still works.
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^sign/?$ /peak-sign/index.php [END]
+# Peak ACH autopay page on Peak's own name (13 Dec 2026, Matthew: the ACH links go to traverseplatforms): /autopay/?d=..&token=.. is the desk's
+# autopay page, peak-autopay/index.php; the query string goes along. The old traverseplatforms.com/peak-autopay/ still works.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^autopay/?$ /peak-autopay/index.php [END]
 # Peak's own QR codes (5 Dec 2026, Matthew: "build out a replica of this QR code generator so they can just keep that in house"): /q/<code>
 # is the Peak desk's redirect, peak-desk-28d38d/api/qr-go.php: a 302 to where the code points now, the scan counted; a paused or unknown
 # code shows Peak's own "This code isn't active" page.
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^q/([A-Za-z0-9]+)/?$ /peak-desk-28d38d/api/qr-go.php?c=$1 [END]
+# Peak's digital business cards (16 Dec 2026, Matthew: "yes build the digital business card option"): /c/<code> is a pro's card page and
+# /c/<code>/<file> its Save contact file (vcf), photo (p-<hex>.jpg), logo, icon and manifest, all from peak-desk-28d38d/api/card.php. A card's
+# QR code is /q/<code> (above), which opens /c/<code>; a paused or unknown card shows Peak's own "This code isn't active" page.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^c/([A-Za-z0-9]+)/?$ /peak-desk-28d38d/api/card.php?c=$1 [END]
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^c/([A-Za-z0-9]+)/(vcf|logo\.png|icon\.png|manifest\.webmanifest|p-[a-f0-9]{16}\.jpg)$ /peak-desk-28d38d/api/card.php?c=$1&f=$2 [END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^$ https://peakpickleball.us/ [R=302,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]

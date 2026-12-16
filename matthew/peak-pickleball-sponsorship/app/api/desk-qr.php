@@ -24,11 +24,12 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once __DIR__ . '/qr-lib.php';
+require_once __DIR__ . '/card-lib.php';   /* 16 Dec 2026: digital business cards */
 
 const APPS_ROLE = 'apps';   /* the Peak apps account: home screen and apps, no sponsor desk (5 Dec evening) */
 const APPS_KNOWN = ['qr', 'numbers', 'emails', 'posts'];   /* numbers: Peak numbers (5 Dec, desk-numbers.php) */
 const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-9f88b1/?from=peak'];
-const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
+const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle', 'qrcard', 'qrcardimg', 'qrcardprev', 'qrcardnew', 'qrcardedit'];   /* qrcard*: 16 Dec, digital business cards */
 /* a code's look (5 Dec later, Matthew: "Are we able to get the QR images like it has on QRCG"): the dots, the corner markers, their colours,
    the Peak mountain and the words under it. Peak style (round dots, square corners, the mountain) is what Make our version falls back on. */
 const QR_PEAK_STYLE = ['dot' => 'dots', 'corner' => 'square', 'fg' => '#000000', 'bg' => '#ffffff', 'outer' => '#000000', 'inner' => '#000000', 'logo' => true, 'frame' => '', 'frameColor' => ''];
@@ -452,13 +453,15 @@ function qrList(): array {
         foreach ($q as $r) $o[$r['id']] = $r; return $o;
     };
     $ours = $agg('scan_day'); $qg = $agg('qrcg_day'); $out = [];
+    $ph = []; foreach ($db->query('SELECT id, photo FROM card') as $x) $ph[$x['id']] = (string) $x['photo'];   /* 16 Dec: a card's photo for its row */
     foreach ($db->query('SELECT * FROM code ORDER BY created_at DESC, id') as $r) {
         $s = ($r['src'] === 'ours' ? $ours : $qg)[$r['id']] ?? ['t' => 0, 'u' => 0, 'a' => 0, 'b' => 0, 'c' => 0, 'l' => ''];
         $out[] = ['id' => $r['id'], 'src' => $r['src'], 'kind' => $r['kind'], 'title' => $r['title'], 'folder' => $r['folder'], 'url' => $r['url'], 'status' => $r['status'],
             'hidden' => (bool) $r['hidden'], 'created' => $r['created'], 'by' => $r['by'], 'short' => qrShort($r), 'link' => $r['link'],
             'total' => $r['src'] === 'ours' ? (int) $s['t'] : max((int) $r['qtotal'], (int) $s['t']), 'uniq' => $r['src'] === 'ours' ? (int) $s['u'] : max((int) $r['qunique'], (int) $s['u']),
             'd7' => (int) $s['a'], 'd30' => (int) $s['b'], 'd90' => (int) $s['c'], 'last' => (string) $s['l'],
-            'img' => (string) ($r['img'] ?? '') !== '', 'style' => (string) ($r['style'] ?? '') !== '' ? json_decode((string) $r['style'], true) : null];
+            'img' => (string) ($r['img'] ?? '') !== '', 'style' => (string) ($r['style'] ?? '') !== '' ? json_decode((string) $r['style'], true) : null]
+            + ($r['kind'] === 'card' ? ['photo' => $ph[$r['id']] ?? ''] : []);
     }
     return $out;
 }
@@ -476,6 +479,27 @@ function qrAction(string $action, bool $isPost, array $body, string $ME, string 
         if (!empty($_GET['dl'])) header('Content-Disposition: attachment; filename="qrcg-' . preg_replace('/[^a-z0-9-]/', '', $r['id']) . '.png"');
         readfile($f); exit;
     }
+    /* 16 Dec: a business card for the maker: its details (qrcard), its photo (qrcardimg, ?s=1 the vCard's square), and its page as people
+       will see it (qrcardprev: even while paused, with a band saying so; nothing counted) */
+    if ($action === 'qrcard' || $action === 'qrcardimg' || $action === 'qrcardprev') {
+        $r = qrRow((string) ($_GET['id'] ?? $body['id'] ?? '')); $cd = $r && $r['kind'] === 'card' ? cardGet($r['id']) : null; if (!$cd) fail('No such card.', 404);
+        if ($action === 'qrcard') return ['ok' => true, 'id' => $r['id'], 'data' => $cd['data'], 'photo' => $cd['photo'], 'page' => cardUrl($r['id'])];
+        $api = fn(string $f) => 'desk.php?action=qrcardimg&id=' . rawurlencode($r['id']) . '&f=' . rawurlencode($f);
+        if ($action === 'qrcardimg') {
+            $f = (string) ($_GET['f'] ?? ''); $p = null;
+            if ($f === 'vcf') { $ph = $cd['photo'] !== '' && is_file(cardPhotoFile($cd['photo'], true)) ? (string) file_get_contents(cardPhotoFile($cd['photo'], true)) : ''; $v = cardVcf($cd['data'], $ph, cardUrl($r['id']));
+                header('Content-Type: text/vcard; charset=utf-8'); header('Cache-Control: no-store'); header('Content-Disposition: attachment; filename="' . cardSlug($cd['data']['name']) . '.vcf"'); echo $v; exit; }   /* the maker's own copy: not counted */
+            if ($f === 'logo.png' || $f === 'icon.png') $p = cardAsset($f);
+            elseif ($cd['photo'] !== '' && ($f === '' || $f === $cd['photo'] . '.jpg' || $f === 's')) $p = cardPhotoFile($cd['photo'], $f === 's');
+            if (!$p || !is_file($p)) fail('No photo.', 404);
+            header('Content-Type: ' . (str_ends_with($p, '.png') ? 'image/png' : 'image/jpeg')); header('Cache-Control: private, max-age=86400'); header('Content-Length: ' . filesize($p)); readfile($p); exit;
+        }
+        $band = $r['hidden'] ? 'Preview: this card is removed, so its code doesn’t work.' : ($r['status'] !== 'active' ? 'Preview: this card is paused (a draft). People who scan it see “This code isn’t active”.' : 'Preview of the live card.');
+        header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+        $html = cardPage($cd['data'], $cd['photo'], $api, $band);
+        echo $html; exit;
+    }
     if ($action === 'qrone') {
         $r = qrRow((string) ($_GET['id'] ?? $body['id'] ?? '')); if (!$r) fail('No such code.', 404);
         $one = array_values(array_filter(qrList(), fn($x) => $x['id'] === $r['id']))[0];
@@ -486,7 +510,12 @@ function qrAction(string $action, bool $isPost, array $body, string $ME, string 
         $log = []; $fh = @fopen(qrDir() . '/qr-events.log', 'r');
         if ($fh) { while (($l = fgets($fh)) !== false) { $x = json_decode($l, true); if (is_array($x) && (($x['id'] ?? '') === $r['id'] || ($x['from'] ?? '') === $r['id'])) $log[] = $x; } fclose($fh); }
         $linked = $r['link'] !== '' ? qrRow($r['link']) : null;
-        return ['ok' => true, 'code' => $one, 'days' => $days, 'devices' => $dev, 'log' => array_slice($log, -50), 'linked' => $linked ? ['id' => $linked['id'], 'src' => $linked['src'], 'title' => $linked['title'], 'short' => qrShort($linked)] : null];
+        /* 16 Dec: a business card's details, its page's address, and its opens and contact saves (per day: date, opens, unique, saves) */
+        $card = null;
+        if ($r['kind'] === 'card') { $cd = cardGet($r['id']); $cdays = []; $q = qrDb()->prepare('SELECT * FROM card_day WHERE id = ? ORDER BY date'); $q->execute([$r['id']]);
+            $tot = ['views' => 0, 'uniq' => 0, 'saves' => 0]; foreach ($q as $d) { $cdays[] = [$d['date'], (int) $d['views'], (int) $d['uniq'], (int) $d['saves']]; foreach ($tot as $k => $v) $tot[$k] += (int) $d[$k]; }
+            $card = ['data' => $cd ? $cd['data'] : null, 'photo' => $cd ? $cd['photo'] : '', 'page' => cardUrl($r['id']), 'days' => $cdays] + $tot; }
+        return ['ok' => true, 'code' => $one] + ($card ? ['card' => $card] : []) + [ 'days' => $days, 'devices' => $dev, 'log' => array_slice($log, -50), 'linked' => $linked ? ['id' => $linked['id'], 'src' => $linked['src'], 'title' => $linked['title'], 'short' => qrShort($linked)] : null];
     }
     if (!$isPost) fail('POST required', 405);
     if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
@@ -507,6 +536,19 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
             ->execute([$id, $t, $f, $u, date('Y-m-d', $now), $now, $ME, $now, $from]);
         return $id;
     };
+    /* 16 Dec 2026: a digital business card: the details checked (card-lib.php cardClean), the photo drawn again with no metadata under a
+       new name, the code made (kind card, named after the person) and the details beside it. draft: made paused, so it does nothing until
+       someone turns it on. */
+    if ($action === 'qrcardnew') {
+        $d = cardClean($body); if (isset($d['error'])) fail($d['error']);
+        $photo = ''; if (is_string($body['photo'] ?? null) && $body['photo'] !== '') { $p = cardPhotoSave($body['photo']); if (isset($p['error'])) fail($p['error']); $photo = $p['name']; }
+        $f = $folder($body['folder'] ?? 'Pros'); $id = qrNewCode(); $draft = !empty($body['draft']);
+        $db->prepare("INSERT INTO code (id, src, kind, title, folder, url, status, created, created_at, by, updated_at, style) VALUES (?, 'ours', 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$id, $d['name'], $f, cardUrl($id), $draft ? 'paused' : 'active', date('Y-m-d', $now), $now, $ME, $now, json_encode(qrStyleClean(QR_PEAK_STYLE))]);
+        $db->prepare('INSERT INTO card (id, data, photo, updated_at) VALUES (?, ?, ?, ?)')->execute([$id, json_encode($d, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $photo, $now]);
+        return ['id' => $id, 'short' => qrBase() . $id, 'page' => cardUrl($id), 'status' => $draft ? 'paused' : 'active',
+            'log' => [['t' => 'create', 'kind' => 'card', 'id' => $id, 'title' => $d['name'], 'folder' => $f, 'fields' => array_keys(array_filter($d, 'strlen')), 'photo' => $photo !== '', 'draft' => $draft, 'by' => $ME, 'at' => $now]]];
+    }
     if ($action === 'qrnew') {
         $t = $title($body['title'] ?? ''); if ($t === '') fail('Give the code a name, so you can find it later.');
         $u = qrUrl($body['url'] ?? ''); if (isset($u['error'])) fail($u['error']);
@@ -537,6 +579,24 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
         $db->prepare('UPDATE code SET status = ?, updated_at = ? WHERE id = ?')->execute([$s, $now, $r['id']]);
         return ['id' => $r['id'], 'log' => [['t' => $action === 'qrpause' ? 'pause' : 'resume', 'id' => $r['id'], 'by' => $ME, 'at' => $now]]];
     }
+    /* a card's details: what the body sends changes (the rest stays); photo: a new picture (a new name, the old file left as it was), '' takes it off */
+    if ($action === 'qrcardedit') {
+        if ($r['kind'] !== 'card') fail('This code isn’t a business card.');
+        if ((int) $r['hidden']) fail('Bring this card back first.');
+        $cd = cardGet($r['id']) ?? ['data' => [], 'photo' => '']; $d = cardClean($body, $cd['data']); if (isset($d['error'])) fail($d['error']);
+        $ch = []; foreach (CARD_FIELDS as $k) if ((string) ($cd['data'][$k] ?? '') !== $d[$k]) $ch[$k] = ['was' => (string) ($cd['data'][$k] ?? ''), 'now' => $d[$k]];
+        $photo = $cd['photo'];
+        if (array_key_exists('photo', $body)) {
+            if ($body['photo'] === '' || $body['photo'] === null) { if ($photo !== '') { $ch['photo'] = ['was' => 'a photo', 'now' => 'none']; $photo = ''; } }
+            elseif (is_string($body['photo'])) { $p = cardPhotoSave($body['photo']); if (isset($p['error'])) fail($p['error']); $ch['photo'] = ['was' => $photo !== '' ? 'a photo' : 'none', 'now' => 'a new photo']; $photo = $p['name']; }
+        }
+        $set = []; if (array_key_exists('folder', $body) && $folder($body['folder']) !== (string) $r['folder']) { $ch['folder'] = ['was' => (string) $r['folder'], 'now' => $folder($body['folder'])]; $set['folder'] = $folder($body['folder']); }
+        if (!$ch) return ['id' => $r['id'], 'log' => []];
+        $db->prepare('INSERT INTO card (id, data, photo, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, photo = excluded.photo, updated_at = excluded.updated_at')
+            ->execute([$r['id'], json_encode($d, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $photo, $now]);
+        $db->prepare('UPDATE code SET title = ?, folder = ?, updated_at = ? WHERE id = ?')->execute([$d['name'], $set['folder'] ?? (string) $r['folder'], $now, $r['id']]);
+        return ['id' => $r['id'], 'log' => [['t' => 'edit', 'kind' => 'card', 'id' => $r['id'], 'changes' => $ch, 'by' => $ME, 'at' => $now]]];
+    }
     if ($action === 'qrstyle') {   /* the look goes with the code, so everyone downloads the same one */
         $st = qrStyleClean($body['style'] ?? null); if (!$st) fail('That look didn’t come through.');
         foreach (['fg' => 'dots', 'fg2' => 'second dots colour', 'outer' => 'corner rings', 'inner' => 'corner centres'] as $k => $w) if ($st[$k] !== '' && qrContrast($st[$k], $st['bg']) < 4.5) fail("The $w and the background are too close, so it may not scan.");
@@ -547,6 +607,7 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
     }
     if ($action === 'qredit') {
         $set = []; $warn = '';
+        if ($r['kind'] === 'card' && (array_key_exists('url', $body) || array_key_exists('title', $body))) fail('A business card’s code always opens its card page. Change the card’s details instead.');
         if (array_key_exists('title', $body)) { $t = $title($body['title']); if ($t === '') fail('Give the code a name, so you can find it later.'); $set['title'] = $t; }
         if (array_key_exists('folder', $body)) $set['folder'] = $folder($body['folder']);
         if (array_key_exists('url', $body)) { $u = qrUrl($body['url']); if (isset($u['error'])) fail($u['error']); $set['url'] = $u['url']; $warn = $u['warn']; }

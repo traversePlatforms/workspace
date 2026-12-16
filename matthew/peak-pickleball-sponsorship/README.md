@@ -79,6 +79,25 @@ desk. Every desk action answers 403 (handleIn, from the page and through `php de
 feed. Sellers, expo, research, outreach and admins keep the desk as before. Tyler and Cammie have this role; their codes are only in
 `~/.ssh/peak-desk-new-codes.txt` on the cloud machine (Matthew hands them out).
 
+## Digital business cards in the QR maker (built 2026-12-16)
+
+Matthew, 16 Dec: "yes build the digital business card option". For Cammie: QR codes for Peak's pros (lesson coaches) that open their card;
+QRCG's ~15 staff vCards are marked "vCard, rebuild as a business card".
+- In the QR maker (app/qr/): + New code, then Link or Digital business card. Fields: name, title (Pickleball Pro), photo, phone, email,
+  Book a lesson link, website, Instagram and Facebook (@handle or link), DUPR or other link, a short bio; folder Pros; "Keep it paused as a
+  draft". Peak's colours, white logo, org, address (1730 Briargate Blvd, Colorado Springs, CO 80920) and peakpickleball.us are added by
+  themselves. The code page adds Preview the card (even paused, nothing counted), Contact file (.vcf), and Card page opens / unique /
+  contacts saved. Edit, Pause, Remove, the look and the PNG/SVG downloads are the same as any code. Permissions: the QR maker's (qrOk).
+- Addresses: the QR code is links.peakpickleball.us/q/<code> (qr-go.php: a scan, then a 302 to the card); the card page is
+  links.peakpickleball.us/c/<code> (api/card.php, no script, no cookie, noindex; the root .htaccess /c/ rules); Save contact is
+  /c/<code>/vcf (vCard 3.0, CRLF, folded, photo as a 240 px JPEG, Peak's org, address and site, links labelled); the photo is
+  /c/<code>/p-<16 hex>.jpg, a new name at every upload (the old address stops; files are never overwritten).
+- Photos are decoded and drawn again by GD (desk-design.php dsGd), so no EXIF/GPS survives; kept in peak-qr-data/card/ (0700).
+- Counts: card_day in qr.sqlite (opens, unique opens by the daily-salted hash, saves), never an IP; bots and HEAD not counted.
+- API (desk.php): qrcard, qrcardimg (photo, logo, icon, vcf for the maker), qrcardprev (GET); qrcardnew, qrcardedit (POST). J.A.R.V.I.S.
+  (php desk.php as) may run qrcard, qrcardnew, qrcardedit as the person; the chat's own QR tool list (shared/jv-chat/jv-look.php) is unchanged.
+- Tests: tests/qr-card-test.mjs (API, the page, the .vcf, counts, permissions, screens at 390 and 1440 px).
+
 ## Website review tile (built 2026-12-16)
 
 Matthew, 16 Dec: "make the website builder an app on my peak homepage so that I can view it and see how it functions. Add it to cammies

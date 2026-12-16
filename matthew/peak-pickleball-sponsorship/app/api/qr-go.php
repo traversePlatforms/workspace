@@ -10,7 +10,9 @@ if ($host !== 'links.peakpickleball.us' && PHP_SAPI !== 'cli-server') qrInactive
 $c = qrNorm((string) ($_GET['c'] ?? ''));
 if ($c === '') qrInactivePage();
 try {
-    $q = qrDb()->prepare("SELECT id, url, status, hidden FROM code WHERE id = ? AND src = 'ours'"); $q->execute([$c]); $r = $q->fetch();
+    $q = qrDb()->prepare("SELECT id, kind, url, status, hidden FROM code WHERE id = ? AND src = 'ours'"); $q->execute([$c]); $r = $q->fetch();
+    /* 16 Dec 2026: a digital business card's code opens its card page (card-lib.php), wherever that lives now */
+    if ($r && $r['kind'] === 'card') { require_once __DIR__ . '/card-lib.php'; $r['url'] = cardUrl((string) $r['id']); }
 } catch (Throwable $e) { error_log('peak qr: ' . $e->getMessage()); $r = null; }
 if (!$r || $r['status'] !== 'active' || (int) $r['hidden'] || !preg_match('#^https?://#i', (string) $r['url'])) qrInactivePage();
 $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400);
