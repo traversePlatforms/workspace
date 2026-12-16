@@ -542,11 +542,14 @@ table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bot
 .cmpf textarea{width:100%}
 .cmpf .l{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px}
 /* the blanks, filled in on the side by side (14 Dec 2026) */
-.blanks{border:1px solid #F2D16B;background:#FFFBEA;border-radius:8px;padding:10px 12px;margin:10px 0}
+.blanks{border:1px solid #F2D16B;background:#FFFBEA;color:#111827;border-radius:8px;padding:10px 12px;margin:10px 0;color-scheme:light}
+/* 16 Dec 2026 (Matthew: "the text blends in with the text box"): the box is always light, so its words and fields keep light-theme colours in dark mode too */
+.blanks .soft{color:#4B5563}
 .blanks .bkh{margin:0 0 4px;font-size:14px}
 .blanks .bk{margin:10px 0 0}
 .blanks .bkk{display:block;font-size:12.5px;font-weight:600;margin:0 0 4px;color:#7A5A00;overflow-wrap:anywhere}
-.blanks input[type=text],.blanks input[type=url]{width:100%;box-sizing:border-box;font-size:16px;padding:9px 10px;border:1px solid #CBD2D9;border-radius:6px;background:#fff}
+.blanks input[type=text],.blanks input[type=url]{width:100%;box-sizing:border-box;font-size:16px;padding:9px 10px;border:1px solid #8B95A1;border-radius:6px;background:#fff;color:#111827;caret-color:#111827}
+.blanks input::placeholder{color:#5F6B7A;opacity:1}
 .blanks .bkleave{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:5px}
 .blanks .btnrow{margin-top:12px}
 /* a photo blank: Upload a photo beside the address box, and the photo it will use (14 Dec 2026) */
