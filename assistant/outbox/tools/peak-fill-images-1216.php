@@ -75,6 +75,36 @@ if ($mode === 'fill') {
     oaLog($ws, ['by' => $by, 'what' => 'image blanks filled with the real Peak logo and Peak photos in ' . count($done) . ' emails']);
     echo "saved: " . count($done) . " emails, $err skipped\n"; exit($err ? 1 : 0);
 }
+/* swap (16 Dec 2026, Matthew approved: the logo on a see-through background instead of the navy box, which sat on the #231F20 header):
+   one image address for another in the current version of each listed email, as a NEW version (HTML blocks only; nothing else changes).
+   stdin: {"ws", "by", "note", "from": "<old url>", "to": "<new url>", "emails": [{"a", "s", "v"}]}. Same state rules as fill. [--dry] */
+if ($mode === 'swap') {
+    $by = (string) ($in['by'] ?? ''); $note = (string) ($in['note'] ?? ''); $from = (string) ($in['from'] ?? ''); $to = (string) ($in['to'] ?? '');
+    if ($by === '' || oaSafeUrl($from, true) === null || oaSafeUrl($to, true) === null) { fwrite(STDERR, "need by, from and to\n"); exit(2); }
+    $esc = fn(string $x) => htmlspecialchars($x, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $A = array_map('oaAutoDefaults', oaAutos($ws)); $now = obNow(); $done = []; $err = 0;
+    foreach ((array) $in['emails'] as $e) {
+        $i = oaAutoFind($A, (string) $e['a']); $si = (int) $e['s'];
+        $st = $i === null ? null : ($A[$i]['steps'][$si] ?? null);
+        if (!$st || ($st['ch'] ?? 'email') === 'sms') { echo "SKIP {$e['a']}:$si no such email\n"; $err++; continue; }
+        $cur = oaStepCur($st);
+        if ((int) $cur['v'] !== (int) $e['v']) { echo "SKIP {$e['a']}:$si changed since the plan (v{$cur['v']}, plan v{$e['v']})\n"; $err++; continue; }
+        $n = $cur; $hits = 0;
+        foreach ($n['blocks'] as &$b) if (($b['t'] ?? '') === 'html') { $c = 0; $b['html'] = str_replace('src="' . $esc($from) . '"', 'src="' . $esc($to) . '"', (string) $b['html'], $c); $hits += $c; } unset($b);
+        if (!$hits) { echo "SKIP {$e['a']}:$si the old address is not in it\n"; $err++; continue; }
+        $n['v'] = (int) $cur['v'] + 1; $n['at'] = $now; $n['by'] = $by; $n['note'] = $note; unset($n['from'], $n['fill']);
+        $A[$i]['steps'][$si]['versions'][] = $n;
+        $msg = $note . ' in "' . $st['label'] . '" (version ' . $n['v'] . ')';
+        if ($A[$i]['state'] === 'Approved') { $A[$i]['state'] = 'Shadow'; $A[$i]['sentForApproval'] = null; $msg .= ': back to Shadow, it needs approving again'; }
+        elseif ($A[$i]['state'] === 'Awaiting approval') $msg .= ': still waiting for approval';
+        $A[$i]['hist'][] = ['at' => $now, 'by' => $by, 'what' => $msg, 'ap' => false]; $A[$i]['updated'] = $now;
+        $done[] = 1; echo "ok {$e['a']}:$si v{$n['v']} ($hits swapped), state {$A[$i]['state']}\n";
+    }
+    if ($dry) { echo "dry run: nothing saved (" . count($done) . " emails would change, $err skipped)\n"; exit(0); }
+    if ($done && !oaAutosSave($ws, $A)) { fwrite(STDERR, "could not save\n"); exit(1); }
+    oaLog($ws, ['by' => $by, 'what' => $note . ' in ' . count($done) . ' emails']);
+    echo "saved: " . count($done) . " emails, $err skipped\n"; exit($err ? 1 : 0);
+}
 /* render: the current version of each email as the approval view builds it (api.php compare: oaMessage, the first sample person), for a
    headless-browser check. stdin: {"ws": "peak", "emails": [{"a", "s"}]}. Prints {"<a>:<s>": "<html>"}. Reads only. */
 if ($mode === 'render') {
