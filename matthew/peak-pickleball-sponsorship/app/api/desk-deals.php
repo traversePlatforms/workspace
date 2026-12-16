@@ -548,6 +548,7 @@ function dlCopyHtml(array $D, bool $withSig): string {
         . '.k{color:#1e7a3c;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #ddd;text-align:left}.n{text-align:right;white-space:nowrap}'
         . '.tot td{font-weight:700;border-top:2px solid #111}.terms{white-space:pre-wrap;font-size:13px;border:1px solid #ccc;padding:10px;border-radius:6px}.sig{border:1px solid #ccc;border-radius:6px;padding:10px;margin-top:8px}small{color:#555}@media print{body{margin:0}}</style></head><body>'
         . '<div class="k">Peak Pickleball · sponsorship agreement</div><h1>' . $h($D['company']) . '</h1>'
+        . '<p class="dt" style="margin:2px 0 6px"><b>Date signed: ' . $h(date('F j, Y', (int) $S['at'])) . '</b>' . (!empty($S['counter']['at']) && date('F j, Y', (int) $S['counter']['at']) !== date('F j, Y', (int) $S['at']) ? ' · <b>Countersigned: ' . $h(date('F j, Y', (int) $S['counter']['at'])) . '</b>' : '') . '</p>'   /* 16 Dec 2026: the date at the top */
         . '<p><small>Deal version ' . (int) $v['v'] . ' · term ' . (int) $v['months'] . ' months from ' . $h(date('M j, Y', strtotime($v['start']))) . ' · ' . $h(DL_PLANS[$v['plan']]) . '</small></p>'
         . '<h2>What is included</h2><table><tr><th>What</th><th class="n">Price</th><th class="n">Over the term</th></tr>' . $rows
         . '<tr class="tot"><td>Total</td><td></td><td class="n">' . dlUsd((int) $v['totals']['total']) . '</td></tr></table>'

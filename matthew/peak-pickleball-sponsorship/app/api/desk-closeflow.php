@@ -337,7 +337,7 @@ function cfSfSign(array $b, string $me, string $role): array {
         $sfn = 'sfsig-' . $did . '.png'; $t = dlDir() . '/' . $sfn . '.tmp'; if (file_put_contents($t, $png) === false) return ['error' => 'Not saved.', 'code' => 500]; @chmod($t, 0600); rename($t, dlDir() . '/' . $sfn);
         $rec = ['legal' => $legal, 'name' => $name, 'title' => $title, 'email' => $email, 'at' => $now, 'by' => $me, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300),
             'device' => dlDevice(), 'method' => in_array((string) ($b['method'] ?? ''), ['drawn', 'typed'], true) ? (string) $b['method'] : 'drawn', 'consent' => CF_SF_CONSENT, 'sig' => $sfn, 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'sv' => (int) $sf['v'], 'v' => (int) $v['v']];
-        $B = ctPdfHead($legal, 'Signed in person · proposal ' . $did . ' version ' . $v['v'] . ' · short form version ' . $sf['v'], 'SPONSORSHIP COMMITMENT (SHORT FORM)');
+        $B = ctPdfHead($legal, 'Signed in person · proposal ' . $did . ' version ' . $v['v'] . ' · short form version ' . $sf['v'], 'SPONSORSHIP COMMITMENT (SHORT FORM)', 'Date signed: ' . date('F j, Y', $now));   /* 16 Dec 2026: the date at the top */
         foreach (ctPdfBody((string) preg_replace('/^PEAK PICKLEBALL\nSPONSORSHIP COMMITMENT \(SHORT FORM\)\n*/', '', $text)) as $bk) $B[] = $bk;
         $B[] = ['h2', 'Signed']; $B[] = ['b', 'For the Sponsor: ' . $legal]; $im = ctPngDecode($png); if ($im) $B[] = ['img', $im];
         $B[] = ['p', $name . ', ' . $title . ' · ' . $email]; $B[] = ['small', 'Ticked: “' . CF_SF_CONSENT . '”']; if (ctSigHow($rec) !== '') $B[] = ['small', ctSigHow($rec)];

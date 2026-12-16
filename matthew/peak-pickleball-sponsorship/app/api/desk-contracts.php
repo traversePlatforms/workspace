@@ -1135,7 +1135,7 @@ function ctPdfPreview(string $did, string $me): void {
     $p = ctPrep(['did' => $did], $me);
     if (empty($p['ok'])) { http_response_code(isset($p['code']) ? (int) $p['code'] : 400); header_remove('Content-Type'); header('Content-Type: text/plain; charset=utf-8'); echo (string) ($p['error'] ?? 'It could not be filled in.'); exit; }
     $D = dlAll()[$did] ?? []; $f = (array) ($p['fields'] ?? []); $co = (string) (($f['legal_name'] ?? '') ?: ($D['company'] ?? '')); $cu = ctCustom($D);   /* 11 Dec 2026: an agreement of its own */
-    $B = ctPdfHead($co, 'PREVIEW: not sent and not signed. Blanks are what the ' . ($cu ? strtolower((string) $cu['party']) : 'sponsor') . ' fills in on the signing page.', $cu ? mb_strtoupper((string) $cu['title']) : 'SPONSORSHIP AGREEMENT');
+    $B = ctPdfHead($co, 'PREVIEW: not sent and not signed. Blanks are what the ' . ($cu ? strtolower((string) $cu['party']) : 'sponsor') . ' fills in on the signing page.', $cu ? mb_strtoupper((string) $cu['title']) : 'SPONSORSHIP AGREEMENT', CT_DRAFT_LINE);
     if (($p['kind'] ?? '') === 'full') {   /* 13 Dec 2026: Scott's full agreement, his sections and both signature blocks */
         foreach (cfPdfBody((string) $p['text']) as $bk) $B[] = $bk; $pn = ctPeakName(ctConf());
         foreach (cfPdfSigs(null, $f, $pn['name']) as $bk) $B[] = $bk;
@@ -1210,14 +1210,25 @@ function ctPdfBody(string $text, string $custom = ''): array {
     return $B;
 }
 /* the top of every agreement PDF: Peak's logo, the cyan rule, the label and the company (4 Dec 2026, Matthew: "add peak logos and colors") */
-function ctPdfHead(string $company, string $small, string $label = 'SPONSORSHIP AGREEMENT'): array {
+function ctPdfHead(string $company, string $small, string $label = 'SPONSORSHIP AGREEMENT', string $date = ''): array {
     $B = []; $logo = ctPngDecode((string) base64_decode(CT_PEAK_LOGO_B64)); if ($logo) $B[] = ['logo', $logo];
-    $B[] = ['rule']; $B[] = ['k', $label]; $B[] = ['h1', $company]; if ($small !== '') $B[] = ['small', $small]; $B[] = ['gap', 6];
+    $B[] = ['rule']; $B[] = ['k', $label]; $B[] = ['h1', $company]; if ($date !== '') $B[] = ['b', $date]; if ($small !== '') $B[] = ['small', $small]; $B[] = ['gap', 6];
     return $B;
 }
+/** 16 Dec 2026 (Matthew: "all of our contract should have a signed date on them"; Zenith and Sky Vending asked for the date at the top for filing):
+    the date line under the company name on every agreement. Signed: "Date signed: <the sponsor's day>" (Colorado time), and "Countersigned: <day>"
+    when Peak signed on another day. Not signed yet: "Date sent: <day>". Rendering only: the signed record is read, never changed. */
+function ctDateLine(array $c): string {
+    $d = fn($t) => date('F j, Y', (int) $t);
+    if (!empty($c['signed']['at'])) { $o = 'Date signed: ' . $d($c['signed']['at']);
+        if (!empty($c['counter']['at']) && $d($c['counter']['at']) !== $d($c['signed']['at'])) $o .= ' · Countersigned: ' . $d($c['counter']['at']);
+        return $o; }
+    return !empty($c['at']) ? 'Date sent: ' . $d($c['at']) : 'Draft, not signed';
+}
+const CT_DRAFT_LINE = 'Draft, not signed';
 function ctPdfFor(array $c, array $D): string {
     $s = $c['signed']; $cu = ctCu($c);   /* 11 Dec 2026: an agreement of its own: its title, its words, "For the Vendor" */
-    $B = ctPdfHead((string) ($s['fields']['legal_name'] ?: $c['company']), 'Reference ' . $c['cid'] . ' · proposal ' . $c['did'] . ' version ' . $c['v'] . ' · ' . ($cu ? $cu['title'] . ' (text ' . $cu['th'] . ')' : 'agreement version ' . $c['tv']), $cu ? mb_strtoupper((string) $cu['title']) : 'SPONSORSHIP AGREEMENT');
+    $B = ctPdfHead((string) ($s['fields']['legal_name'] ?: $c['company']), 'Reference ' . $c['cid'] . ' · proposal ' . $c['did'] . ' version ' . $c['v'] . ' · ' . ($cu ? $cu['title'] . ' (text ' . $cu['th'] . ')' : 'agreement version ' . $c['tv']), $cu ? mb_strtoupper((string) $cu['title']) : 'SPONSORSHIP AGREEMENT', ctDateLine($c));
     if (($c['kind'] ?? '') === 'full') {   /* 13 Dec 2026: Scott's full agreement: his sections, then his two signature blocks */
         foreach (cfPdfBody((string) $s['text']) as $bk) $B[] = $bk; foreach (cfPdfSigs($c, (array) $s['fields'], '') as $bk) $B[] = $bk;
         return ctPdf($B, 'Peak Pickleball sponsorship agreement · ' . ($s['fields']['legal_name'] ?: $c['company']), 'Reference ' . $c['cid']);

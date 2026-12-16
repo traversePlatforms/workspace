@@ -105,7 +105,7 @@ if ($cs) {
     }
     $s = $c['signed'];
     $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '') . '<p class="soft" style="margin:0">' . $h($s['typed']) . ', ' . $h($s['fields']['signer_title']) . ', signed for ' . $h($s['fields']['legal_name']) . ' on ' . $h(date('F j, Y \a\t g:i a', (int) $s['at'])) . '. It is final once Peak countersigns.</p>'
-        . '<h2>The agreement</h2>' . $docHtml((string) $s['text']) . '<h2>Countersign for Peak</h2><form method="post" id="sf">'
+        . '<h2>The agreement</h2><p class="dt" style="margin:0 0 8px"><b>' . $h(ctDateLine($c)) . '</b></p>' . $docHtml((string) $s['text']) . '<h2>Countersign for Peak</h2><form method="post" id="sf">'
         . '<div class="two"><div><label for="ty">Your name</label><input id="ty" name="typed" maxlength="100" required value="' . $h($val['typed']) . '"></div><div><label for="ti">Your title</label><input id="ti" name="title" maxlength="100" required value="' . $h($val['title']) . '"></div></div>';
     $page('Countersign: ' . $c['company'], $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for Peak Pickleball, and that my typed name and the signature above (drawn or typed) are my signature.', 'Countersign'), true);
 }
@@ -153,7 +153,7 @@ $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . ($cu ? '<div class="sum"><div><b>' . $h(ctMoney((int) $v['totals']['first'])) . '</b><span>one-time ' . $h(dlCustomFee($cu)) . ', paid to Peak Pickleball</span></div></div>' : ctSumHtml($h, $D, $v))   /* 11 Dec: an agreement of its own: its one payment */   /* 4 Dec 2026 (Matthew): the deposit taken, then the monthly amount; no total (the agreement says it), no Terms box up top (the tick at the bottom links them) */
     . (!empty($c['updated']['line']) ? '<p class="upd" role="note" style="margin:0 0 10px;padding:9px 12px;border-radius:9px;background:#E6F7FB;color:#1F3D67"><b>Updated ' . $h(date('F j, Y', (int) $c['updated']['at'])) . ':</b> ' . $h((string) $c['updated']['line']) . '.</p>' : '')   /* 9 Dec 2026 (Change terms): the same link, the new version */
     . (!empty($c['amended']) ? '<p class="err" role="note" style="margin:0 0 10px">* Amended ' . $h((string) $c['amended']) . ': the Sponsorship Terms were updated. Please reread them before you sign.</p>' : '')   /* 9 Dec 2026 (Matthew: "add a little * at the top of everyones link saying it has been amended") */
-    . '<h2>The agreement</h2>' . $docHtml($draft) . ($cu ? '' : '<p class="soft">The blanks fill in with your company’s details below when you sign.</p>')
+    . '<h2>The agreement</h2><p class="dt" style="margin:0 0 8px"><b>' . $h(ctDateLine($c)) . '</b></p>' . $docHtml($draft)   /* 16 Dec 2026: the date at the top of every agreement */ . ($cu ? '' : '<p class="soft">The blanks fill in with your company’s details below when you sign.</p>')
     . '<form method="post" enctype="multipart/form-data" id="sf"><input type="hidden" name="cv" value="' . (int) $c['v'] . '"><input type="hidden" name="cth" value="' . $h(substr(hash('sha256', (string) ($c['text'] ?? '')), 0, 16)) . '"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
     . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
     . $in('address', 'Billing address')
