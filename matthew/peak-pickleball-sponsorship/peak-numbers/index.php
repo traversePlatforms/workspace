@@ -78,7 +78,7 @@ function pnHead(string $title): void { ?><!doctype html>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#1F3D67">
 <title><?= h($title) ?></title>
-<style>/* 16 Dec 2026: the Contracts icon (Peak colours, shared/app-icons) beside the name; white label: "Contracts", no "Peak" */ .top img.appic{height:26px!important;width:26px!important;filter:none!important;border-radius:7px;flex:none}@media (min-width:521px){.top img.appic{display:block!important}}</style>
+<style>/* 16 Dec 2026: the Contracts icon (Peak colours, shared/app-icons) beside the name; white label: "Contracts", no "Peak" */ .top img.appic{height:30px!important;width:30px!important;filter:none!important;border-radius:8px;flex:none;box-shadow:0 0 0 1.5px #ffffff66}@media (min-width:521px){.top img.appic{display:block!important}}</style>
 <link rel="icon" href="<?= PN_DESK ?>contracts/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="<?= PN_DESK ?>contracts/apple-touch-icon.png">
 <style>
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(<?= PN_DESK ?>fonts/golos-text.woff2) format("woff2")}
