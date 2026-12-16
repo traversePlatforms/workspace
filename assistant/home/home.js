@@ -301,8 +301,8 @@
       G.forEach(function (g) { (g.figs || []).forEach(function (f) { F[g.src + '|' + f.l] = f.n; }); });
       if (it.nums === 'traverse') { var e = F['Prospect Desk|Emails sent in all'], c = F['Traverse client list (website sign-ups and Stripe checkout)|Clients signed up through the website'];
         put([e != null ? fmt(e) + ' prospect emails sent' : '', c != null ? fmt(c) + ' website sign-ups' : ''].filter(Boolean).join(' · '), 'Prospect Desk and the client list'); }
-      else { var dr = F['Posts (Surge)|Drafts waiting for an OK'], pb = F['Posts (Surge)|Published in all'];
-        put([dr != null ? fmt(dr) + ' post drafts' : '', pb != null ? fmt(pb) + ' published' : ''].filter(Boolean).join(' · '), 'Surge’s Posts app'); }
+      else { var dr = F['Marketing Calendar (Surge)|Drafts waiting for an OK'], pb = F['Marketing Calendar (Surge)|Published in all'];
+        put([dr != null ? fmt(dr) + ' post drafts' : '', pb != null ? fmt(pb) + ' published' : ''].filter(Boolean).join(' · '), 'Surge’s Marketing Calendar'); }
     });
   }
   var main = $('main');

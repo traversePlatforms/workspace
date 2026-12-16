@@ -6,7 +6,7 @@ WOULD email, compared with the old system), and going live, approving and the se
 **App names (Matthew, 16 Dec 2026; white label, never with "Traverse" in front).** Use these names when you talk to people: the home
 screen is **Base Camp** (was Home / the Peak home screen), the emails app is **Dispatch** (was Emails; Peak's tile was "Member emails &
 texts"), the lead desk is **Waypoint** (was the Peak Sponsor Desk / Sponsors & Expo), Peak numbers is **Benchmark**, the accounts list is
-**Logbook** (was Home Base). Unchanged: Posts (no new name yet), Contracts, Tours, Design studio, Prospect Desk, Site stats, J.A.R.V.I.S.,
+**Logbook** (was Home Base). Posts is now the **Marketing Calendar** (was Posts / the post calendar). Unchanged: Contracts, Tours, Design studio, Prospect Desk, Site stats, J.A.R.V.I.S.,
 QR Maker, Reviews, Website builder. People may still use the old names; they mean the same apps. Addresses, commands and data are
 unchanged (desk.php, outbox-092b0f, peak-numbers and the rest keep their names).
 

@@ -166,7 +166,7 @@ async function drawPnl(fresh) {
   const box = () => $('#pnl .bd');
   if (fresh || !PNL || PNL.ws !== WS || Date.now() - PNL.t > 30000) { try { const r = await api('newsletters', null, {w: WS}); PNL = {ws: WS, t: Date.now(), r} } catch (e) { if (box()) box().innerHTML = '<p class="soft">' + esc(e.message) + '</p>'; return } }
   const b = box(); if (!b) return; const I2 = PNL.r.issues || [];
-  if (!I2.length) { b.innerHTML = '<p class="soft">No newsletter has gone out from Posts yet.</p>'; return }
+  if (!I2.length) { b.innerHTML = '<p class="soft">No newsletter has gone out from the Marketing Calendar yet.</p>'; return }
   const pct = (a, n) => n ? ' <small class="soft">' + (100 * a / n).toFixed(1) + '%</small>' : '';
   const kv = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
   b.innerHTML = I2.map(x => {
@@ -204,7 +204,7 @@ function drawList() {
   h += '</tbody></table></div><ul class="pcards">' + G.map(x => (x.g ? '<li class="pgrp"><b>' + esc(x.g.no + ' ' + x.g.name) + '</b><small>' + esc(x.g.patch) + '. Here: ' + esc(x.g.here) + '.</small></li>' : x.cammie ? '<li class="pgrp"><b>Cammie-blueprint additions</b></li>' : x.ours ? '<li class="pgrp"><b>Added by us (not in Patch)</b></li>' : '') + x.rows.map(card).join('')).join('') + '</ul>'
     + '<p class="listnote">This week: people the rules would match from today to ' + esc(V.today === (A[0] || {week: {}}).week.from ? (A[0] || {week: {}}).week.to : '') + ', on the facts held now. Today and Shadow: who it would have emailed. Sent stays at – because nothing sends.</p>'
     + (can('edit') ? '<div id="newp" class="panel hide" style="margin-top:16px"><div class="hd"><h2>New automation from a template</h2></div><div class="bd"><div class="btnrow">' + V.library.map(t => '<button class="btn" data-tpl="' + esc(t.key) + '">' + esc(t.name) + '</button>').join('') + '</div><p class="hint">It starts as a Draft with the template\'s words. Words in [brackets] are yours to fill.</p></div></div>' : '');
-  if (WS === 'peak') h += '<section class="panel" id="pnl" style="margin-top:16px"><div class="hd"><h2>Newsletters</h2><span class="r soft tiny">From Posts</span></div><div class="bd"><p class="soft tiny">Loading…</p></div></section>';
+  if (WS === 'peak') h += '<section class="panel" id="pnl" style="margin-top:16px"><div class="hd"><h2>Newsletters</h2><span class="r soft tiny">From the Marketing Calendar</span></div><div class="bd"><p class="soft tiny">Loading…</p></div></section>';
   $('#view').innerHTML = h;
   if (WS === 'peak') drawPnl(false);
   $('#fst').onchange = e => { F.st = e.target.value; drawList() };
@@ -608,13 +608,13 @@ function drawApprovals2() {
     + '<section class="sec"><h2>Approved</h2>' + (R.length ? R.map(a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Approved by <b>' + esc(a.approved.by) + '</b>, ' + esc(when(a.approved.at)) + '. Waiting for a sender.</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div></article>').join('') : '<p class="soft">None.</p>') + '</section>';
   $('#view').innerHTML = h;
 }
-/* the brand redraft (14 Dec 2026, brand.php): Matthew only. When the brand guide interview in Posts is finished, every email gets a new version
+/* the brand redraft (14 Dec 2026, brand.php): Matthew only. When the brand guide interview in the Marketing Calendar is finished, every email gets a new version
    in its words; Rebuild does it again (his own login only). */
 function brandGuidePanel() {
   const B = V.brand; if (!B) return '';
   const R = B.run, st = !B.guide ? 'No guide yet' : B.running ? 'Redrafting now' : B.pending ? 'Waiting to start' : 'Done';
   return '<section class="panel"><div class="hd"><h2>Brand guide</h2><span class="r"><b>' + esc(st) + '</b></span></div><div class="bd">'
-    + '<p class="soft" style="font-size:13px;margin-bottom:8px">' + (B.guide ? 'From the brand interview in Posts, finished ' + esc(when(B.guide.at)) + (B.guide.by ? ' by ' + esc(B.guide.by) : '') + '. <b>' + nf(B.redrafted) + ' of ' + nf(B.emails) + '</b> emails are redrafted to it.' : 'When the brand interview in Posts is finished, every email here gets a new version in its voice and look, waiting in Approvals. Until then nothing changes.') + ' Links, merge fields, pictures, facts and the footer stay as they are. Nothing sends.</p>'
+    + '<p class="soft" style="font-size:13px;margin-bottom:8px">' + (B.guide ? 'From the brand interview in the Marketing Calendar, finished ' + esc(when(B.guide.at)) + (B.guide.by ? ' by ' + esc(B.guide.by) : '') + '. <b>' + nf(B.redrafted) + ' of ' + nf(B.emails) + '</b> emails are redrafted to it.' : 'When the brand interview in the Marketing Calendar is finished, every email here gets a new version in its voice and look, waiting in Approvals. Until then nothing changes.') + ' Links, merge fields, pictures, facts and the footer stay as they are. Nothing sends.</p>'
     + (R ? '<p class="soft tiny" style="margin-bottom:8px">Last run: ' + esc(when(R.started)) + ' by ' + esc(R.by) + (R.force ? ' (every email again)' : '') + ', ' + nf(R.done) + ' redrafted' + (R.failed.length ? ', ' + R.failed.length + ' not kept (left as they were)' : '') + (R.skipped.length ? ', ' + R.skipped.length + ' skipped' : '') + ', $' + Number(R.usd || 0).toFixed(2) + (R.ended ? '' : ', not finished') + '.</p>'
       + (R.failed.length ? '<ul class="gate">' + R.failed.slice(0, 12).map(f => '<li><span><b>' + esc(f.email) + '</b>: ' + esc(f.why) + '</span></li>').join('') + '</ul>' : '') : '')
     + (B.mayRun ? '<button class="btn" id="s-bg"' + (!B.guide || B.running ? ' disabled' : '') + '>Rebuild from the brand guide</button>' : '<p class="hint">Only your own login starts a rebuild.</p>') + '</div></section>';

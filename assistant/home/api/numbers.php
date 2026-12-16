@@ -74,9 +74,9 @@ function nmProspects(string $dir): ?array {
 $o = ['ok' => true, 'asOf' => date('Y-m-d H:i'), 'co' => []];
 /* Sixfold: its Posts app (Matthew's newsletter approvals; social posts) */
 $six = []; $P = nmPosts($SITE . '/post-calendar-data', 'sixfold', '-newsletter');
-if ($g = nmPostsGroup($P, 'Posts (Sixfold 365, Facebook and Instagram)', '/posts-ab8c57/')) $six[] = $g;
+if ($g = nmPostsGroup($P, 'Marketing Calendar (Sixfold 365, Facebook and Instagram)', '/posts-ab8c57/')) $six[] = $g;
 $N = nmPosts($SITE . '/post-calendar-data', 'sixfold', 'newsletter');
-if ($N) $six[] = ['src' => 'Newsletter (Sixfold’s Posts app)', 'href' => '/posts-ab8c57/', 'asOf' => $N['asOf'], 'figs' => [nmFig($N['draft'], 'Issues waiting for your OK'), nmFig($N['approved'], 'Approved, waiting to send'), nmFig($N['pub'], 'Issues sent in all')]];
+if ($N) $six[] = ['src' => 'Newsletter (Sixfold’s Marketing Calendar)', 'href' => '/posts-ab8c57/', 'asOf' => $N['asOf'], 'figs' => [nmFig($N['draft'], 'Issues waiting for your OK'), nmFig($N['approved'], 'Approved, waiting to send'), nmFig($N['pub'], 'Issues sent in all')]];
 $o['co']['sixfold'] = $six;
 /* Traverse: the Prospect Desk, clients, Posts, the website's state */
 $tr = [];
@@ -87,11 +87,11 @@ if (is_array($R) && is_array($R['clients'] ?? null)) {
     $tr[] = ['src' => 'Traverse client list (website sign-ups and Stripe checkout)', 'href' => '', 'asOf' => nmAsOf($rf), 'figs' => [nmFig($live, 'Clients signed up through the website')],
         'note' => 'Sixfold, the Houston test and the demo installs are set up by hand and are not in this count.'];
 }
-if ($g = nmPostsGroup(nmPosts($SITE . '/post-calendar-traverse-data', 'traverse'), 'Posts (Traverse)', '/posts-b7bd0e/')) $tr[] = $g;
+if ($g = nmPostsGroup(nmPosts($SITE . '/post-calendar-traverse-data', 'traverse'), 'Marketing Calendar (Traverse)', '/posts-b7bd0e/')) $tr[] = $g;
 $o['co']['traverse'] = $tr;
 $o['site'] = ['traverse' => ['paused' => true, 'since' => '2026-12-10', 'note' => 'traverseplatforms.com is paused (its pages answer “back soon”) since 10 Dec, until you put it back up. The apps and legal pages stay up. Site stats count the public pages only, so expect few or no visits until it reopens.']];
 /* Surge: its Posts app. LinkedIn and Facebook numbers are not pulled (left out). Site stats are their own card. */
 $su = [];
-if ($g = nmPostsGroup(nmPosts($SITE . '/post-calendar-surge-data', 'surge'), 'Posts (Surge)', '/posts-5b27dc/')) { $g['note'] = 'Surge’s Facebook and Instagram posting is on hold until its Facebook page ownership is sorted.'; $su[] = $g; }
+if ($g = nmPostsGroup(nmPosts($SITE . '/post-calendar-surge-data', 'surge'), 'Marketing Calendar (Surge)', '/posts-5b27dc/')) { $g['note'] = 'Surge’s Facebook and Instagram posting is on hold until its Facebook page ownership is sorted.'; $su[] = $g; }
 $o['co']['surge'] = $su;
 echo json_encode($o, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

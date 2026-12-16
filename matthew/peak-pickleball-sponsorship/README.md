@@ -2,7 +2,7 @@
 
 **Names (16 Dec 2026, Matthew; white label):** the desk is **Waypoint** (was Peak Sponsor Desk / Sponsors & Expo; expo view "Waypoint ·
 Expo"), the home screen is **Base Camp** (was the Peak home), Peak numbers is **Benchmark**, QR codes is **QR Maker**, Review replies is
-**Reviews**, Member emails & texts is **Dispatch**; Contracts ("Peak contracts" on its page), Tours, Design studio, Posts keep their names.
+**Reviews**, Member emails & texts is **Dispatch**; Posts is the **Marketing Calendar**; Contracts, Tours, Design studio keep their names.
 Visible names only: addresses, folders, API actions, data keys and cookies are unchanged. Icons: the same drawings in Peak navy/cyan
 (`shared/app-icons/make.cjs` writes app/icon*, home/icon*, numbers/, qr/, reviews/, tours/, design/, contracts/ and app/app-icons.js).
 

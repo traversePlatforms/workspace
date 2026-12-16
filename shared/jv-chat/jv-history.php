@@ -56,7 +56,7 @@ function jvhCut(string $s, int $n): string {
     return mb_strlen($s) <= $n ? $s : rtrim(mb_substr($s, 0, max(1, $n - 1))) . '…';
 }
 function jvhAppName(string $app): string {
-    return ['peak' => 'the Peak app', 'posts' => 'this post calendar', 'emails' => 'Dispatch (the emails app)', 'hire' => 'the Hiring desk', 'sixfold' => 'the Sixfold app'][$app]
+    return ['peak' => 'the Peak app', 'posts' => 'this Marketing Calendar', 'emails' => 'Dispatch (the emails app)', 'hire' => 'the Hiring desk', 'sixfold' => 'the Sixfold app'][$app]
         ?? (strncmp($app, 'c-', 2) === 0 ? 'this app' : $app);
 }
 /** one conversation as text, replies cut to $rc characters */

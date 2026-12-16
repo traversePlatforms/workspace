@@ -1,6 +1,6 @@
 # Post calendar (built 2026-10-31)
 
-**16 Dec 2026:** Posts keeps its name (Matthew has not picked a new one); its icon is the new Posts drawing in each company's colours
+**16 Dec 2026:** on screen it is the **Marketing Calendar** (Matthew: "Marketing calendar is a good name lets go with that"; was Posts / Post calendar; addresses, folders, data and keys unchanged); its icon is the new Posts drawing in each company's colours
 (`app/icons/<co>/`, `shared/app-icons/make.cjs`); `tools/deploy.sh` sends each calendar its company's set (`inst_icons`).
 
 ## One calendar per company (9 Dec 2026)
