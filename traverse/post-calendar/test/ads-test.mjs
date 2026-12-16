@@ -28,7 +28,7 @@ function png(w, h) {
 
 /* ---- the Marketing API stand-in ---- */
 const ACT = 'act_1188880533429803', TOKEN = 'ADS-TOKEN-SECRET';
-let calls = [], seq = 100, failOn = {}; const obj = {};   /* id -> {kind, status, ...} */
+let calls = [], seq = 100, failOn = {}, failIds = new Set(), failActive = new Set(); const obj = {};   /* id -> {kind, status, ...} */
 const graph = http.createServer((req, res) => {
   const parts = []; req.on('data', (d) => parts.push(d)); req.on('end', () => {
     const u = new URL(req.url, 'http://x'); const path = u.pathname.replace(/^\/+/, '');
@@ -47,11 +47,14 @@ const graph = http.createServer((req, res) => {
       if (kind === 'advideos') obj[id].video_status = 'processing';
       return send({ id });
     }
+    if ((m = /^(\d+)\/insights$/.exec(path)) && q.breakdowns === 'publisher_platform') return send({ data: obj[m[1]] && obj[m[1]].spent ? [{ publisher_platform: 'facebook', spend: '11.10', impressions: '3700', clicks: '70', inline_link_clicks: '52', actions: [{ action_type: 'landing_page_view', value: '36' }] }, { publisher_platform: 'instagram', spend: '1.24', impressions: '300', clicks: '10', inline_link_clicks: '8' }, { publisher_platform: 'audience_network', spend: '0', impressions: '0' }] : [] });
     if ((m = /^(\d+)\/insights$/.exec(path))) return send({ data: obj[m[1]] && obj[m[1]].spent ? [{ spend: '12.34', impressions: '4000', reach: '2500', clicks: '80', ctr: '2.0', cpc: '0.154', inline_link_clicks: '60', cost_per_inline_link_click: '0.206', actions: [{ action_type: 'landing_page_view', value: '41' }] }] : [] });
     if ((m = /^(\d+)\/thumbnails$/.exec(path))) return send({ data: [{ uri: 'https://thumb.test/1.jpg', is_preferred: true }] });
     if ((m = /^(\d+)$/.exec(path)) && obj[m[1]]) {
       const o = obj[m[1]];
-      if (req.method === 'POST') { if (failOn.update) return err(failOn.update); if (q.status) o.status = q.status; if (q.daily_budget) o.q.daily_budget = q.daily_budget; if (q.end_time) o.q.end_time = q.end_time; return send({ success: true }); }
+      if (req.method === 'POST') { if (failOn.update) return err(failOn.update); if (failIds.has(m[1]) || (failActive.has(m[1]) && q.status === 'ACTIVE')) return err('Refused for this test'); if (q.status) o.status = q.status; if (q.targeting) o.q.targeting = q.targeting; if (q.daily_budget) o.q.daily_budget = q.daily_budget; if (q.end_time) o.q.end_time = q.end_time; return send({ success: true }); }
+      if (o.kind === 'adcreatives') return send({ id: m[1], object_story_spec: JSON.parse(o.q.object_story_spec) });
+      if (o.kind === 'adsets' && /targeting/.test(q.fields || '')) return send({ id: m[1], name: o.q.name, status: o.status, effective_status: o.status, daily_budget: o.q.daily_budget, end_time: o.q.end_time, campaign_id: o.q.campaign_id, optimization_goal: o.q.optimization_goal, billing_event: o.q.billing_event, bid_strategy: o.q.bid_strategy, destination_type: o.q.destination_type, targeting: JSON.parse(o.q.targeting) });
       if (o.kind === 'advideos') return send({ status: { video_status: o.video_status }, picture: 'https://thumb.test/p.jpg' });
       const eff = o.kind === 'ads' ? (o.reject ? 'DISAPPROVED' : o.review ? 'PENDING_REVIEW' : o.status) : o.status;
       return send({ id: m[1], status: o.status, effective_status: eff, daily_budget: o.q.daily_budget, end_time: o.q.end_time, ...(o.reject ? { ad_review_feedback: { global: { 'Unrealistic outcomes': 'Ads must not promise results.' } } } : {}) });
@@ -223,6 +226,64 @@ try {
   const ro = spawnSync('php', [join(SITE, 'post-calendar-tools', 'runner.php'), 'ads'], { env: { ...env, PC_INSTANCE: 'peak' }, encoding: 'utf8' });
   ok(/monthly cap \$2,000 \(set by Matthew Sharpe\)/.test(ro.stdout) && /spent \$12.34/.test(ro.stdout) && !ro.stdout.includes(TOKEN), 'runner.php ads lists them (no token)');
 
+  /* ---- the Facebook / Instagram split (16 Dec 2026, Matthew: "i want them split between facebook and instagram") ---- */
+  {
+    const mainSet = A1.meta.adset, mainTg = () => JSON.parse(obj[mainSet].q.targeting);
+    calls = [];
+    const pr = await new Promise((r) => { let out = ''; const c = spawn('php', [join(SITE, 'post-calendar-tools', 'runner.php'), 'adsplit', A1.id, 'prepare'], { env: { ...env, PC_INSTANCE: 'peak' } }); c.stdout.on('data', (d) => out += d); c.on('exit', (code) => r({ code, out })); });
+    ok(pr.code === 0 && /ready \(paused\)/.test(pr.out) && !pr.out.includes(TOKEN), 'runner.php adsplit prepare makes the Instagram half: ' + pr.out.trim());
+    const sp = calls.filter((c) => c.m === 'POST');
+    ok(sp.map((c) => c.path.split('/')[1]).join() === 'adcreatives,adsets,ads', 'prepare: creative, ad set, ad (' + sp.map((c) => c.path).join(' ') + ')');
+    ok(!sp.some((c) => /^\d+$/.test(c.path)), 'prepare changed nothing that exists (the live ad set is untouched)');
+    const igs = sp.find((c) => /adsets$/.test(c.path)).q, iga = sp.find((c) => /\/ads$/.test(c.path)).q, igc = sp.find((c) => /adcreatives$/.test(c.path)).q, itg = JSON.parse(igs.targeting);
+    ok(igs.status === 'PAUSED' && iga.status === 'PAUSED', 'the Instagram ad set and ad are made PAUSED');
+    ok(igs.daily_budget === '750' && igs.campaign_id === A1.meta.campaign && igs.optimization_goal === 'LANDING_PAGE_VIEWS' && igs.end_time === obj[mainSet].q.end_time && / · Instagram$/.test(igs.name), 'Instagram ad set: half of $15 ($7.50), same campaign, goal and end');
+    ok(itg.publisher_platforms.join() === 'instagram' && itg.instagram_positions.join() === 'stream,story,reels' && !itg.facebook_positions && itg.targeting_automation.advantage_audience === 0 && itg.age_min === 25 && itg.geo_locations.cities.length === 3 && itg.flexible_spec[0].interests[0].name === 'Pickleball', 'Instagram ad set: Instagram only (feed, stories, reels), the same people and places');
+    const ispec = JSON.parse(igc.object_story_spec);
+    ok(/utm_source=instagram/.test(ispec.link_data.link) && !/utm_source=meta/.test(ispec.link_data.link) && /utm_medium=paid/.test(ispec.link_data.link) && ispec.link_data.name === 'Friday open play' && ispec.instagram_user_id === '17841467525521988', 'Instagram creative: same words and picture, utm_source=instagram');
+    ok(JSON.parse(iga.creative).creative_id && mainTg().publisher_platforms.join() === 'facebook,instagram' && obj[mainSet].q.daily_budget === '1500', 'the live ad set still shows both platforms at $15');
+    L = await call('matthew', 'ads'); let v = L.ads.find((x) => x.id === A1.id);
+    ok(v.split && v.split.state === 'ready' && v.split.fb === 750 && v.split.ig === 750 && v.split.igAdset && !('was' in v.split), 'the page shows the split ready: $7.50 + $7.50');
+    /* only Matthew's own sign-in starts it */
+    calls = []; const sc = { fb: 750, ig: 750 };
+    for (const w of ['cammie', 'home', 'drafter', 'editor', 'check', 'other', 'viewer']) ok((await call(w, 'adsplit', { id: A1.id, confirm: sc, learning: true }))._status === 403, 'Start split refused for ' + w);
+    { const r = await call('matthew', 'adsplit', { id: A1.id, confirm: sc, learning: true }, '', 'peak', { 'X-View-As': 'Cammie Test' }); ok(r._status === 409 && r.why === 'viewing', 'Start split refused while looking through Cammie\'s eyes'); }
+    { const code = "define('PC',1); require getenv('PC_SITE').'/post-calendar-tools/lib.php'; $A=pcAdsRead(); foreach($A['ads'] as $ad) if($ad['id']===$argv[1]) echo pcAdSplitStart($ad,'Matthew Sharpe','go');";
+      const r = spawnSync('php', ['-r', code, A1.id], { env: { ...env, PC_INSTANCE: 'peak' }, encoding: 'utf8' }); ok(/command line/.test(r.stdout), 'the command line can\'t start the split: ' + r.stdout.slice(0, 120)); }
+    ok((await call('matthew', 'adsplit', { id: A1.id, confirm: sc }))._status === 409, 'Start split needs the learning-restart box ticked');
+    ok((await call('matthew', 'adsplit', { id: A1.id, confirm: { fb: 500, ig: 500 }, learning: true }))._status === 409, 'Start split with amounts that differ from the confirm is refused');
+    ok(!calls.some((c) => c.m === 'POST'), 'none of the refusals reached Meta');
+    /* Meta refuses the Instagram half: everything put back */
+    failActive.add(v.split.igAdset); calls = [];
+    const rb = await call('matthew', 'adsplit', { id: A1.id, confirm: sc, learning: true });
+    ok(rb._status === 409 && /Instagram half/.test(rb.error) && /put back/.test(rb.error), 'a refusal is shown and rolled back: ' + (rb.error || '').slice(0, 140));
+    ok(mainTg().publisher_platforms.join() === 'facebook,instagram' && obj[mainSet].q.daily_budget === '1500' && obj[v.split.igAd].status === 'PAUSED', 'after the refusal: the ad set has both platforms and $15 again, the Instagram ad paused');
+    failActive.clear(); failIds.add(mainSet); calls = [];
+    const rb2 = await call('matthew', 'adsplit', { id: A1.id, confirm: sc, learning: true });
+    ok(rb2._status === 409 && /Facebook half/.test(rb2.error) && obj[v.split.igAd].status === 'PAUSED' && obj[v.split.igAdset].status === 'PAUSED', 'Meta refusing the Facebook half: the Instagram half never starts');
+    failIds.clear();
+    L = await call('matthew', 'ads'); ok(L.ads.find((x) => x.id === A1.id).split.state === 'ready', 'still ready after the refusals');
+    /* Start split */
+    calls = [];
+    const ss = await call('matthew', 'adsplit', { id: A1.id, confirm: sc, learning: true, said: 'split it' });
+    ok(ss.ok && ss.ad.split.state === 'on' && ss.ad.split.started.by === 'Matthew Sharpe', 'Start split allowed for Matthew (' + (ss.error || '') + ')');
+    const mt = mainTg();
+    ok(mt.publisher_platforms.join() === 'facebook' && mt.facebook_positions.join() === 'feed,story,facebook_reels' && !mt.instagram_positions && obj[mainSet].q.daily_budget === '750' && mt.geo_locations.cities.length === 3 && mt.age_min === 25, 'the ad set is now Facebook only at $7.50, same people and places');
+    ok(obj[v.split.igAd].status === 'ACTIVE' && obj[v.split.igAdset].status === 'ACTIVE', 'the Instagram ad and ad set are on');
+    ok(ss.ad.log.some((l) => /Split started: Facebook only \$7.50 a day, Instagram only \$7.50 a day \(\$15 in all/.test(l.what) && l.said === 'split it'), 'the log has the split, the amounts and his words');
+    ok((await call('matthew', 'adsplit', { id: A1.id, confirm: sc, learning: true }))._status === 409, 'it can\'t be split twice');
+    /* pause stops both halves; start again starts both */
+    ok((await call('cammie', 'adpause', { id: A1.id })).ok && obj[v.split.igAdset].status === 'PAUSED' && obj[A1.meta.campaign].status === 'PAUSED', 'Pause stops the campaign and the Instagram half');
+    ok((await call('matthew', 'adstart', { id: A1.id, confirm: { daily: 1500, days: v.days, most: v.most } })).ok && obj[v.split.igAdset].status === 'ACTIVE' && obj[mainSet].q.daily_budget === '750', 'Start again starts both halves; Facebook keeps its half');
+    /* budget: halves */
+    const bb = await call('matthew', 'adbudget', { id: A1.id, daily: 20, end: day(12) }); ok(bb.ok && obj[mainSet].q.daily_budget === '1000' && obj[v.split.igAdset].q.daily_budget === '1000' && /23:59/.test(obj[v.split.igAdset].q.end_time), 'a new budget is halved: $10 Facebook, $10 Instagram, same end');
+    ok(/at least \$2/.test((await call('matthew', 'adbudget', { id: A1.id, daily: 1.5, end: day(12) })).error || ''), 'under $1 a half is refused');
+    /* side by side */
+    writeFileSync(join(SITE, INST.peak.data, 'ads.json'), readFileSync(join(SITE, INST.peak.data, 'ads.json'), 'utf8').replace(/"synced": \d+/g, '"synced": 0'));
+    L = await call('cammie', 'ads', undefined, '&sync=1'); v = L.ads.find((x) => x.id === A1.id);
+    ok(v.byPlace && v.byPlace.facebook.impressions === 3700 && v.byPlace.instagram.impressions === 300 && v.byPlace.facebook.clicks === 70 && v.byPlace.instagram.spend === 1.24 && v.byPlace.facebook.lpv === 36 && !v.byPlace.audience_network && v.byPlace.at > 0, 'Facebook and Instagram numbers side by side (impressions, clicks, spend)');
+    ok(v.split.igStatus === 'ACTIVE', 'the Instagram half\'s status is read back');
+  }
   /* ---- a refusal halfway is tried again from that step; never made twice ---- */
   failOn.adsets = 'Invalid parameter'; calls = [];
   const a3 = await call('drafter', 'adsave', form({ headline: 'Third', send: true }));

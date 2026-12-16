@@ -20,7 +20,7 @@ return [
                       newsletters go through Outbox's Peak workspace (its list, unsubscribes, suppression and Amazon SES; posts-nl.php). html: the
                       "Paste HTML" choice is offered. approvers: who may approve a Peak newsletter besides Matthew (Matthew 16 Dec: "let cammie
                       approve peak newsletters herself"); her own sign-in only (the Peak home's full level), never a view-as or J.A.R.V.I.S. */
-                   'newsletter' => ['api' => 'public_html/outbox-092b0f/auto/posts-nl.php', 'label' => 'Peak\'s Emails app (the Peak list in Outbox, sent by Amazon SES)', 'html' => true, 'drive' => 'peak-design-drive', 'tab' => true,
+                   'newsletter' => ['api' => 'public_html/outbox-092b0f/auto/posts-nl.php', 'label' => 'Peak\'s Emails app (the Peak list in Outbox, sent by Amazon SES)', 'html' => true, 'drive' => 'peak-design-drive', 'tab' => true, 'lists' => ['league' => 'Likely league players (from CourtReserve: league, tournament, rated and frequent players; the tiers Matthew picked)'],
                                     'approvers' => ['Cammie'],
                                     'list' => 'Everyone in CourtReserve opted in to marketing email, less anyone unsubscribed, bounced, complained or on the do-not-contact list (Patch and CourtReserve opt-outs); staff and test accounts left out; one email per address. Never sponsor or expo leads.']],
     'traverse' => ['public' => 'posts-b7bd0e', 'data' => 'post-calendar-traverse-data', 'name' => 'Traverse'],

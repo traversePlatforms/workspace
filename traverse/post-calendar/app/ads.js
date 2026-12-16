@@ -9,6 +9,7 @@
   var css = '.adsh{z-index:25}.adgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.adtile{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}'
     + '.adtile b{display:block;font-size:19px}.adtile small{color:var(--soft);font-size:12.5px}.adcard{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--client);border-radius:12px;padding:10px;margin:0 0 8px}'
     + '.adcard>span{min-width:0}.adcard b{display:block}.adcard .line{display:block;color:var(--soft);font-size:13.5px;overflow-wrap:anywhere}.adset a{word-break:break-all}.adsh .sheetbody{overflow-wrap:anywhere}.adcard:hover{background:var(--accent2)}'
+    + '.adsplit{width:100%;border-collapse:collapse;font-size:14px}.adsplit th,.adsplit td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}.adsplit th:first-child{text-align:left;font-weight:500;color:var(--soft)}.adsplit thead th{color:var(--ink);font-weight:600}'
     + '.s-active{background:var(--okbg);color:var(--ok)}.s-rejected,.s-failed2{background:var(--warnbg);color:var(--warn)}.s-review{background:var(--note);color:var(--noteink)}'
     + '.adtot{font-weight:800;font-size:17px;margin:8px 0 0}.adplaces{display:grid;gap:6px}.adplace{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}'
     + '.adplace label{display:flex;align-items:center;gap:8px;flex:1;min-width:150px;font-weight:650;min-height:40px}.adplace input[type=checkbox]{width:22px;height:22px}.adplace select{width:auto;min-width:96px}'
@@ -90,6 +91,24 @@
     if (c.start && a.inMeta && a.state !== 'ended') h += '<details style="margin:10px 0 0"><summary><b>Change the budget or end date</b></summary><div class="row2"><div><label class="f" for="bdaily">Daily budget ($)</label><input type="text" inputmode="decimal" id="bdaily" value="' + (a.daily / 100) + '"></div><div><label class="f" for="bend">End date</label><input type="date" id="bend" value="' + esc(a.end) + '"></div></div><div class="adtot" id="btot"></div><div class="acts"><button class="btn small" id="bgo">Save the budget</button></div></details>';
     else if (c.start && a.inMeta && a.state === 'ended') h += '<details style="margin:10px 0 0"><summary><b>Run it longer</b></summary><div class="row2"><div><label class="f" for="bdaily">Daily budget ($)</label><input type="text" inputmode="decimal" id="bdaily" value="' + (a.daily / 100) + '"></div><div><label class="f" for="bend">New end date</label><input type="date" id="bend" value="' + esc(a.end) + '"></div></div><div class="adtot" id="btot"></div><div class="acts"><button class="btn small" id="bgo">Save (stays paused)</button></div></details>';
     h += '</div>';
+    /* Facebook and Instagram side by side; the split (16 Dec 2026, Matthew: "i want them split between facebook and instagram") */
+    var bp = a.byPlace, sp = a.split;
+    if (bp || sp) {
+      h += '<div class="box" id="adsplitbox"><h3>Facebook and Instagram</h3>';
+      if (bp && (bp.facebook || bp.instagram)) {
+        var cell = function (p, k, f) { var x = bp[p]; return '<td>' + (x ? f(x[k]) : '0') + '</td>'; };
+        h += '<table class="adsplit"><thead><tr><th></th><th>Facebook</th><th>Instagram</th></tr></thead><tbody>'
+          + [['Impressions', 'impressions', num], ['Clicks', 'clicks', num], ['Link clicks', 'linkClicks', num], ['Spent', 'spend', dol]].map(function (t) { return '<tr><th>' + t[0] + '</th>' + cell('facebook', t[1], t[2]) + cell('instagram', t[1], t[2]) + '</tr>'; }).join('')
+          + '</tbody></table><p class="empty" style="margin:6px 0 0">As of ' + esc(X.when(bp.at)) + ', from Meta, since the ad was made' + (sp && sp.state === 'on' && sp.started ? ' (split since ' + esc(X.when(sp.started.at)) + ')' : '') + '.</p>';
+      } else h += '<p class="empty" style="margin:0">No numbers by platform yet.</p>';
+      if (sp && sp.state === 'on') h += '<p class="good" style="margin:8px 0 0">Split: Facebook only ' + money(sp.fb) + ' a day, Instagram only ' + money(sp.ig) + ' a day (' + money(a.daily) + ' in all).</p>';
+      else if (sp && sp.state === 'ready') {
+        h += '<p style="margin:8px 0 0">The Instagram half is made in Meta, paused: ' + money(sp.ig) + ' a day on Instagram only (feed, stories, reels). Start split moves this ad to Facebook only at ' + money(sp.fb) + ' a day and starts the Instagram half: still ' + money(a.daily) + ' a day in all.</p>';
+        if (c.start && a.state === 'active') h += '<p class="empty" style="margin:6px 0 0">Changing the placements restarts Meta\'s learning on this ad (a few days of less even results).</p><div class="acts"><button class="btn flag wide" id="adsplitgo">Start split</button></div>';
+        else h += '<p class="empty" style="margin:6px 0 0">' + (c.start ? 'Start split works while the ad is running.' : 'Only Matthew can start the split.') + '</p>';
+      } else if (sp && sp.state === 'failed') h += '<p class="empty" style="margin:8px 0 0">The Instagram half was not made: ' + esc(sp.error) + '</p>';
+      h += '</div>';
+    }
     /* the numbers */
     h += '<div class="box"><h3>Results</h3>' + (r ? '<div class="adgrid">' + [['Spent', dol(r.spend)], ['Reach', num(r.reach)], ['Impressions', num(r.impressions)], ['Link clicks', num(r.linkClicks)], ['Landing page views', num(r.lpv)], ['Clicks (all)', num(r.clicks)], ['CTR', (+r.ctr || 0).toFixed(2) + '%'], ['Cost per click', dol(r.cpc)], ['Cost per link click', dol(r.cplc)]].map(function (t) { return '<div class="adtile"><b>' + t[1] + '</b><small>' + t[0] + '</small></div>'; }).join('') + '</div><p class="empty">As of ' + esc(X.when(r.at)) + ', from Meta, since the ad was made.</p>'
       : '<p class="empty">' + (a.inMeta ? 'No numbers yet: Meta reports once the ad has run.' : 'Numbers come once the ad is in Meta and has run.') + '</p>') + '<div class="acts"><button class="btn small ghost" id="adsync">Refresh</button>' + (a.managerUrl ? '<a class="btn small ghost" href="' + esc(a.managerUrl) + '" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Open in Ads Manager</a>' : '') + '</div></div>';
@@ -112,11 +131,31 @@
     if ($('adrm')) $('adrm').onclick = function () { if (!confirm(a.madeAny ? 'Take this ad off the list? It stays paused in Meta.' : 'Delete this draft?')) return; X.api('adremove', { id: id }).then(function () { X.toast('Done.'); list(false); }).catch(err()); };
     if ($('adpause')) $('adpause').onclick = function () { var b = this; if (!confirm('Pause "' + a.name + '"? It stops spending now. Only Matthew can start it again.')) return; b.disabled = true; X.api('adpause', { id: id }).then(function (j) { return done(j, 'Paused.'); }).catch(err(b)); };
     if ($('adstart')) $('adstart').onclick = function () { startConfirm(a); };
+    if ($('adsplitgo')) $('adsplitgo').onclick = function () { splitConfirm(a); };
     if ($('bgo')) {
       var tot = function () { var dv = parseFloat($('bdaily').value) || 0, n = days(a.start, $('bend').value); $('btot').textContent = n > 0 ? '$' + dv + ' a day (about ' + money(Math.round(dv * 100) * 7) + ' a week, ' + money(Math.round(dv * 30.4) * 100) + ' a month) × ' + n + ' days = at most ' + money(Math.round(dv * 100) * n) : ''; };
       $('bdaily').oninput = tot; $('bend').oninput = tot; tot();
       $('bgo').onclick = function () { var b = this, dv = parseFloat($('bdaily').value); if (!confirm('Change "' + a.name + '" to $' + dv + ' a day until ' + dlabel($('bend').value) + '? ' + $('btot').textContent + '.')) return; b.disabled = true; X.api('adbudget', { id: id, daily: dv, end: $('bend').value }).then(function (j) { return done(j, 'Budget saved.'); }).catch(err(b)); };
     }
+  }
+  function splitConfirm(a) {
+    var sp = a.split, d = document.createElement('div'); d.className = 'adconf'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'adsct');
+    d.innerHTML = '<div class="box"><h3 id="adsct">Split "' + esc(a.name) + '" between Facebook and Instagram?</h3>'
+      + '<ul class="adset"><li>This ad: Facebook only (feed, stories, reels), ' + money(sp.fb) + ' a day.</li><li>The Instagram half: Instagram only (feed, stories, reels), ' + money(sp.ig) + ' a day, starts now.</li><li>Still ' + money(a.daily) + ' a day in all, same end date (' + esc(dlabel(a.end)) + ').</li></ul>'
+      + '<p class="bad" style="margin:8px 0">Changing the placements restarts Meta\'s learning on this ad: results can be uneven for a few days.</p>'
+      + '<label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px"><input type="checkbox" id="adsclearn"> <span>I understand the learning restarts.</span></label>'
+      + '<label class="f" for="adscsaid">Your words <small>(optional, kept in the log)</small></label><input type="text" id="adscsaid" maxlength="300">'
+      + '<div class="acts"><button class="btn flag" id="adscgo" disabled>Start split</button><button class="btn ghost" id="adscno">Cancel</button></div></div>';
+    document.body.appendChild(d); document.getElementById('adscno').focus();
+    var go = document.getElementById('adscgo');
+    document.getElementById('adsclearn').onchange = function () { go.disabled = !this.checked; };
+    document.getElementById('adscno').onclick = function () { d.remove(); };
+    go.onclick = function () {
+      var b = this; b.disabled = true;
+      X.api('adsplit', { id: a.id, confirm: { fb: sp.fb, ig: sp.ig }, learning: document.getElementById('adsclearn').checked, said: document.getElementById('adscsaid').value })
+        .then(function () { d.remove(); X.toast('Split: Facebook ' + money(sp.fb) + ' and Instagram ' + money(sp.ig) + ' a day.'); return load(false).then(function () { one(a.id); }); })
+        .catch(function (e) { b.disabled = false; X.toast(e.message, true); });
+    };
   }
   function startConfirm(a) {
     var others = L.monthMost, d = document.createElement('div'); d.className = 'adconf'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'adcft');

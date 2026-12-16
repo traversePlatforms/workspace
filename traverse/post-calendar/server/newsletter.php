@@ -16,6 +16,7 @@ declare(strict_types=1);
  *     each pass and marks the post published (with the counts) when the last email went.
  *   - A company with no sender in instances.php ('newsletter') shows "No newsletter sender connected" and can't approve one. */
 if (!defined('PC')) { http_response_code(404); exit; }
+const PC_NL_ALL_LISTS = ['league' => 1];   /* every saved-audience key any sender may offer (instances.php 'lists') */
 const PC_NL_LISTS = ['everyone' => 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed'];
 const PC_NL_STUCK = 6 * 3600;   /* handed over and still not finished after this long: failed (and emailed), so a stopped job is never silent */
 function pcIsNl(array $p): bool { return ($p['type'] ?? '') === 'newsletter'; }
@@ -24,14 +25,17 @@ function pcNlSender(string $client): ?array {
     $s = PC_INSTANCES[$client]['newsletter'] ?? null; if (!is_array($s) || (string) ($s['api'] ?? '') === '') return null;
     $api = PC_SITE . '/' . ltrim((string) $s['api'], '/');
     return is_file($api) ? ['api' => $api, 'label' => (string) ($s['label'] ?? 'newsletter sender'), 'html' => !empty($s['html']),
-        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? ''), 'drive' => (string) ($s['drive'] ?? ''), 'tab' => !empty($s['tab'])] : null;
+        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? ''), 'drive' => (string) ($s['drive'] ?? ''), 'tab' => !empty($s['tab']),
+        'lists' => array_map('strval', (array) ($s['lists'] ?? []))] : null;   /* 16 Dec 2026: saved audiences the sender offers besides everyone */
 }
 /** may this sender take pasted HTML (16 Dec 2026: Peak's does; Sixfold's field app does not, so its calendar never offers it) */
 function pcNlHtmlOk(string $client): bool { return !empty(pcNlSender($client)['html']); }
 /** whose approval a newsletter may go out on: Matthew's, and for Peak also Cammie's (Matthew 16 Dec 2026: "let cammie approve peak newsletters herself") */
 function pcNlApprovedByOk(string $client, string $by): bool { return $by === 'Matthew Sharpe' || ($by !== '' && in_array($by, (array) (pcNlSender($client)['approvers'] ?? []), true)); }
 /** who it goes to, as the page says it */
-function pcNlListText(string $client, string $list): string { $s = pcNlSender($client); return $s && $s['list'] !== '' ? $s['list'] : (PC_NL_LISTS[$list] ?? ''); }
+function pcNlListText(string $client, string $list): string { $s = pcNlSender($client); if ($s && isset($s['lists'][$list])) return $s['lists'][$list]; return $s && $s['list'] !== '' ? $s['list'] : (PC_NL_LISTS[$list] ?? ''); }
+/** may this client's newsletter go to $list: everyone, or a saved audience its sender offers (the sender still refuses one Matthew has not picked tiers for) */
+function pcNlListOk(string $client, string $list): bool { return isset(PC_NL_LISTS[$list]) || isset(pcNlSender($client)['lists'][$list]); }
 /** the PHP that runs the bridge: PHP_BINARY on the command line (the runner) and the test server, /usr/local/bin/php from the web (as the Peak desk) */
 function pcPhpBin(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], true) && PHP_BINARY !== '' ? PHP_BINARY : (is_executable('/usr/local/bin/php') ? '/usr/local/bin/php' : 'php'); }
 /** ask the client's sender (nl-bridge.php): info, preview, handoff, status. Always an array with ok; never throws */
@@ -62,7 +66,7 @@ function pcNlFields(array $in, array $old = []): array {
        own whole email page, kept exactly as pasted up to PC_NL_HTML_MAX; the sender makes it safe for email when it draws it) */
     if (array_key_exists('mode', $in)) { if ((string) $in['mode'] === 'html') $nl['mode'] = 'html'; else unset($nl['mode']); }
     if (array_key_exists('body', $in)) $nl['body'] = pcText($in['body'], ($nl['mode'] ?? '') === 'html' ? PC_NL_HTML_MAX : 20000);
-    if (array_key_exists('list', $in) && isset(PC_NL_LISTS[(string) $in['list']])) $nl['list'] = (string) $in['list'];
+    if (array_key_exists('list', $in) && (isset(PC_NL_LISTS[(string) $in['list']]) || isset(PC_NL_ALL_LISTS[(string) $in['list']]))) $nl['list'] = (string) $in['list'];   /* checked against the client's sender in pcNlProblems */
     return $nl;
 }
 /** every reason a newsletter could not go out as shown */
@@ -76,13 +80,13 @@ function pcNlProblems(array $S, array $p): array {
     if (trim((string) ($nl['body'] ?? '')) === '') $why[] = 'Write the newsletter.';
     if (($nl['mode'] ?? '') === 'html' && !pcNlHtmlOk((string) $p['client'])) $why[] = 'This calendar\'s newsletter sender does not take pasted HTML. Switch to Write it here.';
     if (($miss = pcNlMissing((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? ''))) !== []) $why[] = count($miss) . ' picture' . (count($miss) === 1 ? '' : 's') . ' still need' . (count($miss) === 1 ? 's' : '') . ' uploading: ' . implode(', ', array_slice($miss, 0, 30)) . (count($miss) > 30 ? ' and ' . (count($miss) - 30) . ' more' : '') . '.';
-    if (!isset(PC_NL_LISTS[(string) ($nl['list'] ?? '')])) $why[] = 'Pick who it goes to.';
+    if (!pcNlListOk((string) $p['client'], (string) ($nl['list'] ?? ''))) $why[] = 'Pick who it goes to.';
     if ((array) ($p['targets'] ?? []) !== ['email']) $why[] = 'A newsletter goes by email only.';
     if (pcOpenRequest($p)) $why[] = 'A change request is still open.';
     return $why;
 }
 /** the sender as the page shows it for a client (connected or not; nothing secret) */
-function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers'], 'drive' => pcNlDriveDir($client) !== null, 'tab' => $s['tab']] : ['connected' => false]; }
+function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers'], 'drive' => pcNlDriveDir($client) !== null, 'tab' => $s['tab'], 'lists' => $s['lists']] : ['connected' => false]; }
 const PC_NL_HTML_MAX = 100000;   /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
 
 /* ---- the newsletter image library (16 Dec 2026, Matthew: "She also said she has to host her images on a hosting site typically. Is there a way

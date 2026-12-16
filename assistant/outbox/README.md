@@ -135,6 +135,13 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
   sent or why not; never an address). Before every run it re-reads Posts' state (`OA_POSTS_STATE` in tests): the post publishing, the same
   approval fingerprint (by Matthew or Cammie, `OA_PNL_APPROVERS`), time and words; consent and suppression are read again per run. Runs:
   the handoff, then each Posts runner pass (`status`, about 45 s, at most 12 a second; SES allows 14).
+- **Saved audiences (16 Dec 2026, "Likely league players" for Honcho's Spring '27 league promos):** `ws/peak/audiences/league.json`, CourtReserve
+  member ids per tier (A league players, B competitive and active, C active in 90 days; definitions in the file and in
+  `matthew/clients/peak-pickleball/tools/league-audience.mjs`, which builds it on the cloud computer from the nightly pull's store; no names
+  or addresses). `node league-audience.mjs | sg.sh trav 'php .../auto/cli.php audience-set peak league "by"'`; `audience-count peak league`
+  (each tier, running totals, overlap with the newsletter list); `audience-pick peak league A|AB|ABC "Matthew, when, his words" | off`.
+  Until a pick it is not offered as ready and a handoff with it is refused. Used, it is the newsletter audience (consent, suppression, one
+  per address) kept to the picked tiers, plus the always-include list. Not refreshed automatically: re-run the tool to update it.
 - SES for `email.peakpickleball.us`: identity verified, DKIM and custom MAIL FROM `bounce.email.peakpickleball.us` verified, production
   access granted (checked 16 Dec). The roster already brings the members (opted in) here
   since 2 Dec; no new ingest was added.

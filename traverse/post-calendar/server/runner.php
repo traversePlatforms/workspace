@@ -210,6 +210,16 @@ if ($cmd === 'ads') {
     foreach ($L as $a) { $r = (array) ($a['results'] ?? []); echo $a['id'], ' | ', $a['label'], ' | ', $a['name'], ' | ', pcMoney((int) $a['daily']), '/day ', $a['start'], ' to ', $a['end'], ' (most ', pcMoney((int) $a['most']), ')', $r ? ' | spent $' . number_format((float) $r['spend'], 2) . ', reach ' . $r['reach'] . ', link clicks ' . $r['linkClicks'] : '', "\n"; }
     exit(0);
 }
+/* 16 Dec 2026: `PC_INSTANCE=peak php runner.php adsplit <ad id> prepare` makes the ad's Instagram half in Meta, PAUSED (ads.php
+   pcAdSplitPrepare; nothing spends, the live ad set is not touched). Starting the split is Matthew's own tap in the page, never here. */
+if ($cmd === 'adsplit') {
+    if (!pcAdsOn()) { fwrite(STDERR, "no ads in this calendar\n"); exit(1); }
+    $aid = (string) ($args[1] ?? ''); if (($args[2] ?? '') !== 'prepare') { fwrite(STDERR, "usage: php runner.php adsplit <ad id> prepare\n"); exit(1); }
+    $out = pcAdsEdit(function (&$A) use ($aid) { foreach ($A['ads'] as &$ad) if ($ad['id'] === $aid && empty($ad['removed'])) { $e = pcAdSplitPrepare($ad, 'Claude (Matthew asked, 16 Dec)'); return [$e, $ad['split'] ?? []]; } unset($ad); return ['no such ad', []]; });
+    [$e, $sp] = $out; $ig = (array) ($sp['ig'] ?? []);
+    echo $aid, ': ', $e ?? 'ready (paused)', ' | Instagram ad set ', $ig['adset'] ?? '-', ', ad ', $ig['ad'] ?? '-', ', creative ', $ig['creative'] ?? '-', "\n";
+    exit($e === null ? 0 : 1);
+}
 /* 16 Dec 2026: `php runner.php sendnow <post> on "why" | off`: a newsletter with no time that goes out when it is approved (only a draft) */
 if ($cmd === 'sendnow') {
     $pid = (string) ($args[1] ?? ''); $on = (string) ($args[2] ?? ''); $why = trim((string) ($args[3] ?? ''));

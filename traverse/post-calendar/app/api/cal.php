@@ -261,11 +261,11 @@ if ($action === 'nlpreview') {
     $S = pcState(); $p = needPost($S, (string) ($_GET['id'] ?? '')); if (!pcIsNl($p)) fail('Not a newsletter.', 404);
     if (!pcNlSender((string) $p['client'])) out(['ok' => false, 'connected' => false, 'error' => 'No newsletter sender connected for ' . ($S['clients'][$p['client']]['name'] ?? $p['client']) . '.']);
     $nl = (array) ($p['nl'] ?? []);
-    $r = pcNlCall((string) $p['client'], 'preview', ['subject' => (string) ($nl['subject'] ?? ''), 'pre' => (string) ($nl['pre'] ?? ''), 'body' => (string) ($nl['body'] ?? ''), 'mode' => (string) ($nl['mode'] ?? 'markup')], 30);
+    $r = pcNlCall((string) $p['client'], 'preview', ['subject' => (string) ($nl['subject'] ?? ''), 'pre' => (string) ($nl['pre'] ?? ''), 'body' => (string) ($nl['body'] ?? ''), 'mode' => (string) ($nl['mode'] ?? 'markup'), 'list' => (string) ($nl['list'] ?? 'everyone')], 30);
     if (empty($r['ok'])) out(['ok' => false, 'connected' => true, 'error' => (string) ($r['error'] ?? 'The preview did not come back.')]);
     out(['ok' => true, 'connected' => true, 'fingerprint' => pcFingerprint($p), 'list' => pcNlListText((string) $p['client'], (string) ($nl['list'] ?? '')), 'canApprove' => pcNlApprover((string) $p['client']),
         'missing' => pcNlMissing((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? '')), 'elsewhere' => pcNlElsewhere((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? ''))]
-        + array_intersect_key($r, array_flip(['subject', 'pre', 'html', 'text', 'recipients', 'unsubs', 'address', 'mail', 'from', 'fromName', 'replyTo', 'ready', 'blockers', 'left', 'always', 'audience', 'notes', 'bytes'])));
+        + array_intersect_key($r, array_flip(['subject', 'pre', 'html', 'text', 'recipients', 'unsubs', 'address', 'mail', 'from', 'fromName', 'replyTo', 'ready', 'blockers', 'left', 'always', 'audience', 'notes', 'bytes', 'lists', 'listReady'])));
 }
 /* the newsletter image library (16 Dec 2026, newsletter.php): every picture with where it is used; anyone signed in to this calendar may look */
 if ($action === 'nlimages') {
@@ -312,7 +312,7 @@ if ($action === 'reqphoto') {
 /** Matthew's own sign-in, really his: admin named Matthew Sharpe, not a Peak home or staff session, not "see through their eyes" */
 function pcAdOwner(): bool { global $ADMIN, $HANDOFF, $VIEWAS, $ME, $me; return $ADMIN && !$HANDOFF && !$VIEWAS && $ME === 'Matthew Sharpe' && ($me['via'] ?? '') !== 'staff' && !pcAdCli(); }
 function pcAdMayPause(): bool { global $ROLE, $ME, $VIEWAS; return pcAdOwner() || ($ROLE === 'client' && !$VIEWAS && $ME !== 'Claude Check' && inScope(PC_COMPANY)); }
-if (in_array($action, ['ads', 'adgeo', 'adinterest', 'adupload', 'adsave', 'adsend', 'adstart', 'adpause', 'adbudget', 'adcap', 'adremove'], true)) {
+if (in_array($action, ['ads', 'adgeo', 'adinterest', 'adupload', 'adsave', 'adsend', 'adstart', 'adpause', 'adbudget', 'adcap', 'adremove', 'adsplit'], true)) {
     if (!pcAdsOn() || !inScope(PC_COMPANY)) fail('Not found.', 404);
     if ($action === 'ads') {
         if (!empty($_GET['sync']) && !$VIEWAS && pcAdToken() !== '') {   /* read Meta's numbers on open, at most every 2 minutes per ad */
@@ -369,9 +369,9 @@ if (in_array($action, ['ads', 'adgeo', 'adinterest', 'adupload', 'adsave', 'adse
         if (!pcAdMayPause()) fail('Only Matthew or the club\'s own approver can pause an ad.', 403);
         $ad = $withAd(function (&$ad) use ($ME) { if (($e = pcAdPause($ad, $ME)) !== null) fail($e, 502); return $ad; }); out(['ok' => true, 'ad' => pcAdView($ad)]);
     }
-    if (in_array($action, ['adstart', 'adbudget', 'adcap'], true) && !pcAdOwner()) {
+    if (in_array($action, ['adstart', 'adbudget', 'adcap', 'adsplit'], true) && !pcAdOwner()) {
         pcEvent(['t' => 'ad', 'id' => $aid, 'by' => $ME, 'what' => 'refused: ' . $action . ' (not Matthew\'s own sign-in)']);
-        fail('Only Matthew\'s own sign-in can ' . ['adstart' => 'start an ad or spend money', 'adbudget' => 'change an ad\'s budget or end date', 'adcap' => 'change the monthly cap'][$action] . '.', 403);
+        fail('Only Matthew\'s own sign-in can ' . ['adstart' => 'start an ad or spend money', 'adsplit' => 'start the Facebook / Instagram split', 'adbudget' => 'change an ad\'s budget or end date', 'adcap' => 'change the monthly cap'][$action] . '.', 403);
     }
     $said = pcText($body['said'] ?? '', 300);
     if ($action === 'adstart') {
@@ -379,6 +379,16 @@ if (in_array($action, ['ads', 'adgeo', 'adinterest', 'adupload', 'adsave', 'adse
             $c = (array) ($body['confirm'] ?? []);   /* the numbers on the confirm he pressed must be the numbers now */
             if ((int) ($c['daily'] ?? -1) !== (int) $ad['daily'] || (int) ($c['days'] ?? -1) !== pcAdDays($ad) || (int) ($c['most'] ?? -1) !== pcAdMost($ad)) fail('The amounts changed since you looked. Look again and confirm.', 409);
             if (($e = pcAdStart($ad, $A, $ME, $said)) !== null) fail($e, 409);
+            return $ad;
+        });
+        out(['ok' => true, 'ad' => pcAdView($ad)]);
+    }
+    if ($action === 'adsplit') {   /* 16 Dec 2026: Start split (ads.php pcAdSplitStart): Facebook only + Instagram only, half each; Matthew only */
+        $ad = $withAd(function (&$ad) use ($body, $ME, $said) {
+            $c = (array) ($body['confirm'] ?? []); [$f, $i] = pcAdSplitShares((int) $ad['daily']);
+            if ((int) ($c['fb'] ?? -1) !== $f || (int) ($c['ig'] ?? -1) !== $i) fail('The amounts changed since you looked. Look again and confirm.', 409);
+            if (empty($body['learning'])) fail('Confirm that changing the placements restarts Meta\'s learning on this ad.', 409);
+            if (($e = pcAdSplitStart($ad, $ME, $said)) !== null) fail($e, 409);
             return $ad;
         });
         out(['ok' => true, 'ad' => pcAdView($ad)]);
@@ -429,6 +439,7 @@ function applyFields(array &$p, array $b, array $S, bool $new = false): ?string 
         }
         $p['nl'] = pcNlFields($b, (array) ($p['nl'] ?? []));
         if (($p['nl']['mode'] ?? '') === 'html' && !pcNlHtmlOk((string) ($p['client'] ?? ''))) return 'This calendar\'s newsletter sender does not take pasted HTML. Use Write it here.';
+        if (!pcNlListOk((string) ($p['client'] ?? ''), (string) ($p['nl']['list'] ?? 'everyone'))) return 'This calendar\'s newsletter sender does not have that list.';
         [$p['nl']['body']] = pcNlRewrite((string) $p['nl']['body'], (string) ($p['nl']['mode'] ?? ''));   /* pictures already in the library get our address (16 Dec 2026) */
         if (array_key_exists('note', $b)) $p['note'] = pcText($b['note'], 1000);
         return null;

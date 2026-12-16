@@ -614,7 +614,9 @@ main{padding-bottom:96px}
     h += '<label class="f" for="nbody">' + (isHtml ? 'The newsletter\'s HTML <small>(paste the whole email page; scripts, forms and outside files are removed when it is sent; the unsubscribe footer and Peak\'s address are added by the sender)</small>' : 'The newsletter') + '</label><textarea id="nbody" style="min-height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px" spellcheck="' + !isHtml + '"' + dis + '>' + esc(nl.body || '') + '</textarea>';
     if (!isHtml) h += '<p class="empty">Formatting: # headline (once, at the top), ## a section, ## ! the ' + (htmlOk ? '' : 'green ') + 'call-to-action band, a blank line between paragraphs, lines starting "- " for a list, [words](https://link), **bold**, and an image on its own line as ![what it shows](https://image-address)' + (htmlOk ? '' : ' (the first is the photo under the header)') + '. Pictures: Add pictures below, then Insert.</p>';
     h += '</div><div class="box" id="nlpics"></div><div class="box">';
-    h += '<label class="f">Goes to</label><p class="empty" style="margin:4px 0 0" id="nllist">' + esc((c.nl && c.nl.list) || (nl.list === 'everyone' ? 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed.' : (nl.list || ''))) + '</p>';
+    var nlLists = (c.nl && c.nl.lists) || {}, nlCur = nl.list || 'everyone';   /* 16 Dec 2026: a saved audience (Likely league players); the sender offers it once Matthew picks its tiers */
+    if (Object.keys(nlLists).length) h += '<label class="f" for="nllistsel">Goes to</label><select id="nllistsel"' + dis + '><option value="everyone"' + (nlCur === 'everyone' ? ' selected' : '') + '>Everyone on the newsletter list</option>' + Object.keys(nlLists).map(function (k) { return '<option value="' + esc(k) + '"' + (nlCur === k ? ' selected' : '') + '>' + esc(String(nlLists[k]).split(' (')[0]) + '</option>'; }).join('') + '</select>';
+    h += '<label class="f"' + (Object.keys(nlLists).length ? ' hidden' : '') + '>Goes to</label><p class="empty" style="margin:4px 0 0" id="nllist">' + esc((nlLists[nlCur]) || (c.nl && c.nl.list) || (nl.list === 'everyone' ? 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed.' : (nl.list || ''))) + '</p>';
     h += '<label class="f" for="fnote">Note <small>(only here; never sent)</small></label><textarea id="fnote" style="min-height:60px"' + dis + '>' + esc(p.note || '') + '</textarea></div>';
     if (admin && ['draft', 'approved', 'changes', 'failed'].indexOf(P.status) >= 0) h += '<div class="box"><h3>Request changes</h3><textarea id="rq" placeholder="What should change in the newsletter?" style="min-height:80px"></textarea>'
       + '<div class="acts"><button class="btn small" id="rqgo">Send request</button></div><p class="empty">It cannot be approved until the change comes back.</p></div>';
@@ -718,10 +720,11 @@ main{padding-bottom:96px}
       if (!r.ok) { el.innerHTML = '<div class="bad">' + esc(r.error || 'The preview did not come back.') + '</div>'; return; }
       el.innerHTML = '<div class="nlinbox"><small>From ' + esc(r.fromName || '') + (r.from ? ' &lt;' + esc(r.from) + '&gt;' : '') + (r.replyTo ? ' &middot; replies to ' + esc(r.replyTo) : '') + '</small><b>' + esc(r.subject || '') + '</b><small>' + esc(r.pre || '') + '</small></div>'
         + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + (r.left ? esc(Object.keys(r.left).map(function (k) { return r.left[k] + ' ' + k; }).join(', ') || 'nobody') + ' left out' : esc(String(r.unsubs || 0)) + ' unsubscribed are left out') + '; the list is read again when it sends).' + (r.always && r.always.listed ? ' Includes ' + r.always.added + ' from the always-include list (staff and named people)' + (r.always.already ? '; ' + r.always.already + ' already on the list' : '') + (r.always.held ? '; ' + r.always.held + ' held off: unsubscribed, bounced or complained' : '') + '.' : '') + (r.mail || r.ready === false ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
+      if (r.listReady === false) el.insertAdjacentHTML('beforeend', '<div class="bad"><b>This list is not ready:</b> Matthew has not picked which tiers of it to use, so it cannot be approved or sent. Pick Everyone, or ask Matthew.</div>');
       if (r.ready === false) el.insertAdjacentHTML('beforeend', '<div class="bad"><b>The sender is off, so nothing can be approved or sent yet.</b><ul>' + (r.blockers || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>');
       if (r.notes && r.notes.length) el.insertAdjacentHTML('beforeend', '<p class="empty" style="margin:0 0 8px">Left out of the email for safety: ' + esc(r.notes.join('; ')) + '.</p>');
       var fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.title = 'The newsletter as it arrives'; fr.srcdoc = r.html; el.appendChild(fr);
-      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint && r.ready !== false) { ap.disabled = false; ap.textContent = P.sendNow && !P.at ? 'Approving sends now to ' + Number(r.recipients || 0).toLocaleString('en-US') + ' people' : 'Approve for ' + when(P.at);
+      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint && r.ready !== false && r.listReady !== false) { ap.disabled = false; ap.textContent = P.sendNow && !P.at ? 'Approving sends now to ' + Number(r.recipients || 0).toLocaleString('en-US') + ' people' : 'Approve for ' + when(P.at);
         if (r.from && ap.nextElementSibling && !ap.nextElementSibling.querySelector('.nlfrom')) ap.nextElementSibling.insertAdjacentHTML('beforeend', '<span class="nlfrom" style="display:block;margin-top:4px">From ' + esc(r.fromName || '') + ' &lt;' + esc(r.from) + '&gt;' + (r.replyTo ? ', replies go to ' + esc(r.replyTo) : '') + '.</span>'); }
     };
     if (NLPV && NLPV.id === id && NLPV.r.ok && NLPV.r.fingerprint === fp) { show(NLPV.r); return; }
@@ -731,7 +734,7 @@ main{padding-bottom:96px}
   function mark() { dirty = true; $('savebar').hidden = false; if ($('approve')) { $('approve').disabled = true; $('approve').textContent = 'Save first, then approve'; } drawPreview(); }
   function readFields() {
     if (!canEdit(P)) return;
-    if (isNl(P)) { W._date = $('fdate').value; W._time = $('ftime').value; W.nl = Object.assign({}, W.nl, { subject: $('nsub').value, pre: $('npre').value, body: $('nbody').value }); W.note = $('fnote').value; if (NLLIB) { clearTimeout(nlPics.t); nlPics.t = setTimeout(function () { nlPics(false); }, 500); } return; }
+    if (isNl(P)) { W._date = $('fdate').value; W._time = $('ftime').value; W.nl = Object.assign({}, W.nl, { subject: $('nsub').value, pre: $('npre').value, body: $('nbody').value }); if ($('nllistsel')) W.nl.list = $('nllistsel').value; W.note = $('fnote').value; if (NLLIB) { clearTimeout(nlPics.t); nlPics.t = setTimeout(function () { nlPics(false); }, 500); } return; }
     var d = $('fdate').value, t = $('ftime').value;
     W.fb = $('ffb').value; W.ig = $('fig').value; W.note = $('fnote').value; if ($('fli')) W.li = $('fli').value; if ($('flic')) W.li_comment = $('flic').value;
     W._date = d; W._time = t;
@@ -754,6 +757,7 @@ main{padding-bottom:96px}
     $('back').onclick = closeSheet;
     s.querySelectorAll('[data-nlgo]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var id = a.getAttribute('data-nlgo'); if (id === P.id) return; if (dirty && !confirm('Leave without saving your changes?')) return; dirty = false; openPost(id); }; });   /* the Newsletter tab's list */
     toolsWire();   /* Keep on its date, Skip this day, Remove (2026-12-12) */
+    if ($('nllistsel')) $('nllistsel').onchange = function () { readFields(); mark(); };
     s.querySelectorAll('input,textarea').forEach(function (el) { if (el.id === 'rq' || el.id === 'pkeep' || el.type === 'file') return; el.addEventListener('input', function () { readFields(); igCount(); mark(); }); });
     s.querySelectorAll('[data-type]').forEach(function (b) { b.onclick = function () { readFields(); W.type = b.getAttribute('data-type'); if (W.type === 'single' && W.images.length > 1) W.images = W.images.slice(0, 1); dirty = true; drawPost(); }; });
     s.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { readFields(); var t = b.getAttribute('data-t'), i = W.targets.indexOf(t); if (i >= 0) W.targets.splice(i, 1); else W.targets.push(t); dirty = true; drawPost(); }; });
@@ -883,7 +887,7 @@ main{padding-bottom:96px}
   }
   function body() {
     readFields();
-    if (isNl(P)) return { id: P.id, subject: W.nl.subject, pre: W.nl.pre, body: W.nl.body, mode: W.nl.mode === 'html' ? 'html' : 'markup', note: W.note, date: $('fdate').value, time: $('ftime').value };
+    if (isNl(P)) return { id: P.id, subject: W.nl.subject, pre: W.nl.pre, body: W.nl.body, mode: W.nl.mode === 'html' ? 'html' : 'markup', list: W.nl.list || 'everyone', note: W.note, date: $('fdate').value, time: $('ftime').value };
     return { id: P.id, type: W.type, targets: W.targets, fb: W.fb, ig: W.ig, li: W.li || '', li_comment: W.li_comment || '', album: W.album, note: W.note, date: $('fdate').value, time: $('ftime').value,
       images: W.images.map(function (im) { return { file: im.file || im.url, caption: im.caption || '' }; }) };
   }

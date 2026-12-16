@@ -44,7 +44,8 @@ function oaPnlSentRows(string $iid): array { $o = []; foreach (@file(oaPnlSentLo
 function oaPnlClean(array $in): array {
     $mode = ($in['mode'] ?? '') === 'html' ? 'html' : 'markup';
     $c = fn($v, $n) => mb_substr(trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace(["\r\n", "\r"], "\n", (string) $v))), 0, $n);
-    return ['subject' => $c($in['subject'] ?? '', 150), 'pre' => $c($in['pre'] ?? '', 200), 'body' => $c($in['body'] ?? '', $mode === 'html' ? OA_PNL_HTML_MAX : OA_PNL_MARKUP_MAX), 'mode' => $mode];
+    $list = (string) ($in['list'] ?? ''); $list = isset(OA_PNL_AUDS[$list]) ? $list : 'everyone';   /* 16 Dec 2026: who it goes to (oaPnlLists) */
+    return ['subject' => $c($in['subject'] ?? '', 150), 'pre' => $c($in['pre'] ?? '', 200), 'body' => $c($in['body'] ?? '', $mode === 'html' ? OA_PNL_HTML_MAX : OA_PNL_MARKUP_MAX), 'mode' => $mode, 'list' => $list];
 }
 
 /* ================================================================ pasted HTML, made safe for email */
@@ -206,11 +207,16 @@ function oaPnlAlways(string $ws): array {
 }
 /** Matthew's rule (2 Dec 2026): newsletters are promotional, so everyone opted in to marketing email, less every unsubscribe and suppression;
  *  plus the always-include list. With $ids: ids (everyone), extra (person records for list people who are not in the facts) and held (name => why). */
-function oaPnlAudience(array $W, bool $ids = false): array {
+function oaPnlAudience(array $W, bool $ids = false, string $list = 'everyone'): array {
     $ws = (string) $W['id']; $F = oaFacts($ws); $a = oaBlastAudience($W, ['who' => 'consent'], $F, true);
+    if ($list !== 'everyone') {   /* a saved audience (oaPnlLists): the same people, kept to the tiers Matthew picked; refused until he picks */
+        $set = oaPnlAudSet($ws, $list); if ($set === null) { $a['ids'] = []; $a['count'] = 0; $a['notReady'] = true; }
+        else { $a['ids'] = array_values(array_filter($a['ids'], fn($id) => isset($set[(string) $id]))); $a['count'] = count($a['ids']); }
+        $a['text'] = oaPnlLists($W, false)[$list]['text'] ?? $a['text'];
+    }
     $byId = []; $byH = []; foreach ((array) ($F['people'] ?? []) as $p) { $byId[(string) $p['id']] = $p; $e = strtolower(trim((string) ($p['email'] ?? ''))); if ($e !== '') $byH[oaEmailHash($e)][] = $p; }
     $inH = []; foreach ($a['ids'] as $pid) { $e = strtolower(trim((string) ($byId[$pid]['email'] ?? ''))); if ($e !== '') $inH[oaEmailHash($e)] = 1; }
-    $S = oaSup($ws); $L = oaPnlAlways($ws); $added = 0; $already = 0; $held = []; $extra = []; $seen = [];
+    $S = oaSup($ws); $L = empty($a['notReady']) ? oaPnlAlways($ws) : []; $added = 0; $already = 0; $held = []; $extra = []; $seen = [];
     foreach ($L as $x) {
         $e = strtolower(trim((string) $x['email'])); $h = oaEmailHash($e); if (isset($seen[$h])) continue; $seen[$h] = 1;
         $name = trim((string) ($x['name'] ?? '')) ?: $e;
@@ -228,11 +234,63 @@ function oaPnlAudience(array $W, bool $ids = false): array {
     if ($ids) { $a['extra'] = $extra; $a['held'] = $held; } else unset($a['ids']);
     return $a;
 }
-function oaPnlInfo(array $W): array {
-    $a = oaPnlAudience($W); $bl = oaPnlBlockers($W); $S = $W['sending'];
+/* Saved audiences (16 Dec 2026, Matthew: "yes build the league players audience and show me the count"). ws/<ws>/audiences/<key>.json,
+ * written by `cli.php audience-set` from the cloud computer's CourtReserve store (matthew/clients/peak-pickleball/tools/league-audience.mjs:
+ * CourtReserve member ids per tier, no names or addresses). Nobody gets it until Matthew picks the tiers (`cli.php audience-pick`, his words
+ * kept); until then Posts does not offer it and a handoff with it is refused. The newsletter's own rules still apply on top: marketing
+ * consent, never unsubscribed or suppressed, one email per address, plus the always-include list. 'everyone' stays the default. */
+const OA_PNL_AUDS = ['everyone' => 'Everyone on the newsletter list', 'league' => 'Likely league players'];
+const OA_PNL_TIERS = ['A' => ['A'], 'AB' => ['A', 'B'], 'ABC' => ['A', 'B', 'C']];
+function oaPnlAud(string $ws, string $key): ?array { if ($key === 'everyone' || !isset(OA_PNL_AUDS[$key])) return null; $j = oaJ('ws/' . $ws . '/audiences/' . $key . '.json', null); return is_array($j) ? $j : null; }
+/** the ids (as keys) in the tiers Matthew picked; null when the audience is missing or no tiers are picked */
+function oaPnlAudSet(string $ws, string $key): ?array {
+    $j = oaPnlAud($ws, $key); $pick = (string) ($j['pick']['tiers'] ?? ''); if (!$j || !isset(OA_PNL_TIERS[$pick])) return null;
+    $o = []; foreach (OA_PNL_TIERS[$pick] as $t) foreach ((array) ($j['tiers'][$t] ?? []) as $id) $o[(string) $id] = 1; return $o;
+}
+/** the lists Posts may offer: everyone, and each saved audience whose tiers Matthew picked (with $counts: how many it would reach now) */
+function oaPnlLists(array $W, bool $counts = true): array {
+    $ws = (string) $W['id']; $o = ['everyone' => ['name' => OA_PNL_AUDS['everyone'], 'ready' => true]];
+    foreach (OA_PNL_AUDS as $k => $name) { if ($k === 'everyone') continue; $j = oaPnlAud($ws, $k); if (!$j) continue;
+        $pick = (string) ($j['pick']['tiers'] ?? ''); $ok = isset(OA_PNL_TIERS[$pick]);
+        $o[$k] = ['name' => $name . ($ok ? ' (tier ' . implode('+', OA_PNL_TIERS[$pick]) . ')' : ''), 'ready' => $ok, 'tiers' => $ok ? $pick : '', 'day' => (string) ($j['day'] ?? ''),
+            'text' => $name . ($ok ? ', tier ' . implode(' + ', OA_PNL_TIERS[$pick]) . ': ' . implode(' ', array_map(fn($t) => $t . ': ' . (string) ($j['defs'][$t] ?? ''), OA_PNL_TIERS[$pick])) : '') . ' (CourtReserve, ' . (string) ($j['day'] ?? '') . '). Only people opted in to marketing email; never anyone unsubscribed or on the do-not-contact list.'];
+    }
+    if ($counts) foreach ($o as $k => &$x) if ($x['ready']) $x['count'] = (int) oaPnlAudience($W, false, $k)['count']; unset($x);
+    return $o;
+}
+/** the counts for the report: each tier and the running totals, before and after the newsletter's rules */
+function oaPnlAudCounts(array $W, string $key): array {
+    $ws = (string) $W['id']; $j = oaPnlAud($ws, $key); if (!$j) return ['error' => 'no such audience'];
+    $all = oaBlastAudience($W, ['who' => 'consent'], null, true); $in = array_flip($all['ids']);
+    $o = ['newsletter' => (int) $all['count'], 'day' => (string) ($j['day'] ?? ''), 'pick' => $j['pick'] ?? null, 'tiers' => [], 'cumulative' => []]; $cum = [];
+    foreach (['A', 'B', 'C'] as $t) { $ids = array_map('strval', (array) ($j['tiers'][$t] ?? [])); $ok = count(array_filter($ids, fn($id) => isset($in[$id])));
+        $o['tiers'][$t] = ['found' => count($ids), 'onNewsletterList' => $ok]; foreach ($ids as $id) if (isset($in[$id])) $cum[$id] = 1; $o['cumulative'][implode('+', str_split(substr('ABC', 0, strpos('ABC', $t) + 1)))] = count($cum); }
+    return $o;
+}
+function oaPnlAudSave(string $ws, string $key, array $doc, string $by): array {
+    if (!isset(OA_PNL_AUDS[$key]) || $key === 'everyone') return ['ok' => false, 'error' => 'unknown audience'];
+    $t = []; foreach (['A', 'B', 'C'] as $k) { $t[$k] = []; foreach ((array) ($doc['tiers'][$k] ?? []) as $id) if (preg_match('/^(cr-)?\d{1,12}$/D', (string) $id)) $t[$k][] = (string) $id; $t[$k] = array_values(array_unique($t[$k])); }
+    if (!$t['A'] && !$t['B'] && !$t['C']) return ['ok' => false, 'error' => 'no ids in the audience'];
+    $old = oaPnlAud($ws, $key) ?? [];
+    $new = ['name' => OA_PNL_AUDS[$key], 'day' => (string) ($doc['day'] ?? ''), 'at' => obNow(), 'by' => $by, 'defs' => array_map(fn($x) => mb_substr((string) $x, 0, 600), (array) ($doc['defs'] ?? [])), 'tiers' => $t, 'pick' => $old['pick'] ?? null];
+    $d = oaData() . '/ws/' . $ws . '/audiences'; if (!is_dir($d)) @mkdir($d, 0700, true);
+    oaW('ws/' . $ws . '/audiences/' . $key . '.json', $new); oaLog($ws, ['by' => $by, 'what' => 'audience "' . OA_PNL_AUDS[$key] . '" saved: A ' . count($t['A']) . ', B ' . count($t['B']) . ', C ' . count($t['C']) . ' (ids only)']);
+    return ['ok' => true, 'counts' => ['A' => count($t['A']), 'B' => count($t['B']), 'C' => count($t['C'])]];
+}
+/** Matthew picks the tiers (his words kept); 'off' takes the pick away (the audience is then not offered) */
+function oaPnlAudPick(string $ws, string $key, string $tiers, string $why): array {
+    $j = oaPnlAud($ws, $key); if (!$j) return ['ok' => false, 'error' => 'no such audience'];
+    if ($tiers === 'off') $j['pick'] = null;
+    else { if (!isset(OA_PNL_TIERS[$tiers])) return ['ok' => false, 'error' => 'tiers must be A, AB or ABC']; if (trim($why) === '') return ['ok' => false, 'error' => 'say who picked it and his words']; $j['pick'] = ['tiers' => $tiers, 'why' => mb_substr(trim($why), 0, 300), 'at' => obNow()]; }
+    oaW('ws/' . $ws . '/audiences/' . $key . '.json', $j); oaLog($ws, ['by' => 'command line', 'what' => 'audience "' . OA_PNL_AUDS[$key] . '": ' . ($tiers === 'off' ? 'tiers taken away' : 'tiers ' . $tiers . ' (' . trim($why) . ')')]);
+    return ['ok' => true];
+}
+function oaPnlInfo(array $W, string $list = 'everyone'): array {
+    $a = oaPnlAudience($W, false, $list); $bl = oaPnlBlockers($W); $S = $W['sending'];
     return ['recipients' => (int) $a['count'], 'unsubs' => array_sum($a['out']), 'left' => $a['out'], 'always' => $a['always'], 'audience' => $a['text'] . ($a['always']['listed'] ? ' Plus the always-include list (staff and named people), unless unsubscribed or suppressed.' : ''), 'factsAt' => (int) $a['factsAt'],
         'address' => trim((string) $W['address']), 'mail' => !$bl, 'ready' => !$bl, 'blockers' => $bl,
-        'from' => trim((string) $S['fromEmail']), 'fromName' => (string) ($S['fromName'] !== '' ? $S['fromName'] : oaPublicName($W)), 'replyTo' => trim((string) $S['replyTo']), 'html' => true];
+        'from' => trim((string) $S['fromEmail']), 'fromName' => (string) ($S['fromName'] !== '' ? $S['fromName'] : oaPublicName($W)), 'replyTo' => trim((string) $S['replyTo']), 'html' => true,
+        'list' => $list, 'listReady' => empty($a['notReady']), 'lists' => oaPnlLists($W)];
 }
 
 /** null when Posts still stands behind this issue going out now; else the reason it is held (read again before every run) */
@@ -249,6 +307,7 @@ function oaPnlCheck(array $is): ?string {
     if ((int) ($p['at'] ?? 0) !== (int) ($ap['for'] ?? -1)) return 'its time changed in Posts';
     $c = oaPnlClean((array) ($p['nl'] ?? []));
     foreach (['subject', 'pre', 'body', 'mode'] as $k) if ($c[$k] !== (string) ($is[$k] ?? '')) return 'its words changed in Posts';
+    if ($c['list'] !== (string) ($is['list'] ?? 'everyone')) return 'who it goes to changed in Posts';
     return null;
 }
 
@@ -262,7 +321,7 @@ function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
         if ($bl = oaPnlBlockers($W)) { $is['held'] = ['why' => $bl[0], 'at' => obNow()]; oaPnlSave($is); return $out + ['skipped' => 'held: ' . $bl[0]]; }
         unset($is['held']);
         $done = []; foreach (oaPnlSentRows($iid) as $r) $done[(string) $r['p']] = true;
-        $now = oaPnlAudience($W, true); $okNow = array_flip($now['ids']);   /* consent and suppression read again at every run */
+        $now = oaPnlAudience($W, true, (string) ($is['list'] ?? 'everyone')); $okNow = array_flip($now['ids']);   /* consent and suppression read again at every run */
         $F = $now['extra']; foreach ((array) (oaFacts((string) $W['id'])['people'] ?? []) as $p) $F[(string) $p['id']] = $p;
         $t0 = microtime(true); $a = oaPnlAuto((string) $is['post']); $over = false;
         foreach ((array) $is['sent']['queue'] as $pid) {
@@ -340,10 +399,10 @@ function oaPnlSwitch(array $W, bool $on, string $who): array {
 function oaPostsNl(string $op, array $in): array {
     if (!oaReady()) return ['ok' => false, 'error' => 'Outbox automations are not set up on this server.'];
     $W = oaWs(OA_PNL_WS); if (!$W) return ['ok' => false, 'error' => 'The Peak workspace is missing in Outbox.'];
-    if ($op === 'info') return ['ok' => true] + oaPnlInfo($W);
+    if ($op === 'info') return ['ok' => true] + oaPnlInfo($W, oaPnlClean($in)['list']);
     if ($op === 'preview') {
         $is = oaPnlClean($in); $m = oaPnlMessage($W, $is, ['id' => 'preview', 'email' => 'you@example.com', 'first_name' => '']);
-        return ['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'notes' => $m['notes'], 'bytes' => strlen($m['html'])] + oaPnlInfo($W);
+        return ['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'notes' => $m['notes'], 'bytes' => strlen($m['html'])] + oaPnlInfo($W, $is['list']);
     }
     $post = (string) ($in['post'] ?? ''); if (!preg_match('/^p[0-9a-f]{10}$/D', $post)) return ['ok' => false, 'error' => 'No such post.'];
     $iid = 'n' . substr($post, 1);
@@ -363,10 +422,12 @@ function oaPostsNl(string $op, array $in): array {
     $x = oaPnlIssue($iid); $was = 'new';
     if ($x && is_array($x['sent'] ?? null)) {
         /* once only: an issue that started sending keeps its words and its list; approved again with the same words it goes on to those not reached */
+        if ((string) ($x['list'] ?? 'everyone') !== $cand['list']) return ['ok' => false, 'error' => 'This newsletter already started going out to another list, so it cannot change now. Make a new newsletter in Posts.'];
         foreach (['subject', 'pre', 'body', 'mode'] as $k) if ((string) ($x[$k] ?? '') !== $cand[$k]) return ['ok' => false, 'error' => 'This newsletter already started going out with other words, so it cannot change now. Make a new newsletter in Posts.'];
         $x['approved'] = $cand['approved']; unset($x['held']); $was = 'sending'; $is = $x;
     } else {
-        $aud = oaPnlAudience($W, true);
+        $aud = oaPnlAudience($W, true, $cand['list']);
+        if (!empty($aud['notReady'])) return ['ok' => false, 'error' => 'The audience "' . (OA_PNL_AUDS[$cand['list']] ?? $cand['list']) . '" is not ready: Matthew has not picked its tiers. Nothing was sent.'];
         $is = $cand + ['by' => 'Posts', 'at' => obNow(), 'sent' => ['start' => obNow(), 'queue' => $aud['ids'], 'n' => 0, 'ok' => 0, 'bad' => 0, 'done' => false]];
     }
     if (!oaPnlSave($is)) return ['ok' => false, 'error' => 'Could not keep the newsletter in Outbox. Nothing was sent.'];

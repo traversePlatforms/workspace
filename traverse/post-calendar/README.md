@@ -150,6 +150,23 @@ schedule like for peak for exmaple tournaments events etc." Code: lib.php (`pcRe
 - Tests: pc-test "remove, keep on its date, skip this day" (+ the viewer and drafter lists), pc-ui (Keep, Skip preview and go, Undo,
   Remove with its question, Bring back).
 
+### The Facebook / Instagram split (16 Dec 2026)
+
+Matthew, 16 Dec: "i want them split between facebook and instagram 5$ is a low amount so its a bit silly but it is what it is." Meta was
+sending about 95% of each $5 ad to Facebook. `ads.php` pcAdSplit*:
+- **Prepare** (`PC_INSTANCE=peak php runner.php adsplit <ad id> prepare`; nothing spends, the live ad set is untouched): reads the ad's live
+  ad set back from Meta and makes, PAUSED, an Instagram-only copy in the same campaign (same targeting, goal, billing, end; positions feed,
+  stories, reels; half the daily budget) with its own ad and creative (same video and words; the link's utm_source says instagram).
+- **Start split** (the ad's page, box "Facebook and Instagram"; Matthew's own sign-in only, action `adsplit`, never the command line): the
+  existing ad set goes to Facebook only (feed, stories, reels) at the other half, then the Instagram ad and ad set go on. A refusal at any
+  step puts everything back (old targeting and budget, the Instagram pair paused) and shows the error. The confirm says that changing the
+  placements restarts Meta's learning on the existing ad set and needs a tick for it.
+- After: Pause also pauses the Instagram ad set; Start again starts it; a budget change is halved between the two (each at least $1).
+- Results: Meta's insights by `publisher_platform` (impressions, clicks, link clicks, spend), Facebook and Instagram side by side, on every
+  sync. Meta's minimum for these ad sets (impressions billing, landing page views) is $1.00 a day (account `minimum_budgets`, and a
+  validate-only check on 16 Dec: $2.50 and $1.00 accepted, $0.50 "Budget Is Too Low").
+- Tests: ads-test "the Facebook / Instagram split", ads-ui-test (the table, the confirm, the approver has no Start split).
+
 ## Newsletters (12 Dec 2026)
 
 Matthew, 12 Dec: "can we move news letters to the post calendar instead of in the sixfold app. All newletters should be into the post
@@ -195,6 +212,10 @@ needs to go off line for that." And: "let cammie approve peak newsletters hersel
   `posts-nl.php` and calls `oaPostsNl(op, input)` (same four questions as Sixfold: info, preview, handoff, status). Why: one Peak audience, one
   suppression list, one unsubscribe (Outbox's `u.php`), the same sender gates as the automations. See the Outbox README, "Peak newsletters
   from Posts".
+- **Saved audiences (16 Dec 2026, Matthew: "yes build the league players audience and show me the count"):** the newsletter's "Goes to"
+  offers Everyone (the default) or "Likely league players" (`instances.php` peak `'lists'`, `nl.list`, part of the approval fingerprint).
+  Outbox keeps the audience and refuses it until Matthew picks its tiers (see the Outbox README); the page then says "not ready" and
+  Approve stays off.
 - **Who it goes to (Matthew, 2 Dec: newsletters are promotional):** the workspace's people (the CourtReserve roster: opted in to marketing
   email), less anyone unsubscribed at CourtReserve, on the suppression list (Patch opt-outs, CourtReserve flags, our unsubscribes, SES bounces
   and complaints), staff/test tags, no address; one email per address (`oaBlastAudience` who=consent). Sponsor/expo desk leads and Claire's

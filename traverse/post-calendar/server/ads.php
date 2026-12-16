@@ -242,6 +242,7 @@ function pcAdSync(array &$ad): void {
         $ad['results'] = ['spend' => (float) ($r['spend'] ?? 0), 'impressions' => (int) ($r['impressions'] ?? 0), 'reach' => (int) ($r['reach'] ?? 0), 'clicks' => (int) ($r['clicks'] ?? 0),
             'ctr' => (float) ($r['ctr'] ?? 0), 'cpc' => (float) ($r['cpc'] ?? 0), 'linkClicks' => (int) ($r['inline_link_clicks'] ?? 0), 'cplc' => (float) ($r['cost_per_inline_link_click'] ?? 0), 'lpv' => $act('landing_page_view'), 'at' => pcNow()];
     }
+    pcAdSyncPlaces($ad);   /* Facebook and Instagram side by side (16 Dec 2026) */
     $ad['synced'] = pcNow();
 }
 /** Start (or start again after a pause): Matthew's own sign-in only, checked in api/cal.php; never from the command line */
@@ -253,13 +254,15 @@ function pcAdStart(array &$ad, array $A, string $by, string $said): ?string {
     if (($e = pcAdCapCheck($A, $ad)) !== null) return $e;
     $M = $ad['meta'];
     if ((string) $ad['start'] < pcAdToday() || empty($ad['ranFrom'])) {   /* make sure Meta's run matches the dates shown */
-        $r = pcAdG('POST', $M['adset'], ['end_time' => pcAdIso((string) $ad['end'], '23:59:00'), 'daily_budget' => (string) (int) $ad['daily']]);
+        $r = pcAdG('POST', $M['adset'], ['end_time' => pcAdIso((string) $ad['end'], '23:59:00'), 'daily_budget' => (string) (pcAdSplitOn($ad) ? pcAdSplitShares((int) $ad['daily'])[0] : (int) $ad['daily'])]);   /* split: Facebook's half */
         if (pcErr($r) !== '') return 'Meta refused: ' . pcAdErr($r);
     }
     $r = pcAdG('POST', $M['ad'], ['status' => 'ACTIVE']); if (pcErr($r) !== '') return 'Meta refused the ad: ' . pcAdErr($r);   /* the ad first: it waits for Meta's review inside the paused campaign */
     $r = pcAdG('POST', $M['adset'], ['status' => 'ACTIVE']); if (pcErr($r) !== '') { pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the ad set: ' . pcAdErr($r); }
+    $igSet = pcAdSplitOn($ad) ? (string) $ad['split']['ig']['adset'] : '';   /* split: the Instagram ad set (Pause stopped it too) */
+    if ($igSet !== '') { $r = pcAdG('POST', $igSet, ['status' => 'ACTIVE']); if (pcErr($r) !== '') { pcAdG('POST', $M['adset'], ['status' => 'PAUSED']); pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the Instagram ad set: ' . pcAdErr($r); } }
     $r = pcAdG('POST', $M['campaign'], ['status' => 'ACTIVE']);
-    if (pcErr($r) !== '') { pcAdG('POST', $M['adset'], ['status' => 'PAUSED']); pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the campaign: ' . pcAdErr($r) . ' Nothing was started.'; }
+    if (pcErr($r) !== '') { if ($igSet !== '') pcAdG('POST', $igSet, ['status' => 'PAUSED']); pcAdG('POST', $M['adset'], ['status' => 'PAUSED']); pcAdG('POST', $M['ad'], ['status' => 'PAUSED']); return 'Meta refused the campaign: ' . pcAdErr($r) . ' Nothing was started.'; }
     $was = $ad['state']; $ad['state'] = 'active'; $ad['ranFrom'] = max((string) $ad['start'], pcAdToday()); $ad['started'] = ['by' => $by, 'at' => pcNow(), 'said' => $said];
     pcAdLog($ad, $by, ($was === 'paused' ? 'Started again' : 'Started') . ': ' . pcMoney((int) $ad['daily']) . ' a day, ' . pcAdDays($ad) . ' days (' . $ad['start'] . ' to ' . $ad['end'] . '), at most ' . pcMoney(pcAdMost($ad)), $said !== '' ? ['said' => $said] : []);
     return null;
@@ -268,6 +271,7 @@ function pcAdStart(array &$ad, array $A, string $by, string $said): ?string {
 function pcAdPause(array &$ad, string $by): ?string {
     if (empty($ad['meta']['campaign'])) return 'This ad is not in Meta yet.';
     $r1 = pcAdG('POST', $ad['meta']['campaign'], ['status' => 'PAUSED']); $r2 = pcAdG('POST', $ad['meta']['adset'], ['status' => 'PAUSED']);
+    if (pcAdSplitOn($ad)) pcAdG('POST', (string) $ad['split']['ig']['adset'], ['status' => 'PAUSED']);   /* split: the Instagram half stops too */
     if (pcErr($r1) !== '' && pcErr($r2) !== '') return 'Meta refused: ' . pcAdErr($r1);
     if ($ad['state'] === 'active') $ad['state'] = 'paused';
     pcAdLog($ad, $by, 'Paused' . (pcErr($r1) !== '' ? ' (the ad set; Meta refused the campaign: ' . pcAdErr($r1) . ')' : ''));
@@ -281,10 +285,123 @@ function pcAdBudget(array &$ad, array $A, int $daily, string $end, string $by, s
     if (pcAdDaysBetween((string) $ad['start'], $end) > PC_AD_DAYS_MAX) return 'An ad here runs at most ' . PC_AD_DAYS_MAX . ' days.';
     $new = ['daily' => $daily, 'end' => $end] + $ad;
     if ($ad['state'] === 'active' && ($e = pcAdCapCheck($A, $new)) !== null) return $e;
-    if (!empty($ad['meta']['adset'])) { $r = pcAdG('POST', $ad['meta']['adset'], ['daily_budget' => (string) $daily, 'end_time' => pcAdIso($end, '23:59:00')]); if (pcErr($r) !== '') return 'Meta refused: ' . pcAdErr($r); }
+    $on = pcAdSplitOn($ad); $igSet = (string) ($ad['split']['ig']['adset'] ?? ''); [$fbC, $igC] = pcAdSplitShares($daily);
+    if ($igSet !== '' && $igC < 100) return 'Split between Facebook and Instagram, each half must be at least $1 a day: at least $2 a day in all.';
+    if (!empty($ad['meta']['adset'])) { $r = pcAdG('POST', $ad['meta']['adset'], ['daily_budget' => (string) ($on ? $fbC : $daily), 'end_time' => pcAdIso($end, '23:59:00')]); if (pcErr($r) !== '') return 'Meta refused: ' . pcAdErr($r); }
+    if ($igSet !== '') { $r = pcAdG('POST', $igSet, ['daily_budget' => (string) $igC, 'end_time' => pcAdIso($end, '23:59:00')]); if (pcErr($r) !== '') return 'Meta refused the Instagram half: ' . pcAdErr($r) . ($on ? ' (Facebook\'s half was changed)' : ''); }   /* split: halves; ready: the paused Instagram half follows */
     $old = pcMoney((int) $ad['daily']) . '/day to ' . $ad['end']; $ad['daily'] = $daily; $ad['end'] = $end; if ($ad['state'] === 'ended' && $end >= pcAdToday()) $ad['state'] = 'paused';
     pcAdLog($ad, $by, 'Budget changed: ' . $old . ' -> ' . pcMoney($daily) . '/day to ' . $end . ' (at most ' . pcMoney(pcAdMost($ad)) . ' in all)', $said !== '' ? ['said' => $said] : []);
     return null;
+}
+/* ---- the Facebook / Instagram split (16 Dec 2026, Matthew: "i want them split between facebook and instagram 5$ is a low amount so its a bit
+ * silly but it is what it is"). Meta was sending about 95% of a $5 ad to Facebook. The split keeps the ad's daily total and halves it:
+ *   1. Make the Instagram ad set (pcAdSplitPrepare, the command line may do this: nothing spends): a copy of the ad's live ad set, read back
+ *      from Meta (targeting, goal, billing, end), placed on Instagram only (feed, stories, reels), half the budget, in the same campaign, with
+ *      its own ad and creative (the same video, words and button; the link's utm_source says instagram). Made PAUSED, ad and ad set.
+ *   2. Start split (pcAdSplitStart, Matthew's own sign-in only, never the command line): the existing ad set goes to Facebook only (feed,
+ *      stories, reels) at the other half, then the Instagram ad and ad set are switched on. If any of it is refused, what was changed is put back
+ *      (the old targeting and budget, the Instagram pair paused) and the error shown. Changing the placements restarts Meta's learning on the
+ *      existing ad set; the page says so before he taps.
+ * Results: Meta's numbers broken down by platform (insights, breakdowns=publisher_platform) side by side, before and after the split.
+ * Pause stops the campaign, so both halves stop; Start again starts it. A budget change after the split halves the new daily total. ---- */
+const PC_AD_SPLIT_FIELDS = 'name,status,daily_budget,optimization_goal,billing_event,bid_strategy,destination_type,end_time,targeting,campaign_id';
+/** [Facebook's cents, Instagram's cents] of a daily total */
+function pcAdSplitShares(int $daily): array { $ig = intdiv($daily, 2); return [$daily - $ig, $ig]; }
+function pcAdSplitOn(array $ad): bool { return ($ad['split']['state'] ?? '') === 'on'; }
+/** a live ad set's targeting, placed on one platform only ('facebook' or 'instagram'), positions as every Peak ad has them */
+function pcAdSplitTargeting(array $t, string $only): array {
+    unset($t['facebook_positions'], $t['instagram_positions'], $t['messenger_positions'], $t['audience_network_positions'], $t['device_platforms']);
+    if (isset($t['geo_locations']['cities'])) $t['geo_locations']['cities'] = array_map(fn($c) => ['key' => (string) $c['key'], 'radius' => (int) $c['radius'], 'distance_unit' => (string) ($c['distance_unit'] ?? 'mile')], (array) $t['geo_locations']['cities']);
+    $t['publisher_platforms'] = [$only];
+    if ($only === 'facebook') $t['facebook_positions'] = ['feed', 'story', 'facebook_reels']; else $t['instagram_positions'] = ['stream', 'story', 'reels'];
+    return $t;
+}
+/** the link with utm_source set to $src (only when the link carries utm tags) */
+function pcAdUtmSource(string $u, string $src): string {
+    if (stripos($u, 'utm_') === false) return $u;
+    return preg_match('/([?&])utm_source=[^&#]*/i', $u) ? (string) preg_replace('/([?&])utm_source=[^&#]*/i', '${1}utm_source=' . $src, $u) : $u . (strpos($u, '?') === false ? '?' : '&') . 'utm_source=' . $src;
+}
+/** step 1: the Instagram ad set, ad and creative, all PAUSED; each id kept as it comes back (a refusal halfway carries on from there) */
+function pcAdSplitPrepare(array &$ad, string $by): ?string {
+    $M = (array) ($ad['meta'] ?? []); if (empty($M['adset']) || empty($M['creative']) || empty($M['campaign'])) return 'This ad is not in Meta yet.';
+    if (in_array($ad['state'], ['ended', 'failed', 'draft', 'building'], true)) return 'Only an ad in Meta that has not ended can be split (' . $ad['state'] . ').';
+    $S = (array) ($ad['split'] ?? []); if (($S['state'] ?? '') === 'on') return 'This ad is already split.';
+    $act = pcAdAccount(); $ig = (array) ($S['ig'] ?? []);
+    $save = function (string $state) use (&$ad, &$S, &$ig, $by) { $S['ig'] = $ig; $S['state'] = $state; $S['made'] = $S['made'] ?? ['by' => $by, 'at' => pcNow()]; $ad['split'] = $S; };
+    $live = pcAdG('GET', $M['adset'], ['fields' => PC_AD_SPLIT_FIELDS]);
+    if (pcErr($live) !== '' || empty($live['targeting'])) { $save('failed'); return $S['error'] = $ad['split']['error'] = 'Reading the ad set: ' . pcAdErr($live); }
+    if (empty($S['was'])) $S['was'] = ['targeting' => $live['targeting'], 'daily' => (int) ($live['daily_budget'] ?? $ad['daily'])];   /* what Start split changes, kept to put back */
+    [$fbC, $igC] = pcAdSplitShares((int) $ad['daily']);
+    if (empty($ig['creative'])) {
+        $c = pcAdG('GET', $M['creative'], ['fields' => 'object_story_spec']); $spec = (array) ($c['object_story_spec'] ?? []);
+        if (pcErr($c) !== '' || !$spec) { $save('failed'); return $ad['split']['error'] = 'Reading the ad\'s creative: ' . pcAdErr($c); }
+        foreach (['video_data', 'link_data'] as $k) if (isset($spec[$k])) {
+            $d = &$spec[$k];
+            if ($k === 'video_data' && !empty($d['image_hash'])) unset($d['image_url']);
+            unset($d['call_to_action']['value']['link_format']);
+            if (!empty($d['call_to_action']['value']['link'])) $d['call_to_action']['value']['link'] = pcAdUtmSource((string) $d['call_to_action']['value']['link'], 'instagram');
+            if (!empty($d['link'])) $d['link'] = pcAdUtmSource((string) $d['link'], 'instagram');
+            unset($d);
+        }
+        $client = pcState()['clients'][PC_COMPANY] ?? []; if (empty($spec['instagram_user_id']) && !empty($client['ig_id'])) $spec['instagram_user_id'] = (string) $client['ig_id'];
+        $r = pcAdG('POST', $act . '/adcreatives', ['name' => mb_substr($ad['name'] . ' · Instagram (Posts ' . $ad['id'] . ')', 0, 100), 'object_story_spec' => json_encode($spec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'degrees_of_freedom_spec' => json_encode(['creative_features_spec' => array_fill_keys(PC_AD_AI_OFF, ['enroll_status' => 'OPT_OUT'])])]);
+        if (empty($r['id'])) { $save('failed'); return $ad['split']['error'] = 'The Instagram creative: ' . pcAdErr($r); } $ig['creative'] = (string) $r['id'];
+        $ig['link'] = (string) ($spec['video_data']['call_to_action']['value']['link'] ?? $spec['link_data']['link'] ?? '');
+    }
+    if (empty($ig['adset'])) {
+        $r = pcAdG('POST', $act . '/adsets', ['name' => mb_substr((string) ($live['name'] ?? $ad['name']), 0, 70) . ' · Instagram', 'campaign_id' => (string) $live['campaign_id'], 'status' => 'PAUSED',
+            'daily_budget' => (string) $igC, 'billing_event' => (string) ($live['billing_event'] ?? 'IMPRESSIONS'), 'optimization_goal' => (string) ($live['optimization_goal'] ?? PC_AD_GOALS[$ad['goal']][0]),
+            'bid_strategy' => (string) ($live['bid_strategy'] ?? 'LOWEST_COST_WITHOUT_CAP'), 'destination_type' => (string) ($live['destination_type'] ?? 'WEBSITE'),
+            'start_time' => (new DateTime('@' . (pcNow() + 600)))->setTimezone(new DateTimeZone(PC_TZ))->format('Y-m-d\TH:i:sO'), 'end_time' => (string) ($live['end_time'] ?? pcAdIso((string) $ad['end'], '23:59:00')),
+            'targeting' => json_encode(pcAdSplitTargeting((array) $live['targeting'], 'instagram'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+        if (empty($r['id'])) { $save('failed'); return $ad['split']['error'] = 'The Instagram ad set: ' . pcAdErr($r); } $ig['adset'] = (string) $r['id'];
+    }
+    if (empty($ig['ad'])) {
+        $r = pcAdG('POST', $act . '/ads', ['name' => mb_substr($ad['name'], 0, 66) . ' · Instagram', 'adset_id' => $ig['adset'], 'creative' => json_encode(['creative_id' => $ig['creative']]), 'status' => 'PAUSED']);
+        if (empty($r['id'])) { $save('failed'); return $ad['split']['error'] = 'The Instagram ad: ' . pcAdErr($r); } $ig['ad'] = (string) $r['id'];
+    }
+    $S['error'] = ''; $save('ready');
+    pcAdLog($ad, $by, 'Instagram half made in Meta, paused: ' . pcMoney($igC) . ' a day on Instagram only. Nothing changes until Matthew taps Start split.');
+    return null;
+}
+/** step 2: Matthew's own sign-in only. The existing ad set to Facebook only at its half, then the Instagram pair on; all or nothing */
+function pcAdSplitStart(array &$ad, string $by, string $said): ?string {
+    if (pcAdCli()) return 'The split is started only from Matthew\'s own sign-in in the page, never from the command line.';
+    $S = (array) ($ad['split'] ?? []); if (($S['state'] ?? '') !== 'ready' || empty($S['ig']['ad'])) return 'The Instagram half is not ready.';
+    if ($ad['state'] !== 'active') return 'Start split only while the ad is running (it is ' . $ad['state'] . ').';
+    $M = $ad['meta']; $ig = $S['ig']; [$fbC, $igC] = pcAdSplitShares((int) $ad['daily']);
+    $live = pcAdG('GET', $M['adset'], ['fields' => PC_AD_SPLIT_FIELDS]);
+    if (pcErr($live) !== '' || empty($live['targeting'])) return 'Meta did not answer: ' . pcAdErr($live) . ' Nothing was changed.';
+    $was = ['targeting' => $live['targeting'], 'daily' => (int) ($live['daily_budget'] ?? $ad['daily'])];
+    $back = function () use ($M, $ig, $was): string {   /* put everything back: the Instagram pair paused, the old placements and budget */
+        $e = [];
+        foreach ([$ig['ad'], $ig['adset']] as $id) { $r = pcAdG('POST', $id, ['status' => 'PAUSED']); if (pcErr($r) !== '') $e[] = 'pausing ' . $id . ': ' . pcAdErr($r); }
+        $r = pcAdG('POST', $M['adset'], ['targeting' => json_encode($was['targeting'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'daily_budget' => (string) $was['daily']]);
+        if (pcErr($r) !== '') $e[] = 'putting the ad set back: ' . pcAdErr($r);
+        return $e ? ' Putting it back was refused too (' . implode('; ', $e) . '): check it in Ads Manager.' : ' Everything was put back as it was.';
+    };
+    $r = pcAdG('POST', $M['adset'], ['targeting' => json_encode(pcAdSplitTargeting((array) $live['targeting'], 'facebook'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'daily_budget' => (string) $fbC]);
+    if (pcErr($r) !== '') { $more = $back(); pcAdLog($ad, $by, 'Start split refused by Meta (the Facebook half): ' . pcAdErr($r) . $more); return 'Meta refused the Facebook half: ' . pcAdErr($r) . $more; }
+    $r = pcAdG('POST', $ig['ad'], ['status' => 'ACTIVE']);
+    if (pcErr($r) === '') { $r2 = pcAdG('POST', $ig['adset'], ['status' => 'ACTIVE']); if (pcErr($r2) !== '') $r = $r2; }
+    if (pcErr($r) !== '') { $more = $back(); pcAdLog($ad, $by, 'Start split refused by Meta (the Instagram half): ' . pcAdErr($r) . $more); return 'Meta refused the Instagram half: ' . pcAdErr($r) . $more; }
+    $S['state'] = 'on'; $S['was'] = $was; $S['started'] = ['by' => $by, 'at' => pcNow(), 'said' => $said]; $S['fb'] = $fbC; $S['igDaily'] = $igC; $ad['split'] = $S;
+    pcAdLog($ad, $by, 'Split started: Facebook only ' . pcMoney($fbC) . ' a day, Instagram only ' . pcMoney($igC) . ' a day (' . pcMoney((int) $ad['daily']) . ' in all, as before). Meta\'s learning restarts on the Facebook ad set.', $said !== '' ? ['said' => $said] : []);
+    return null;
+}
+/** Meta's numbers for the ad, by platform (GET only) */
+function pcAdSyncPlaces(array &$ad): void {
+    $M = (array) ($ad['meta'] ?? []); if (empty($M['campaign'])) return;
+    $i = pcAdG('GET', $M['campaign'] . '/insights', ['fields' => 'spend,impressions,clicks,inline_link_clicks,actions', 'breakdowns' => 'publisher_platform', 'date_preset' => 'maximum']);
+    if (pcErr($i) !== '') return;
+    $out = []; foreach ((array) ($i['data'] ?? []) as $r) {
+        $p = (string) ($r['publisher_platform'] ?? ''); if (!in_array($p, ['facebook', 'instagram'], true)) continue;
+        $lpv = 0; foreach ((array) ($r['actions'] ?? []) as $x) if (($x['action_type'] ?? '') === 'landing_page_view') $lpv = (int) $x['value'];
+        $out[$p] = ['spend' => (float) ($r['spend'] ?? 0), 'impressions' => (int) ($r['impressions'] ?? 0), 'clicks' => (int) ($r['clicks'] ?? 0), 'linkClicks' => (int) ($r['inline_link_clicks'] ?? 0), 'lpv' => $lpv];
+    }
+    $ad['byPlace'] = $out + ['at' => pcNow()];
+    if (!empty($ad['split']['ig']['adset'])) { $s = pcAdG('GET', $ad['split']['ig']['adset'], ['fields' => 'status,effective_status']); if (pcErr($s) === '') $ad['split']['igStatus'] = (string) ($s['effective_status'] ?? ''); }
 }
 /** what the page gets (never a token) */
 function pcAdView(array $ad): array {
@@ -298,6 +415,7 @@ function pcAdView(array $ad): array {
     $ad['inMeta'] = !empty($ad['meta']['ad']); $ad['madeAny'] = !empty($ad['meta']);
     if (!empty($ad['meta']['campaign'])) $ad['managerUrl'] = 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' . substr(pcAdAccount(), 4) . '&selected_campaign_ids=' . $ad['meta']['campaign'];
     unset($ad['meta']['thumb']);
+    if (!empty($ad['split'])) { $sp = (array) $ad['split']; [$f, $i] = pcAdSplitShares((int) $ad['daily']); $ad['split'] = ['state' => (string) ($sp['state'] ?? ''), 'fb' => $f, 'ig' => $i, 'igAdset' => (string) ($sp['ig']['adset'] ?? ''), 'igAd' => (string) ($sp['ig']['ad'] ?? ''), 'igLink' => (string) ($sp['ig']['link'] ?? ''), 'igStatus' => (string) ($sp['igStatus'] ?? ''), 'error' => (string) ($sp['error'] ?? ''), 'started' => $sp['started'] ?? null]; }
     return $ad;
 }
 /** the runner's pass: carry on building (videos Meta was still processing) and read the numbers about once an hour */

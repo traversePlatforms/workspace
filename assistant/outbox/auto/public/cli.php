@@ -163,6 +163,16 @@ if ($cmd === 'sescheck' || $cmd === 'nlswitch' || $cmd === 'nltest') {
 }
 /* 16 Dec 2026: `supclear <ws> "by, why"`, the addresses read from a pipe one per line (never printed): their BOUNCE records come off the
    suppression list (oaSupClearBounce; unsubscribes and complaints stay). Prints counts only. */
+/* 16 Dec 2026: saved newsletter audiences (posts-nl.php oaPnlLists). `audience-set <ws> <key> "by"` reads the tool's JSON (ids per tier, no
+   names or addresses) from a pipe; `audience-pick <ws> <key> A|AB|ABC "Matthew, when, his words" | off`; `audience-count <ws> <key>`: counts only. */
+if (in_array($cmd, ['audience-set', 'audience-pick', 'audience-count'], true)) {
+    require_once __DIR__ . '/posts-nl.php';
+    $W = oaWs((string) ($argv[2] ?? '')); $key = (string) ($argv[3] ?? ''); if (!$W) { fwrite(STDERR, "no such workspace\n"); exit(2); }
+    if ($cmd === 'audience-set') { $doc = json_decode((string) stream_get_contents(STDIN), true); $r = is_array($doc) ? oaPnlAudSave((string) $W['id'], $key, $doc, trim((string) ($argv[4] ?? '')) ?: 'command line') : ['ok' => false, 'error' => 'no JSON on the pipe'];
+        echo !empty($r['ok']) ? 'saved: ' . json_encode($r['counts']) : 'refused: ' . $r['error'], "\n"; exit(!empty($r['ok']) ? 0 : 1); }
+    if ($cmd === 'audience-pick') { $r = oaPnlAudPick((string) $W['id'], $key, (string) ($argv[4] ?? ''), (string) ($argv[5] ?? '')); echo !empty($r['ok']) ? "ok\n" : 'refused: ' . $r['error'] . "\n"; exit(!empty($r['ok']) ? 0 : 1); }
+    echo json_encode(oaPnlAudCounts($W, $key), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), "\n"; exit(0);
+}
 if ($cmd === 'supclear') {
     $ws = (string) ($argv[2] ?? ''); $by = trim((string) ($argv[3] ?? '')); if (!oaWs($ws) || $by === '') { fwrite(STDERR, "usage: php cli.php supclear <ws> \"by, why\" < addresses\n"); exit(2); }
     $n = 0; $k = 0; foreach (preg_split('/\R/', (string) stream_get_contents(STDIN)) ?: [] as $e) { $e = trim($e); if ($e === '') continue; $k++; $n += oaSupClearBounce($ws, $e, $by); }

@@ -27,7 +27,10 @@ const graph = http.createServer((req, res) => {
     if (q.access_token !== TOKEN) return send({ error: { message: 'bad token' } });
     let m;
     if (path === 'search') return send({ data: q.type === 'adgeolocation' ? [{ key: '2421836', name: 'Boulder', region: 'Colorado' }, { key: '2421837', name: 'Boulder Creek', region: 'California' }] : [{ id: '6003107902433', name: 'Tennis' }] });
-    if ((m = /^act_\d+\/(adimages|adcreatives|campaigns|adsets|ads)$/.exec(path)) && req.method === 'POST') { posts++; if (m[1] === 'adimages') return send({ images: { x: { hash: 'H' + ++seq } } }); const id = String(++seq) + '00'; obj[id] = { kind: m[1], status: q.status }; return send({ id }); }
+    if ((m = /^act_\d+\/(adimages|adcreatives|campaigns|adsets|ads)$/.exec(path)) && req.method === 'POST') { posts++; if (m[1] === 'adimages') return send({ images: { x: { hash: 'H' + ++seq } } }); const id = String(++seq) + '00'; obj[id] = { kind: m[1], status: q.status, q }; return send({ id }); }
+    if ((m = /^(\d+)\/insights$/.exec(path)) && q.breakdowns === 'publisher_platform') return send({ data: obj[m[1]] && obj[m[1]].spent ? [{ publisher_platform: 'facebook', spend: '45.90', impressions: '14410', clicks: '380', inline_link_clicks: '296' }, { publisher_platform: 'instagram', spend: '2.30', impressions: '820', clicks: '22', inline_link_clicks: '15' }] : [] });
+    if ((m = /^(\d+)$/.exec(path)) && obj[m[1]] && req.method === 'GET' && obj[m[1]].kind === 'adcreatives') return send({ id: m[1], object_story_spec: JSON.parse(obj[m[1]].q.object_story_spec) });
+    if ((m = /^(\d+)$/.exec(path)) && obj[m[1]] && req.method === 'GET' && obj[m[1]].kind === 'adsets' && /targeting/.test(q.fields || '')) { const o = obj[m[1]]; return send({ id: m[1], name: o.q.name, status: o.status, daily_budget: o.q.daily_budget, end_time: o.q.end_time, campaign_id: o.q.campaign_id, optimization_goal: o.q.optimization_goal, billing_event: o.q.billing_event, bid_strategy: o.q.bid_strategy, destination_type: o.q.destination_type, targeting: JSON.parse(o.q.targeting) }); }
     if ((m = /^(\d+)\/insights$/.exec(path))) return send({ data: obj[m[1]] && obj[m[1]].spent ? [{ spend: '48.20', impressions: '15230', reach: '9120', clicks: '402', ctr: '2.64', cpc: '0.12', inline_link_clicks: '311', cost_per_inline_link_click: '0.155', actions: [{ action_type: 'landing_page_view', value: '254' }] }] : [] });
     if ((m = /^(\d+)$/.exec(path)) && obj[m[1]]) { const o = obj[m[1]]; if (req.method === 'POST') { if (q.status) o.status = q.status; return send({ success: true }); } return send({ status: o.status, effective_status: o.status }); }
     return send({ error: { message: 'no answer for ' + path } });
@@ -67,6 +70,7 @@ const a1 = (await A('adsave', { ...base, headline: 'Intro to Pickleball', daily:
 const a2 = (await A('adsave', { ...base, headline: 'Winter league sign-up', cta: 'LEARN_MORE', daily: 8, start: day(1), end: day(20), media: await up(A, '#0f2a4a', 'Winter league', 'Sign up now'), send: true })).ad;
 await A('adsave', { ...base, headline: 'Junior clinic', daily: 5, start: day(2), end: day(9), media: await up(A, '#23C5E2', 'Junior clinic', 'Saturdays') });
 await M('adstart', { id: a2.id, confirm: { daily: a2.daily, days: a2.days, most: a2.most }, said: 'go' });
+await runPhp(['adsplit', a2.id, 'prepare']);   /* the Instagram half, paused (16 Dec 2026) */
 obj[a2.meta.campaign].spent = true; writeFileSync(join(D, 'ads.json'), (await import('node:fs')).readFileSync(join(D, 'ads.json'), 'utf8').replace(/"synced": \d+/g, '"synced": 0'));
 await M('ads', null, '&sync=1');
 console.log('seeded: 3 ads (one running), Meta calls ' + posts);
@@ -94,6 +98,15 @@ try {
     await c.tap(`$q('#adsheet .adcard',/Winter league/)`, 800);
     ok(await c.js(`/48\\.20/.test(document.getElementById('adsheet').textContent)&&/9,120/.test(document.getElementById('adsheet').textContent)&&/As of/.test(document.getElementById('adsheet').textContent)`), tag + ': the numbers from Meta show with their time');
     ok(await c.js(`!!document.getElementById('adpause')&&!document.getElementById('adstart')`), tag + ': a running ad has Pause, no Start');
+    ok(await c.js(`(()=>{const b=document.getElementById('adsplitbox');return !!b&&/14,410/.test(b.textContent)&&/820/.test(b.textContent)&&/\\$45\\.90/.test(b.textContent)&&/\\$2\\.30/.test(b.textContent)&&!!document.getElementById('adsplitgo')&&/restarts Meta's learning/.test(b.textContent)})()`), tag + ': Facebook and Instagram side by side, Start split with the learning note');
+    await c.tap(`document.getElementById('adsplitgo')`, 500);
+    ok(await c.js(`(()=>{const d=document.querySelector('.adconf');return !!d&&/Facebook only/.test(d.textContent)&&/\\$4 a day/.test(d.textContent)&&document.getElementById('adscgo').disabled})()`), tag + ': the split confirm shows the halves; Start split waits for the learning box');
+    await c.js(`(()=>{const x=document.getElementById('adsclearn');x.checked=true;x.dispatchEvent(new Event('change'));return 1})()`);
+    ok(await c.js(`!document.getElementById('adscgo').disabled`), tag + ': ticking the box enables Start split');
+    await fits(tag + ' split confirm');
+    if (tag === 'phone') await c.shot('ads-split-confirm.png', { maxW: 780, area: `document.querySelector('.adconf .box')` });
+    await c.tap(`document.getElementById('adscno')`, 400); ok(!(await c.js(`!!document.querySelector('.adconf')`)), tag + ': Cancel closes it; nothing changed');
+    if (tag === 'phone') { await pos(`document.getElementById('adsplitbox')`); await c.shot('ads-split.png', { maxW: 780, scroll: false, area: `document.getElementById('adsplitbox')` }); }
     await fits(tag + ' running ad');
     if (tag === 'phone') { await pos(`$q('#adsheet .box',/Results/)`); await c.shot('ads-results.png', { maxW: 780, scroll: false, area: `$q('#adsheet .box',/Results/)` });
       await pos(`$q('#adsheet .box',/Spending/)`); await c.shot('ads-pause.png', { maxW: 780, scroll: false, area: `$q('#adsheet .box',/Spending/)`, marks: [{ el: `document.getElementById('adpause')`, n: 1, pad: 2 }] }); }
@@ -118,6 +131,7 @@ try {
     if (tag === 'phone') await pos(`document.querySelector('#adsheet .box')`).then(() => c.shot('ads-approver.png', { maxW: 780, scroll: false, area: `[...document.querySelectorAll('#adsheet .box')].slice(0, 1)` }));
     await c.tap(`document.getElementById('adback')`, 500); await c.tap(`$q('#adsheet .adcard',/Winter league/)`, 800);
     ok(await c.js(`!!document.getElementById('adpause')`), tag + ': the approver can pause a running ad');
+    ok(await c.js(`!document.getElementById('adsplitgo')&&/Only Matthew can start the split/.test(document.getElementById('adsheet').textContent)`), tag + ': the approver has no Start split');
     await c.tap(`document.getElementById('adback')`, 300); await c.tap(`document.getElementById('adback')`, 600);
     /* Run as an ad, from the post */
     await c.tap(`document.querySelector('[data-p]')`, 1200);

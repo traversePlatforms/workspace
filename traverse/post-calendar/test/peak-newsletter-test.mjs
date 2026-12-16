@@ -278,6 +278,40 @@ try {
     ok(q.status === 'published' && q.done.email.ok === 6 && fakes().length === 12, 'the next pass sends it to everyone (' + q.status + ', ' + fakes().length + ' fake sends)'); }
   r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NS2 = r.id; rcli('sendnow', NS2, 'on', 'test');
   r = await call('cammie', 'edit', { id: NS2, subject: 'Dated after all', body: 'x', date: day(9), time: '10:30' }); ok(r.ok && !peakState().posts[NS2].sendNow && peakState().posts[NS2].at, 'picking a date turns "send when approved" off');
+  /* ---- a saved audience: Likely league players (16 Dec 2026, Matthew: "yes build the league players audience and show me the count") ---- */
+  {
+    const acli = (args, input) => spawnSync('php', [join(OB, 'auto', 'cli.php'), ...args], { input, env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    const doc = { day: '2026-12-16', defs: { A: 'league', B: 'competitive', C: 'active' }, tiers: { A: ['1', '6', 'x@bad'], B: ['3', '7'], C: ['4'] } };
+    let r1 = acli(['audience-set', 'peak', 'league', 'test'], JSON.stringify(doc));
+    ok(r1.status === 0 && /"A":2,"B":2,"C":1/.test(r1.stdout), 'audience-set keeps the ids per tier (a bad id dropped): ' + r1.stdout.trim());
+    ok(!readFileSync(join(OAD, 'ws', 'peak', 'audiences', 'league.json'), 'utf8').includes('@'), 'the saved audience holds ids only');
+    const cnt = JSON.parse(acli(['audience-count', 'peak', 'league']).stdout);
+    ok(cnt.newsletter === 4 && cnt.tiers.A.found === 2 && cnt.tiers.A.onNewsletterList === 1 && cnt.tiers.B.onNewsletterList === 1 && cnt.cumulative.A === 1 && cnt.cumulative['A+B'] === 2 && cnt.cumulative['A+B+C'] === 3 && cnt.pick === null, 'audience-count: each tier, running totals, overlap with the newsletter list (unsubscribed and no-consent left out)');
+    ok(acli(['audience-pick', 'peak', 'league', 'AB']).status === 1 && acli(['audience-pick', 'peak', 'league', 'AX', 'x']).status === 1, 'a pick needs his words and A, AB or ABC');
+    /* not picked yet: offered in Posts but not ready; the sender refuses it */
+    r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NL1 = r.id; rcli('sendnow', NL1, 'on', 'test');
+    r = await call('cammie', 'edit', { id: NL1, subject: 'League time', body: '# League\n\nSpring league.', list: 'nope' }); ok(r.ok && peakState().posts[NL1].nl.list === 'everyone', 'an unknown list is ignored (stays Everyone)');
+    r = await call('cammie', 'edit', { id: NL1, list: 'league' }); ok(r.ok && peakState().posts[NL1].nl.list === 'league', 'Cammie can pick the league list');
+    pv = await call('cammie', 'nlpreview', undefined, '&id=' + NL1);
+    ok(pv.ok && pv.listReady === false && pv.recipients === 0 && pv.lists && pv.lists.league && pv.lists.league.ready === false && pv.lists.everyone.count === 6, 'before Matthew picks tiers: not ready, 0 people; Everyone still 6');
+    r = await call('cammie', 'approve', { id: NL1, fingerprint: pv.fingerprint, seen: pv.fingerprint });
+    { const t = peakState().posts[NL1].at || now; run(t + 20); run(t + 320); const q = peakState().posts[NL1];
+      ok(q.status === 'failed' && /not ready/.test(q.error || '') && fakes().length === 12, 'approved before the pick: the sender refuses it, nothing sent (' + q.status + ' ' + (q.error || '') + ')'); }
+    /* Matthew picks A+B */
+    ok(acli(['audience-pick', 'peak', 'league', 'AB', 'Matthew Sharpe, 16 Dec, test pick']).status === 0, 'audience-pick AB with his words');
+    r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NL2 = r.id; rcli('sendnow', NL2, 'on', 'test');
+    r = await call('cammie', 'edit', { id: NL2, subject: 'League time 2', body: '# League\n\nSpring league.', list: 'league' });
+    pv = await call('cammie', 'nlpreview', undefined, '&id=' + NL2);
+    ok(pv.ok && pv.listReady === true && pv.recipients === 4 && pv.lists.league.count === 4 && /tier A \+ B/.test(pv.audience || ''), 'after the pick: tiers A+B on the newsletter list (1, 3) plus the always-include two = 4: ' + pv.recipients);
+    const fpBefore = pv.fingerprint;
+    r = await call('cammie', 'edit', { id: NL2, list: 'everyone' }); ok(peakState().posts[NL2].fingerprint !== fpBefore || (await call('cammie', 'nlpreview', undefined, '&id=' + NL2)).fingerprint !== fpBefore, 'the list is part of what is approved');
+    r = await call('cammie', 'edit', { id: NL2, list: 'league' }); pv = await call('cammie', 'nlpreview', undefined, '&id=' + NL2);
+    r = await call('cammie', 'approve', { id: NL2, fingerprint: pv.fingerprint, seen: pv.fingerprint }); ok(r.ok, 'approved with the league list');
+    { const t = peakState().posts[NL2].at; run(t + 20); run(t + 320); const q = peakState().posts[NL2]; const F2 = fakes().slice(12);
+      ok(q.status === 'published' && F2.length === 4 && F2.map((x) => x.to).sort().join() === 'a1@example.com,a3@example.com,new.person@example.com,staff@example.com', 'sent to tiers A+B only (plus the always-include list): ' + F2.map((x) => x.to).sort().join()); }
+    ok(acli(['audience-pick', 'peak', 'league', 'off']).status === 0, 'the pick can be taken away');
+    pv = await call('cammie', 'nlpreview', undefined, '&id=' + NL1); ok(pv.listReady === false, 'then the league list is not ready again');
+  }
   /* ---- a newsletter every 2 weeks (16 Dec 2026) ---- */
   writeFileSync(join(SITE, INST.peak.data, 'nl-cadence.json'), JSON.stringify({ peak: { on: true, every: 14, anchor: '2026-12-16', time: '10:30', remind: 7, for: 'Cammie' } }));
   const slots = () => Object.values(peakState().posts).filter((x) => x.slot);
@@ -296,7 +330,7 @@ try {
   { const st = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); const nx = Object.values(st.posts).find((x) => x.slot && x.at === S1.at + 14 * 86400); nx.status = 'removed'; writeFileSync(PEAKSTATE, JSON.stringify(st));
     run(S1.at + 120); ok(slots().length === 2, 'a removed slot is not made again before its date'); }
   ok(/peak: on, every 14 days from 2026-12-16 10:30, reminder 7 days ahead for Cammie; next: (Wed [^,]+, ){2}Wed /.test(rcli('cadence').stdout), 'runner.php cadence lists the next 3 dates');
-  ok(fakes().length === 12, 'the slots sent nothing');
+  ok(fakes().length === 16, 'the slots sent nothing');
   /* ---- the Newsletter tab (16 Dec 2026): the next in line; none: the next 2-week slot is made ---- */
   { let nx = await call('cammie', 'nlnext', undefined, '&client=peak'); const st = peakState(); const un = Object.values(st.posts).filter((x) => x.type === 'newsletter' && ['draft', 'changes', 'approved', 'publishing'].includes(x.status) && (x.at || x.sendNow || x.nl.subject || x.nl.body));
     const want = un.sort((a, b) => (a.sendNow && !a.at ? 0 : a.at || 9e12) - (b.sendNow && !b.at ? 0 : b.at || 9e12))[0];
