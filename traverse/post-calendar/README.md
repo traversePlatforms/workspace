@@ -237,6 +237,14 @@ needs to go off line for that." And: "let cammie approve peak newsletters hersel
   after now, an empty Paste HTML draft on the next grid date (anchor + 14 days, 10:30 am MT); 7 days before, while still a draft, a
   "Reminder" notice for Cammie. It never approves: an unapproved slot stays a draft and nothing is sent. A removed slot is not remade.
   `php runner.php cadence` lists the next 3 dates.
+- **From Drive** (Matthew: "it needs to be able to pull from the drive as well"; "yes do option 1"): the Pictures box's From Drive, for
+  Matthew and Cammie only (`pcNlApprover`; never view-as or a view-only handoff). It reads the cloud computer's read-only copy of Peak's
+  shared Drive "Peak Brand & Marketing Library" (`peak-design-drive/` beside public_html, 0700, made hourly by the Design studio's
+  `design-drive-sync.sh`; instances.php `'drive' => 'peak-design-drive'`). Folder browser + thumbnails (`nldrive`, `nldrivethumb`); Add
+  (`nldriveadd`) copies the picture into the library through `pcNlStoreImage`. JPEG, PNG, WebP and HEIC originals only (the studio's drawn
+  PDF/SVG artwork is left out here). Posts never reaches Google; nothing in the Drive is ever changed. Test: `PC_NL_DRIVE_DIR`.
+- **Ready to send** (Matthew: "move it to the top of all the posts please"): the client page opens with newsletters waiting for approval
+  (send when approved, or written and in draft), above Needs attention and Coming up, each once.
 - Picture names: her page may say `.jpg` where the file is `.png`; the library matches the same name in another format when exactly one
   picture has it (`pcNlLibFind`, and `nlLibFind` on the page).
 

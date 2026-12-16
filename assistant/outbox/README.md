@@ -153,7 +153,9 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
 - **Always include (16 Dec 2026).** Matthew: "yes add the staff and the 5 people. They should always recieve a newsletter". The list is
   data, `ws/peak/always-include.json` (`people`: email, name, why, by, at): the @peakpickleball.us staff (not test or shared mailboxes) and
   five named people. Added to the consent audience, deduped by id and address; the suppression list and CourtReserve's unsubscribe still
-  win (held off, by name, in `oaPnlAudience`). Someone not in the roster gets the id `ai-<sha256 prefix>`. Logs keep ids only. The preview
+  win (held off, by name, in `oaPnlAudience`). 16 Dec, Matthew: "clear the staff bounces": `php cli.php supclear peak "by, why" < addresses`
+  takes an address's BOUNCE records off (its fingerprint and the ids with that address; `oaSupClearBounce`), never an unsubscribe or a
+  complaint; each removal in the workspace log. Done for Cammie, Ron, Nicholas and Tag (stale Patch bounces); Joseph's unsubscribe stays. Someone not in the roster gets the id `ai-<sha256 prefix>`. Logs keep ids only. The preview
   shows the total and how many the list added.
 
 ## J.A.R.V.I.S. (9 Dec 2026)

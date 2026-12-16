@@ -273,6 +273,15 @@ if ($action === 'nlimages') {
     $S = pcState(); $L = array_reverse(pcNlLib());
     out(['ok' => true, 'images' => array_map(fn($im) => array_intersect_key($im, array_flip(['id', 'url', 'name', 'aka', 'w', 'h', 'bytes', 'by', 'at'])) + ['uses' => pcNlLibUses($S, $im)], $L)]);
 }
+/* From Drive (16 Dec 2026): Peak's Drive pictures, as the cloud computer's read-only copy has them (newsletter.php). Matthew and Cammie only
+   (the newsletter approvers, never view-as or a handoff look). nldrive lists a folder; nldrivethumb sends one thumbnail. */
+if ($action === 'nldrive' || $action === 'nldrivethumb') {
+    if (!pcNlApprover(PC_COMPANY)) fail('Only Matthew and the newsletter\'s approver see the Drive here.', 403);
+    $dir = PC_COMPANY !== '' ? pcNlDriveDir(PC_COMPANY) : null; if (!$dir) fail('No Drive copy for this calendar.', 404);
+    if ($action === 'nldrive') out(['ok' => true] + pcNlDriveList($dir, mb_substr((string) ($_GET['path'] ?? ''), 0, 400)));
+    $iid = (string) ($_GET['id'] ?? ''); if (!preg_match('/^[0-9a-f]{16}$/', $iid) || !pcNlDriveFind($dir, $iid) || !is_file($dir . '/thumbs/' . $iid . '.jpg')) fail('No such picture.', 404);
+    header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400'); header('X-Content-Type-Options: nosniff'); readfile($dir . '/thumbs/' . $iid . '.jpg'); exit;
+}
 /* a photo attached to a change request (2026-11-19): only to a sign-in that can see the post, and only a photo of one of its requests */
 if ($action === 'reqphoto') {
     $S = pcState(); $p = needPost($S, (string) ($_GET['post'] ?? '')); $f = (string) ($_GET['f'] ?? ''); $mine = false;
@@ -454,7 +463,7 @@ if (in_array($action, ['upload', 'cardorig', 'cardset', 'cardwords'], true) && $
 /* ---- the newsletter image library (16 Dec 2026): upload (one picture a request; with `post`, that newsletter's matching pictures are swapped
    for ours at once), copy one from another site (a picture on a host that is going away, e.g. Patch's), delete (only while no approved,
    dated or sent newsletter uses it). Whoever writes here; never a viewer (refused above) or Claude Check. ---- */
-if (in_array($action, ['nlimgup', 'nlimgfetch', 'nlimgdel'], true)) {
+if (in_array($action, ['nlimgup', 'nlimgfetch', 'nlimgdel', 'nldriveadd'], true)) {
     needWriter(); if ($SCOPE !== null && !$SCOPE) fail('No such client.', 404);
     $match = function (string $pid, string $why) use ($ME): ?array {
         if ($pid === '') return null;
@@ -478,6 +487,17 @@ if (in_array($action, ['nlimgup', 'nlimgfetch', 'nlimgdel'], true)) {
     }
     $pid = (string) ($body['post'] ?? '');
     if ($pid !== '') { $S0 = pcState(); $p0 = needPost($S0, $pid); if (!pcIsNl($p0)) fail('Not a newsletter.', 404); editable($p0); }
+    if ($action === 'nldriveadd') {   /* a Drive picture into the library, through the same store as an upload (16 Dec 2026) */
+        if (!pcNlApprover(PC_COMPANY)) fail('Only Matthew and the newsletter\'s approver add from the Drive.', 403);
+        $dir = PC_COMPANY !== '' ? pcNlDriveDir(PC_COMPANY) : null; if (!$dir) fail('No Drive copy for this calendar.', 404);
+        $iid = (string) ($body['id'] ?? ''); $x = preg_match('/^[0-9a-f]{16}$/', $iid) ? pcNlDriveFind($dir, $iid) : null;
+        $src = $x ? $dir . '/files/' . $iid . '.' . $x['ext'] : ''; if (!$x || !is_file($src)) fail('That picture is not in the Drive copy (any more).', 404);
+        $t = tempnam(sys_get_temp_dir(), 'nld'); copy($src, $t);
+        $nm = preg_replace('/\.(jpe?g|png|webp|heic|heif)$/i', '', basename($x['name'])) . '.' . $x['ext'];
+        $im = pcNlStoreImage($t, $nm, $ME); @unlink($t); if (isset($im['error'])) fail($im['error']);
+        $post = $match($pid, 'Picture added from Peak\'s Drive (' . $im['name'] . ')');
+        out(['ok' => true, 'image' => array_diff_key($im, ['md5' => 1, 'file' => 1]), 'post' => $post]);
+    }
     if ($action === 'nlimgfetch') {
         $url = trim((string) ($body['url'] ?? '')); $g = pcNlFetch($url); if (isset($g['error'])) fail($g['error']);
         $im = pcNlStoreImage((string) $g['tmp'], pcNlKey($url), $ME); @unlink((string) $g['tmp']); if (isset($im['error'])) fail($im['error']);

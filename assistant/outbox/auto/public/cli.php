@@ -158,6 +158,13 @@ if ($cmd === 'sescheck' || $cmd === 'nlswitch') {
     if (!in_array($op, ['on', 'off'], true)) { fwrite(STDERR, "usage: php cli.php nlswitch <ws> on \"who, when, why\" | off | status\n"); exit(2); }
     $r = oaPnlSwitch($W, $op === 'on', (string) ($argv[4] ?? '')); echo !empty($r['ok']) ? 'newsletter sending ' . ($op === 'on' ? 'ON' : 'off') : 'refused: ' . $r['error'], "\n"; exit(!empty($r['ok']) ? 0 : 1);
 }
+/* 16 Dec 2026: `supclear <ws> "by, why"`, the addresses read from a pipe one per line (never printed): their BOUNCE records come off the
+   suppression list (oaSupClearBounce; unsubscribes and complaints stay). Prints counts only. */
+if ($cmd === 'supclear') {
+    $ws = (string) ($argv[2] ?? ''); $by = trim((string) ($argv[3] ?? '')); if (!oaWs($ws) || $by === '') { fwrite(STDERR, "usage: php cli.php supclear <ws> \"by, why\" < addresses\n"); exit(2); }
+    $n = 0; $k = 0; foreach (preg_split('/\R/', (string) stream_get_contents(STDIN)) ?: [] as $e) { $e = trim($e); if ($e === '') continue; $k++; $n += oaSupClearBounce($ws, $e, $by); }
+    echo $k, ' address(es) read, ', $n, " bounce record(s) taken off\n"; exit(0);
+}
 if ($cmd === 'check') {
     echo 'data folder: ', oaData(), ' (', substr(sprintf('%o', fileperms(oaData())), -4), ")\n";
     foreach (oaWsIds() as $id) { $W = oaWs($id); $F = oaFacts($id); $S = oaSup($id);

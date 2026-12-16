@@ -81,10 +81,18 @@ writeFileSync(join(DESK, 'accounts.json'), JSON.stringify({ codes: { a: { name: 
 writeFileSync(join(DESK, 'home-apps.json'), JSON.stringify({ apps: { posts: { on: true } } }));
 mkdirSync(join(SITE, 'peak-handoff')); const KEY = randomBytes(40).toString('hex'); writeFileSync(join(SITE, 'peak-handoff', 'handoff.key'), KEY);
 const handoff = (name, level) => { const p = Buffer.from(JSON.stringify({ v: 1, app: 'posts', name, scope: 'peak', level, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 60, n: randomBytes(16).toString('hex') })).toString('base64url'); return p + '.' + createHmac('sha256', KEY).update('peak-handoff|' + p).digest('base64url'); };
+/* the cloud computer's read-only Drive copy (made-up pictures): files/<id>.jpg|png, thumbs/<id>.jpg, index.json */
+const DRIVE = join(T, 'peak-design-drive'); mkdirSync(join(DRIVE, 'files'), { recursive: true }); mkdirSync(join(DRIVE, 'thumbs'));
+for (const [id, sh] of [['aaaaaaaaaaaaaaa1', 40], ['aaaaaaaaaaaaaaa2', 80], ['aaaaaaaaaaaaaaa3', 120], ['aaaaaaaaaaaaaaa4', 160]]) { writeFileSync(join(DRIVE, 'files', id + '.png'), png(60, 40, sh)); writeFileSync(join(DRIVE, 'thumbs', id + '.jpg'), png(30, 20, sh)); }
+writeFileSync(join(DRIVE, 'index.json'), JSON.stringify({ at: Math.floor(Date.now() / 1000), source: 'test', photos: [
+  { id: 'aaaaaaaaaaaaaaa1', name: 'sponsor-drive.png', folder: 'Sponsors', w: 60, h: 40, ext: 'png', mtime: '2026-12-01 10:00:00' },
+  { id: 'aaaaaaaaaaaaaaa2', name: 'cup-photo.webp', folder: 'Events /Christmas Cup', w: 60, h: 40, ext: 'png', mtime: '2026-12-02 10:00:00' },
+  { id: 'aaaaaaaaaaaaaaa3', name: 'flyer-art.pdf', folder: 'Events /Christmas Cup', w: 60, h: 40, ext: 'png', mtime: '2026-12-03 10:00:00' },
+  { id: 'aaaaaaaaaaaaaaa4', name: 'root.jpg', folder: '', w: 60, h: 40, ext: 'png', mtime: '2026-12-04 10:00:00' }], skipped: {} }));
 const FETCHDIR = join(T, 'elsewhere'); mkdirSync(FETCHDIR); writeFileSync(join(FETCHDIR, '671730_LogoFitWhite.png'), png(240, 80, 200));
 
 const port = 24000 + Math.floor(Math.random() * 2000); const ORIGIN = 'http://127.0.0.1:' + port;
-const env = { ...process.env, ...oaEnv, PC_SITE: SITE, PC_ORIGIN: ORIGIN, PC_GRAPH: 'http://127.0.0.1:9/', PC_NL_FETCH_DIR: FETCHDIR, OWNER_SIGNIN: join(REPO, 'shared', 'owner-signin', 'owner.php'), OWNER_PEAK_DESK_DATA: DESK, OWNER_JV_DATA: join(T, 'nojv'), TRAV_MAIL_MOCK: join(T, 'mail.jsonl') };
+const env = { ...process.env, ...oaEnv, PC_SITE: SITE, PC_ORIGIN: ORIGIN, PC_GRAPH: 'http://127.0.0.1:9/', PC_NL_FETCH_DIR: FETCHDIR, PC_NL_DRIVE_DIR: DRIVE, OWNER_SIGNIN: join(REPO, 'shared', 'owner-signin', 'owner.php'), OWNER_PEAK_DESK_DATA: DESK, OWNER_JV_DATA: join(T, 'nojv'), TRAV_MAIL_MOCK: join(T, 'mail.jsonl') };
 delete env.PC_PUBLIC; delete env.PC_DATA; delete env.PC_INSTANCE; delete env.PC_COMPANY;
 const php = spawn('php', ['-d', 'memory_limit=768M', '-S', '127.0.0.1:' + port, '-t', join(SITE, 'public_html')], { env, stdio: 'ignore' });
 const peakState = () => JSON.parse(readFileSync(PEAKSTATE, 'utf8'));
@@ -297,6 +305,29 @@ try {
   await up('cammie', 'two-stem.png', png(31, 31, 8)); await up('cammie', 'two-stem.gif.png', png(32, 32, 9)); await up('cammie', 'two-stem.jpeg', jpegWithGps());
   r = await call('cammie', 'edit', { id: NX, body: '<p><img src="assets/two-stem.jpg"></p>' });
   ok(/assets\/two-stem\.jpg/.test(r.post.nl.body), 'two pictures with that name: no guess');
+  /* ---- clearing stale bounces (16 Dec 2026, Matthew: "clear the staff bounces"): bounces only; an unsubscribe stays ---- */
+  { const php = (code) => spawnSync('php', ['-r', "require $argv[1]; " + code, join(OB, 'auto', 'lib.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    php("oaSupAdd('peak', [], ['bounced.staff@example.com'], 'bounced (Patch export 1 Dec 2026)', 'Patch'); oaSupAdd('peak', [], ['gone.staff@example.com'], 'unsubscribed in Patch', 'Patch');");
+    const sc = spawnSync('php', [join(OB, 'auto', 'cli.php'), 'supclear', 'peak', 'Matthew Sharpe, 16 Dec, cleared stale Patch bounce'], { input: 'bounced.staff@example.com\ngone.staff@example.com\n', env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    ok(/2 address\(es\) read, 1 bounce record\(s\) taken off/.test(sc.stdout) && !/@/.test(sc.stdout), 'supclear: the bounce comes off, the unsubscribe stays (counts only printed)');
+    const left = php("echo json_encode([oaSupWhy(oaSup('peak'), ['id' => 'x', 'email' => 'bounced.staff@example.com']), oaSupWhy(oaSup('peak'), ['id' => 'y', 'email' => 'gone.staff@example.com'])]);").stdout;
+    ok(left === '[null,"unsubscribed in Patch"]', 'after it: the bounced address is clear, the unsubscribed one is still held ' + left);
+    const lg = readdirSync(join(OAD, 'ws', 'peak')).filter((f) => /log/.test(f)).map((f) => readFileSync(join(OAD, 'ws', 'peak', f), 'utf8')).join('');
+    ok(/cleared stale Patch bounce/.test(lg) && !/bounced\.staff@/.test(lg), 'the removal is in the workspace log, without the address'); }
+  /* ---- From Drive (16 Dec 2026): the read-only copy, Matthew and Cammie only; Add goes through the library's store ---- */
+  { let d = await call('cammie', 'nldrive');
+    ok(d.ok && d.path === '' && d.folders.map((f) => f.name.trim() + ':' + f.n).join() === 'Events:1,Sponsors:1' && d.files.length === 1 && d.files[0].name === 'root.jpg', 'From Drive: the top folder (PDF artwork left out, counts per folder)');
+    d = await call('cammie', 'nldrive', undefined, '&path=' + encodeURIComponent('Events /Christmas Cup')); ok(d.ok && d.files.length === 1 && d.files[0].name === 'cup-photo.webp', 'a subfolder lists its own pictures');
+    const th = await fetch(ORIGIN + '/' + INST.peak.public + '/api/cal.php?action=nldrivethumb&id=aaaaaaaaaaaaaaa2', { headers: { cookie: 'postcal=' + jar.cammie } }); ok(th.status === 200 && th.headers.get('content-type') === 'image/jpeg', 'a thumbnail comes through Posts');
+    ok((await call('cammie', 'nldrive', undefined, '&path=..%2F..'))._status === 200 && (await fetch(ORIGIN + '/' + INST.peak.public + '/api/cal.php?action=nldrivethumb&id=../index', { headers: { cookie: 'postcal=' + jar.cammie } })).status === 404, 'no way out of the copy');
+    for (const w of ['tyler', 'bria', 'viewer', 'drafter', 'editor', 'check', 'other']) ok((await call(w, 'nldrive'))._status === 403 && (await call(w, 'nldriveadd', { id: 'aaaaaaaaaaaaaaa1' }))._status === 403, w + ' does not see the Drive');
+    ok((await call('matthew', 'nldrive', undefined, '', 'peak', { 'X-View-As': 'Cammie' }))._status >= 400, 'not while looking through someone\'s eyes');
+    ok((await call('matthew', 'nldrive')).ok, 'Matthew sees it');
+    const n0 = (await call('cammie', 'nlimages')).images.length;
+    const a1 = await call('cammie', 'nldriveadd', { id: 'aaaaaaaaaaaaaaa2' }); const L1 = (await call('cammie', 'nlimages')).images;
+    ok(a1.ok && a1.image.name === 'cup-photo.png' && L1.length === n0 + 1 && /media\/nl-[0-9a-f]{24}\.png$/.test(a1.image.url), 'Add: into the library under its name (new file name on our server)');
+    ok((await call('cammie', 'nldriveadd', { id: 'aaaaaaaaaaaaaaa3' }))._status === 404 && (await call('cammie', 'nldriveadd', { id: 'zz' }))._status === 404, 'only pictures the copy lists'); }
+  /* ---- the client page: newsletters waiting for approval at the top ---- */
   /* the markup mode in Peak's brand */
   const bm = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'preview'], { input: JSON.stringify({ subject: 'S', pre: 'P', body: '# Hello\n\nA **bold** [link](https://peakpickleball.us)\n\n## ! Book now\n\n- one\n- two', mode: 'markup' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
   const bj = JSON.parse(bm.stdout || '{}'); ok(bj.ok && /<h1[^>]*>Hello<\/h1>/.test(bj.html) && /<b>bold<\/b>/.test(bj.html) && /#23C5E2/i.test(bj.html) && /<li[^>]*>one<\/li>/.test(bj.html) && /u\.php\?t=/.test(bj.html), 'Write it here renders in Peak\'s brand with the footer');
@@ -331,10 +362,16 @@ try {
       await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: tag === 'phone' ? 2 : 1, mobile: tag === 'phone' });
       await send('Network.setCookie', { name: 'postcal', value: jar.cammie, url: ORIGIN + '/' });
       await send('Page.navigate', { url: ORIGIN + '/' + INST.peak.public + '/?client=peak' }); await sleep(1800);
+      ok(await js(`(function(){var h=[].map.call(document.querySelectorAll('h2'),function(x){return x.textContent});var ri=h.indexOf('Ready to send'),ci=h.indexOf('Coming up');var n=[].filter.call(document.querySelectorAll('.card'),function(c){return /Holiday Cheer/.test(c.textContent)&&/Draft/.test(c.textContent)}).length;return ri>=0&&ri<ci&&n===1})()`), tag + ': newsletters waiting for approval sit at the top (Ready to send), each once');
       await js(`(function(){var c=[].find.call(document.querySelectorAll('.card'),function(c){return /Holiday Cheer/.test(c.textContent)&&/Draft/.test(c.textContent)});if(c)c.click()})()`); await sleep(2800);
       ok(await js(`!!document.querySelector('[data-nlmode="html"][aria-pressed="true"]') && !!document.querySelector('[data-nlmode="markup"]')`), tag + ': the editor offers Write it here / Paste HTML, Paste HTML chosen');
       ok(await js(`/1 picture still needs uploading/.test(document.getElementById('nlpics').textContent) && /sponsor-new\\.jpg/.test(document.getElementById('nlpics').textContent)`), tag + ': the Pictures box lists the one still to upload');
       ok(await js(`document.querySelectorAll('#nlpics .nlpic').length >= 3 && !!document.getElementById('nlpicadd')`), tag + ': the library shows with thumbnails and Add pictures');
+      await js(`document.getElementById('nldrivebtn').click()`); await sleep(1200);
+      ok(await js(`!document.getElementById('nldrive').hidden && /Peak's Drive/.test(document.getElementById('nldrive').textContent) && document.querySelectorAll('#nldrive [data-nldp]').length >= 3`), tag + ': From Drive opens the folder browser');
+      await js(`[].find.call(document.querySelectorAll('#nldrive button[data-nldp]'),function(b){return /Sponsors/.test(b.textContent)}).click()`); await sleep(1200);
+      ok(await js(`document.querySelectorAll('#nldrive .nlpic img').length === 1 && document.querySelector('#nldrive .nlpic img').naturalWidth > 0 && !!document.querySelector('#nldrive [data-nldadd]')`), tag + ': a folder shows its thumbnails with Add');
+      await shot('pknl-' + tag + '-0-drive'); await js(`document.getElementById('nldrivebtn').click()`);
       ok(await js(`/The sender is off/.test(document.getElementById('nlpv').textContent) && !!document.querySelector('#nlpv iframe')`), tag + ': the preview shows, with "the sender is off"');
       await js(`document.getElementById('nbody').scrollIntoView()`); await sleep(300); await shot('pknl-' + tag + '-1-editor');
       await js(`document.getElementById('nlpics').scrollIntoView()`); await sleep(500); await shot('pknl-' + tag + '-2-pictures');

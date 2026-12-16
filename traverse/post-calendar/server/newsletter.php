@@ -24,7 +24,7 @@ function pcNlSender(string $client): ?array {
     $s = PC_INSTANCES[$client]['newsletter'] ?? null; if (!is_array($s) || (string) ($s['api'] ?? '') === '') return null;
     $api = PC_SITE . '/' . ltrim((string) $s['api'], '/');
     return is_file($api) ? ['api' => $api, 'label' => (string) ($s['label'] ?? 'newsletter sender'), 'html' => !empty($s['html']),
-        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? '')] : null;
+        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? ''), 'drive' => (string) ($s['drive'] ?? '')] : null;
 }
 /** may this sender take pasted HTML (16 Dec 2026: Peak's does; Sixfold's field app does not, so its calendar never offers it) */
 function pcNlHtmlOk(string $client): bool { return !empty(pcNlSender($client)['html']); }
@@ -82,7 +82,7 @@ function pcNlProblems(array $S, array $p): array {
     return $why;
 }
 /** the sender as the page shows it for a client (connected or not; nothing secret) */
-function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers']] : ['connected' => false]; }
+function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers'], 'drive' => pcNlDriveDir($client) !== null] : ['connected' => false]; }
 const PC_NL_HTML_MAX = 100000;   /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
 
 /* ---- the newsletter image library (16 Dec 2026, Matthew: "She also said she has to host her images on a hosting site typically. Is there a way
@@ -262,3 +262,36 @@ function pcNlCadence(int $now, ?callable $say = null): void {
         }
     });
 }
+
+/* ================================================================ From Drive (16 Dec 2026, Matthew: "it needs to be able to pull from the drive as well";
+   "yes do option 1"). Peak's shared Drive "Peak Brand & Marketing Library" is copied, read only, by the cloud computer's hourly job
+   (matthew/peak-pickleball-sponsorship/tools/design-drive-sync.sh, the Design studio's copy) to a private folder beside public_html
+   (peak-design-drive/: files/<id>.jpg|png at most 2000 px saved again without EXIF, thumbs/<id>.jpg, index.json). Posts only reads that copy:
+   a folder browser with thumbnails, and Add, which puts the picture through the library's own store (pcNlStoreImage). Pictures that came
+   from a JPEG, PNG, WebP or HEIC only (the studio's drawn PDF/SVG artwork is left out here). Nothing here reaches Google. */
+function pcNlDriveDir(string $client): ?string {
+    $s = pcNlSender($client); $d = (string) ($s['drive'] ?? ''); if ($d === '' || !preg_match('/^[a-z0-9-]+$/', $d)) return null;
+    $t = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('PC_NL_DRIVE_DIR') : '';
+    $dir = $t !== '' ? $t : PC_SITE . '/' . $d; return is_file($dir . '/index.json') ? $dir : null;
+}
+function pcNlDriveIndex(string $dir): array {
+    $j = json_decode((string) @file_get_contents($dir . '/index.json'), true); $o = [];
+    foreach ((array) ($j['photos'] ?? []) as $x) {
+        if (!is_array($x) || !preg_match('/^[0-9a-f]{16}$/', (string) ($x['id'] ?? '')) || !in_array((string) ($x['ext'] ?? ''), ['jpg', 'png'], true)) continue;
+        if (!preg_match('/\.(jpe?g|png|webp|heic|heif)$/i', (string) ($x['name'] ?? ''))) continue;
+        $o[] = ['id' => (string) $x['id'], 'name' => (string) $x['name'], 'folder' => trim((string) ($x['folder'] ?? ''), '/'), 'w' => (int) ($x['w'] ?? 0), 'h' => (int) ($x['h'] ?? 0), 'ext' => (string) $x['ext'], 'mtime' => (string) ($x['mtime'] ?? '')];
+    }
+    return ['at' => (int) ($j['at'] ?? 0), 'photos' => $o];
+}
+/** one folder: its subfolders (with how many pictures under each) and its own pictures, newest first */
+function pcNlDriveList(string $dir, string $path): array {
+    $I = pcNlDriveIndex($dir); $path = trim($path, '/'); $sub = []; $files = [];
+    foreach ($I['photos'] as $x) {
+        $f = $x['folder'];
+        if ($f === $path) { $files[] = $x; continue; }
+        if ($path === '' || str_starts_with($f, $path . '/')) { $rest = $path === '' ? $f : substr($f, strlen($path) + 1); $k = explode('/', $rest)[0]; if ($k !== '') $sub[$k] = ($sub[$k] ?? 0) + 1; }
+    }
+    uksort($sub, fn($a, $b) => strcasecmp(trim($a), trim($b))); usort($files, fn($a, $b) => strcmp($b['mtime'], $a['mtime']));
+    return ['at' => $I['at'], 'path' => $path, 'folders' => array_map(fn($k, $n) => ['name' => (string) $k, 'n' => $n], array_keys($sub), $sub), 'files' => array_map(fn($x) => array_diff_key($x, ['ext' => 1]), $files)];
+}
+function pcNlDriveFind(string $dir, string $id): ?array { foreach (pcNlDriveIndex($dir)['photos'] as $x) if ($x['id'] === $id) return $x; return null; }

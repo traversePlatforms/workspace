@@ -331,6 +331,26 @@ function oaSupAdd(string $ws, array $ids, array $emails, string $why, string $sr
         return $n;
     });
 }
+/** take one address's BOUNCE records off the suppression list (16 Dec 2026, Matthew: "clear the staff bounces"): its fingerprint and the
+ *  ids of the people with that address, only where the reason is a bounce. An unsubscribe or a complaint is never taken off here. Each removal
+ *  is written in the workspace log (ids and a fingerprint prefix, never the address). A new SES bounce puts it back as usual. Returns the
+ *  number of records taken off. */
+function oaSupClearBounce(string $ws, string $email, string $by): int {
+    $email = trim($email); if (!filter_var($email, FILTER_VALIDATE_EMAIL) || trim($by) === '') return 0;
+    $h = oaEmailHash($email); $ids = [];
+    foreach ((array) (oaFacts($ws)['people'] ?? []) as $p) if (strcasecmp(trim((string) ($p['email'] ?? '')), $email) === 0) $ids[] = (string) $p['id'];
+    $gone = [];
+    $d = oaData() . '/ws/' . $ws; $lk = @fopen($d . '/suppress.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
+    try {
+        if (!oaSupOk($ws)) return 0;
+        $s = oaSup($ws); $isB = fn($x) => is_array($x) && stripos((string) ($x['why'] ?? ''), 'bounce') !== false && stripos((string) ($x['why'] ?? ''), 'unsubscrib') === false && stripos((string) ($x['why'] ?? ''), 'spam') === false;
+        if (isset($s['emails'][$h]) && $isB($s['emails'][$h])) { $gone[] = 'address ' . substr($h, 0, 10) . ' (' . $s['emails'][$h]['why'] . ')'; unset($s['emails'][$h]); }
+        foreach ($ids as $id) if (isset($s['ids'][$id]) && $isB($s['ids'][$id])) { $gone[] = 'id ' . $id . ' (' . $s['ids'][$id]['why'] . ')'; unset($s['ids'][$id]); }
+        if ($gone) { if (!$s['phones']) unset($s['phones']); if (!$s['smsIds']) unset($s['smsIds']); oaSupSave($ws, $s); }
+    } finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
+    foreach ($gone as $g) oaLog($ws, ['by' => $by, 'what' => 'taken off the suppression list: ' . $g]);
+    return count($gone);
+}
 /** text opt-outs onto the do-not-text list: rows {p, scope all|promotional, why}. Any "no" wins: a promotional-only entry is widened to all
  *  when the source later says all; nothing is ever narrowed or taken off. Returns how many were added or widened. */
 function oaSupSmsAdd(string $ws, array $rows, string $src): int {

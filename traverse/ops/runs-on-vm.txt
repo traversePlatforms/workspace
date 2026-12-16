@@ -16,3 +16,4 @@ home-register
 peak-golive-watch
 peak-autolist
 claude-signin-check.timer  daily 09:05  traverse/ops/claude-year-token.sh check: alerts Matthew (needs you) when J.A.R.V.I.S.'s Claude sign-in has under 5 days left (15 Dec 2026)
+peak-design-drive.timer  hourly :25  matthew/peak-pickleball-sponsorship/tools/design-drive-sync.sh: Peak's shared Drive pictures, read only, to the server's private peak-design-drive/ (the Design studio's From Peak Drive; since 16 Dec 2026 also Posts' From Drive)

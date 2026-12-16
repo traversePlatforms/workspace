@@ -400,14 +400,18 @@ main{padding-bottom:96px}
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
       + (c.ads && window.PCAds ? '<div class="acts"><button class="btn small ghost" id="adsbtn">Ads</button>' + (writer() && !c.archived && !VA ? '<button class="btn small ghost" id="newad">+ New ad</button>' : '') + '</div>' : '')   /* 14 Dec 2026: ads, Peak only (ads.js) */
       + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button><button class="btn small ghost" id="newnl">+ New newsletter</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + (writer() ? '<button class="btn small ghost" id="skipday">Skip a day</button>' : '') + '</div>') + '</section>';
-    var att = [], up = [], uns = [], pub = [];
+    var att = [], up = [], uns = [], pub = [], rdy = [];
     D.posts.forEach(function (p) {
-      var st = statusOf(p);
-      if (st === 'failed' || st === 'changes') att.push(p);
+      var st = statusOf(p), nl = p.nl || {};
+      /* 16 Dec 2026 (Matthew couldn't find Cammie's newsletter): "send when approved" newsletters, and any written newsletter waiting for
+         approval, sit at the top, once */
+      if (isNl(p) && ((p.sendNow && !p.at && ['draft', 'approved'].indexOf(st) >= 0) || (st === 'draft' && String(nl.subject || '').trim() && String(nl.body || '').trim()))) rdy.push(p);
+      else if (st === 'failed' || st === 'changes') att.push(p);
       else if (st === 'published') pub.push(p);
       else if (!p.at) uns.push(p);
       else up.push(p);
     });
+    if (rdy.length) h += '<h2>Ready to send</h2><p class="empty" style="margin:-4px 0 8px">Newsletters waiting for approval. ' + (rdy.some(function (p) { return p.sendNow && !p.at; }) ? 'One with no time sends as soon as it\'s approved.' : 'Each goes at its time once approved.') + '</p>' + rdy.map(card).join('');
     if (att.length) h += '<h2>Needs attention</h2>' + att.map(card).join('');
     h += '<h2>Coming up</h2>';
     var taken = {}; D.posts.forEach(function (p) { if (p.at) taken[p.at] = 1; });
@@ -643,7 +647,9 @@ main{padding-bottom:96px}
     var refs = nlRefs(body, mode), miss = [], away = [];
     refs.forEach(function (r) { var t = r.trim(); if (!t || /^(data:|cid:|\[|\{)/i.test(t)) return; if (!/^https?:/i.test(t)) { var k = nlKey(t) || t; if (miss.indexOf(k) < 0) miss.push(k); } else if (!nlOurs(t) && away.indexOf(t) < 0) away.push(t); });
     var h = '<h3>Pictures <small>(kept on our server, for any newsletter)</small></h3>';
-    if (ed) h += '<div class="acts"><button class="btn small" id="nlpicadd">Add pictures</button><input type="file" id="nlpicfile" accept="image/jpeg,image/png" multiple hidden></div><p class="empty" id="nlpicmsg" style="margin:6px 0 0">JPEG or PNG, up to 5 MB each. Location and camera details are removed. ' + (mode === 'html' ? 'Any picture in the HTML with the same file name (such as assets/sponsor-salus.jpg) switches to ours by itself.' : 'Then Insert puts one in the newsletter where the cursor is.') + '</p>';
+    var drv = ed && D.me && D.me.nlApprove && cur().nl && cur().nl.drive;   /* From Drive (16 Dec 2026): Matthew and Cammie only */
+    if (ed) h += '<div class="acts"><button class="btn small" id="nlpicadd">Add pictures</button>' + (drv ? '<button class="btn small ghost" id="nldrivebtn">From Drive</button>' : '') + '<input type="file" id="nlpicfile" accept="image/jpeg,image/png" multiple hidden></div><p class="empty" id="nlpicmsg" style="margin:6px 0 0">JPEG or PNG, up to 5 MB each. Location and camera details are removed. ' + (mode === 'html' ? 'Any picture in the HTML with the same file name (such as assets/sponsor-salus.jpg) switches to ours by itself.' : 'Then Insert puts one in the newsletter where the cursor is.') + '</p>';
+    if (drv) h += '<div id="nldrive"' + (NLDRV.open ? '' : ' hidden') + '></div>';
     if (miss.length) h += '<div class="bad" id="nlmiss"><b>' + miss.length + ' picture' + (miss.length === 1 ? '' : 's') + ' still need' + (miss.length === 1 ? 's' : '') + ' uploading:</b> ' + esc(miss.join(', ')) + '</div>';
     else if (refs.length) h += '<p class="good" id="nlmiss" style="margin:8px 0">Every picture in this newsletter has a web address.</p>';
     if (away.length) h += '<div class="req"><b>' + away.length + ' picture' + (away.length === 1 ? ' is' : 's are') + ' on another site.</b> They show for now; keep a copy here so they still show if that site goes (Patch\'s picture host ends with Patch).<ul class="log">' + away.slice(0, 12).map(function (u, i) { return '<li><span class="nlurl">' + esc(u) + '</span>' + (ed ? ' <button class="btn small ghost" data-nlfetch="' + i + '">Keep a copy here</button>' : '') + '</li>'; }).join('') + '</ul></div>';
@@ -674,7 +680,25 @@ main{padding-bottom:96px}
     el.querySelectorAll('[data-nlins]').forEach(function (b) { b.onclick = function () { var im = NLLIB[+b.getAttribute('data-nlins')], ta = $('nbody'), at = ta.selectionStart || ta.value.length, ins = '\n\n![' + im.name.replace(/\.[a-z]+$/, '').replace(/[-_]+/g, ' ') + '](' + im.url + ')\n\n'; ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); readFields(); mark(); nlPics(false); }; });
     el.querySelectorAll('[data-nlcopy]').forEach(function (b) { b.onclick = function () { var u = NLLIB[+b.getAttribute('data-nlcopy')].url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Address copied.'); }).catch(function () { prompt('The picture\'s address:', u); }); }; });
     el.querySelectorAll('[data-nldel]').forEach(function (b) { b.onclick = function () { var im = NLLIB[+b.getAttribute('data-nldel')]; if (!confirm('Delete ' + im.name + ' from the library? Any draft that still uses it will show it as missing.')) return; api('nlimgdel', { image: im.id }).then(function () { NLLIB = null; nlPics(true); toast('Deleted.'); }).catch(function (e) { toast(e.message); }); }; });
+    if ($('nldrivebtn')) $('nldrivebtn').onclick = function () { NLDRV.open = !NLDRV.open; var d = $('nldrive'); d.hidden = !NLDRV.open; if (NLDRV.open) nlDrive(NLDRV.path, after); };
+    if (drv && NLDRV.open) nlDrive(NLDRV.path, after);
     el.querySelectorAll('[data-nlfetch]').forEach(function (b) { b.onclick = function () { var u = away[+b.getAttribute('data-nlfetch')]; b.disabled = true; b.textContent = 'Copying...'; var q = { url: u }; if (!dirty && canEdit(P)) q.post = P.id; api('nlimgfetch', q).then(after).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Keep a copy here'; }); }; });
+  }
+  /* From Drive (16 Dec 2026): Peak's Drive as the cloud computer's read-only copy has it; Add puts a picture through the library's store */
+  var NLDRV = { open: false, path: '' };
+  function nlDrive(path, after) {
+    var d = $('nldrive'); if (!d) return; NLDRV.path = path || ''; d.innerHTML = '<p class="empty">Opening Peak\'s Drive...</p>';
+    api('nldrive', null, '&path=' + encodeURIComponent(NLDRV.path)).then(function (j) {
+      var parts = j.path ? j.path.split('/') : [], crumbs = '<a href="#" data-nldp="">Peak\'s Drive</a>' + parts.map(function (x, i) { return ' / <a href="#" data-nldp="' + esc(parts.slice(0, i + 1).join('/')) + '">' + esc(x.trim()) + '</a>'; }).join('');
+      var h = '<div class="nldrv"><p style="margin:8px 0 4px"><b>' + crumbs + '</b> <small class="empty">(a copy, refreshed every hour; nothing is changed in the Drive)</small></p>';
+      if (j.folders.length) h += '<div class="nldfold">' + j.folders.map(function (f) { return '<button type="button" class="btn small ghost" data-nldp="' + esc((j.path ? j.path + '/' : '') + f.name) + '">&#128193; ' + esc(f.name.trim()) + ' <small>(' + f.n + ')</small></button>'; }).join('') + '</div>';
+      if (j.files.length) h += '<div class="nlpics">' + j.files.map(function (x) { return '<div class="nlpic"><img src="' + API + '?action=nldrivethumb&id=' + esc(x.id) + '" alt="" loading="lazy"><div class="nlpn" title="' + esc(x.name) + '">' + esc(x.name) + '</div><small>' + x.w + ' &times; ' + x.h + '</small><div class="acts"><button class="btn small" data-nldadd="' + esc(x.id) + '">Add</button></div></div>'; }).join('') + '</div>';
+      else if (!j.folders.length) h += '<p class="empty">No pictures here.</p>';
+      d.innerHTML = h + '</div>';
+      d.querySelectorAll('[data-nldp]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); nlDrive(a.getAttribute('data-nldp'), after); }; });
+      d.querySelectorAll('[data-nldadd]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Adding...'; var q = { id: b.getAttribute('data-nldadd') }; if (!dirty && canEdit(P)) q.post = P.id;
+        api('nldriveadd', q).then(function (j2) { toast((j2.image && j2.image.same ? 'Already in the library: ' : 'Added: ') + (j2.image ? j2.image.name : '')); return after(j2); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Add'; }); }; });
+    }).catch(function (e) { d.innerHTML = '<div class="bad">' + esc(e.message) + '</div>'; });
   }
   function nlPreview() {
     var id = P.id, fp = P.fingerprint;
