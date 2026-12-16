@@ -8,7 +8,16 @@ declare(strict_types=1);
  *       site/              the mock's files (html, css, js, img, fonts), uploaded from matthew/clients/peak-pickleball/website-mock/
  *       data/        0700  sessions.json, attempts.json
  *
- * Signed in: serves site/<path> with no-store and noindex headers. Not signed in: the sign-in form only. 10 wrong codes per IP per 15 min. */
+ * Signed in: serves site/<path> with no-store and noindex headers. Not signed in: the sign-in form only. 10 wrong codes per IP per 15 min.
+ *
+ * Review mode (15 Dec 2026, Matthew: "make a website editor in a sense that I can give cammie my mock website and she can make edits on the
+ * pages them self ... Keep it hidden for now but build it out"). Who is signed in comes from the session, never the browser:
+ *   matthew  the mock code (config code_hash) or his own sign-in (ownAnchor): the owner. Review mode is off unless he turns it on (?review=1,
+ *            cookie pm_rv; ?review=0 or "Hide review" turns it off again, leaving a small Review button once he has used it).
+ *   cammie   her own review code (config review['cammie'] = sha256('pmr|' . code); the code itself only in the VM's
+ *            ~/.ssh/peak-mock-review-codes.txt): a reviewer. Review mode is always on for her.
+ * With review mode on, HTML pages get review/review.css + review/review.js added on the way out (the files in site/ are not changed).
+ * The marks API (?review-api=1) and the Markdown export (?review-export=md, Matthew only) live in review-api.php beside config.php. */
 
 $P = getenv('PM_PRIVATE') ?: dirname(__DIR__, 2) . '/peak-site-mock-private';
 header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow, noarchive'); header('X-Content-Type-Options: nosniff');
@@ -22,7 +31,8 @@ $ck = 'pm_s';
 
 function pmPut(string $f, string $s): void { $t = $f . '.tmp' . bin2hex(random_bytes(3)); file_put_contents($t, $s); @chmod($t, 0600); rename($t, $f); }
 function pmJson(string $f): array { $j = json_decode((string) @file_get_contents($f), true); return is_array($j) ? $j : []; }
-function pmSessions(string $D): array { $now = time(); return array_filter(pmJson("$D/sessions.json"), fn($e) => (int) $e > $now); }
+/* a session is its expiry (older ones: Matthew) or ['e' => expiry, 'w' => who] (15 Dec) */
+function pmSessions(string $D): array { $now = time(); return array_filter(pmJson("$D/sessions.json"), fn($e) => (int) (is_array($e) ? ($e['e'] ?? 0) : $e) > $now); }
 function pmAttempts(string $D, string $ip, bool $fail): bool {
     $fp = fopen("$D/att.lock", 'c'); if ($fp) flock($fp, LOCK_EX);
     $j = pmJson("$D/attempts.json"); $b = intdiv(time(), 900); if (($j['b'] ?? null) !== $b) $j = ['b' => $b, 'c' => []];
@@ -32,14 +42,28 @@ function pmAttempts(string $D, string $ip, bool $fail): bool {
     return $n < 10;
 }
 
+$PEOPLE = ['matthew' => ['Matthew', 'owner'], 'cammie' => ['Cammie', 'reviewer']];
+/** which person a sign-in code belongs to: the mock code is Matthew's; each review code (sha256('pmr|' . code)) its reviewer's */
+function pmWhoFor(string $code, string $hash, array $review, array $people): ?string {
+    if (hash_equals($hash, hash('sha256', 'pm|' . $code))) return 'matthew';
+    $h = hash('sha256', 'pmr|' . $code);
+    foreach ($review as $w => $rh) if ($w !== 'matthew' && isset($people[$w]) && strlen((string) $rh) === 64 && hash_equals((string) $rh, $h)) return (string) $w;
+    return null;
+}
+
 $tok = (string) ($_COOKIE[$ck] ?? '');
-$signed = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(pmSessions($D)[hash('sha256', $tok)]);
+$who = null;
+if ($tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok)) {
+    $se = pmSessions($D)[hash('sha256', $tok)] ?? null;
+    if ($se !== null) { $w = is_array($se) ? (string) ($se['w'] ?? 'matthew') : 'matthew'; $who = isset($PEOPLE[$w]) ? $w : null; }
+}
+$signed = $who !== null;
 /* 10 Dec 2026 (Matthew: "yes let me straight in when im signed in"): his own Peak app sign-in (the desk's peakdesk cookie, path /) opens the
    preview with no code. Matthew Sharpe's session only, within its year; nobody else's, Claude Check's included. Read only: the desk's file is
    never written here. Later the same day (one sign-in) the check moved to owner-signin/owner.php, which also takes his J.A.R.V.I.S. sign-in. */
 $ownF = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
 if (is_file($ownF)) require_once $ownF;
-if (!$signed && function_exists('ownAnchor') && !isset($_POST['out'])) $signed = ownAnchor(trim($base, '/')) !== null;
+if (!$signed && function_exists('ownAnchor') && !isset($_POST['out']) && ownAnchor(trim($base, '/')) !== null) { $signed = true; $who = 'matthew'; }
 $msg = '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST' && isset($_POST['out'])) {
@@ -52,14 +76,17 @@ if (!$signed && $method === 'POST') {
     $code = trim((string) ($_POST['code'] ?? ''));
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     if (!pmAttempts($D, $ip, false)) $msg = 'Too many tries. Wait 15 minutes.';
-    elseif ($code !== '' && hash_equals($hash, hash('sha256', 'pm|' . $code))) {
-        $t = bin2hex(random_bytes(32)); $s = pmSessions($D); $s[hash('sha256', $t)] = time() + 86400 * 30; pmPut("$D/sessions.json", json_encode($s));
+    elseif ($code !== '' && ($w = pmWhoFor($code, $hash, (array) ($cfg['review'] ?? []), $PEOPLE)) !== null) {
+        $t = bin2hex(random_bytes(32)); $s = pmSessions($D); $s[hash('sha256', $t)] = ['e' => time() + 86400 * 30, 'w' => $w]; pmPut("$D/sessions.json", json_encode($s));
         setcookie($ck, $t, ['expires' => time() + 86400 * 30, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
         if (function_exists('ownClearOut')) ownClearOut(trim($base, '/'));
         header('Location: ' . $base, true, 303); exit;
     } else { pmAttempts($D, $ip, true); $msg = 'That code did not work.'; }
 }
 
+if (!$signed && (isset($_GET['review-api']) || isset($_GET['review-export']))) {
+    http_response_code(401); header('Content-Type: application/json'); exit('{"error":"Signed out. Reload the page and sign in again."}');
+}
 if (!$signed) {
     http_response_code($msg ? 401 : 200);
     header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'");
@@ -76,6 +103,21 @@ if (!$signed) {
     exit;
 }
 
+// Review mode (15 Dec 2026): the marks API, Matthew's on/off switch, and which pages get the review layer
+// the page's API token is tied to this sign-in: the session cookie, or (his own sign-in) the anchor cookies
+$sid = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(pmSessions($D)[hash('sha256', $tok)])
+    ? hash('sha256', $tok) : hash('sha256', 'own|' . ($_COOKIE['tvpk'] ?? '') . '|' . ($_COOKIE['peakdesk'] ?? '') . '|' . ($_COOKIE['jvown'] ?? ''));
+$rvToken = hash_hmac('sha256', 'rv|' . $who . '|' . $sid, $hash);
+if (isset($_GET['review-api']) || isset($_GET['review-export'])) { require "$P/review-api.php"; exit; }
+$rvC = (string) ($_COOKIE['pm_rv'] ?? '');
+if ($who === 'matthew' && $method === 'GET' && isset($_GET['review'])) {
+    $rvC = $_GET['review'] === '1' ? '1' : '0';
+    setcookie('pm_rv', $rvC, ['expires' => time() + 86400 * 365, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    $q = $_GET; unset($q['review']);
+    header('Location: ' . (string) parse_url($_SERVER['REQUEST_URI'] ?? $base, PHP_URL_PATH) . ($q ? '?' . http_build_query($q) : ''), true, 303); exit;
+}
+$rvMode = $who === 'cammie' || ($who === 'matthew' && $rvC === '1') ? 'on' : ($who === 'matthew' && $rvC === '0' ? 'pill' : '');
+
 // Signed in: serve the requested file from site/
 $uri = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
 $rel = substr($uri, strlen($base)); if ($rel === false || $rel === '') $rel = 'index.html';
@@ -89,6 +131,17 @@ $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
 if (!isset($types[$ext])) { http_response_code(404); exit; }
 header('Content-Type: ' . $types[$ext]);
 if ($ext !== 'html') header('Cache-Control: private, max-age=3600'); // assets: cached in this browser only
+if ($ext === 'html' && $rvMode !== '') {
+    $rvV = substr(md5((string) @filemtime("$root/review/review.js") . '|' . (string) @filemtime("$root/review/review.css")), 0, 8);
+    $a = fn(string $v) => htmlspecialchars($v, ENT_QUOTES);
+    $tag = '<link rel="stylesheet" href="' . $a($base) . 'review/review.css?v=' . $rvV . '">';
+    $js = '<script src="' . $a($base) . 'review/review.js?v=' . $rvV . '" defer data-mode="' . $rvMode . '" data-base="' . $a($base)
+        . '" data-who="' . $a($who) . '" data-name="' . $a($PEOPLE[$who][0]) . '" data-role="' . $a($PEOPLE[$who][1]) . '" data-token="' . $rvToken . '"></script>';
+    $h = (string) file_get_contents($f);
+    $h = stripos($h, '</head>') !== false ? substr_replace($h, $tag . "\n</head>", stripos($h, '</head>'), 7) : $tag . $h;
+    $h = strripos($h, '</body>') !== false ? substr_replace($h, $js . "\n</body>", strripos($h, '</body>'), 7) : $h . $js;
+    header('Content-Length: ' . strlen($h)); echo $h; exit;
+}
 $size = filesize($f); header('Accept-Ranges: bytes');
 // Byte ranges (23 Nov, for the hero video): Safari on iPhone won't play a video without them.
 if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $r)) {

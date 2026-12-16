@@ -1,0 +1,37 @@
+/* Peak website mock: review mode, marks drawn on the page (15 Dec 2026). Only loaded when review mode is on (gate.php adds it).
+   The toolbar, panel and forms live in review.js's own shadow root; this file only styles what sits inside the page itself. */
+
+mark.pmr-m { color: inherit; padding: 0 1px; border-radius: 2px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+mark.pmr-hl.pmr-c-yellow { background: rgba(255, 221, 51, .55); }
+mark.pmr-hl.pmr-c-green { background: rgba(102, 221, 136, .5); }
+mark.pmr-hl.pmr-c-pink { background: rgba(255, 128, 191, .45); }
+mark.pmr-hl.pmr-c-blue { background: rgba(35, 197, 226, .4); }
+mark.pmr-st { background: rgba(226, 54, 54, .12); text-decoration: line-through 2px #d42a2a; }
+ins.pmr-ins { text-decoration: none; background: rgba(46, 170, 90, .16); color: #11643a; border-bottom: 2px solid #2eaa5a; margin-left: 4px; padding: 0 3px;
+  border-radius: 2px; font-style: normal; white-space: pre-wrap; }
+mark.pmr-m.pmr-closed, ins.pmr-ins.pmr-closed { opacity: .5; }
+span.pmr-badge { display: inline-block; vertical-align: super; font: 700 10px/16px Arial, Helvetica, sans-serif; min-width: 16px; height: 16px; padding: 0 4px;
+  margin-left: 2px; border-radius: 8px; background: #0b1a2e; color: #7ee4f5; text-align: center; letter-spacing: 0; cursor: pointer; text-decoration: none;
+  user-select: none; -webkit-user-select: none; }
+
+#pmr-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2147482000; pointer-events: none; }
+#pmr-layer .pmr-pin { position: absolute; width: 30px; height: 30px; margin: -30px 0 0 -4px; padding: 0; border: 2px solid #fff; border-radius: 15px 15px 15px 2px;
+  background: #0b1a2e; color: #7ee4f5; font: 700 13px/26px Arial, Helvetica, sans-serif; text-align: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+#pmr-layer .pmr-pin.pmr-closed { opacity: .45; }
+#pmr-layer .pmr-box { position: absolute; border: 2px dashed #23C5E2; border-radius: 6px; box-shadow: 0 0 0 1px rgba(11, 26, 46, .5); pointer-events: none; }
+#pmr-layer .pmr-box.pmr-closed { opacity: .4; }
+#pmr-layer .pmr-box > button { position: absolute; left: -2px; top: -26px; pointer-events: auto; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; border: 0; border-radius: 6px 6px 6px 0; background: #0b1a2e; color: #fff; font: 700 12px/24px Arial, Helvetica, sans-serif;
+  padding: 0 8px; cursor: pointer; }
+#pmr-layer .pmr-box > button i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 6px; border: 1px solid #fff; vertical-align: -1px; }
+#pmr-layer .pmr-hover { position: absolute; border: 2px solid #23C5E2; background: rgba(35, 197, 226, .12); border-radius: 4px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(11, 26, 46, .08); }
+#pmr-layer .pmr-hover span { position: absolute; left: -2px; top: -22px; background: #23C5E2; color: #0b1a2e; font: 700 11px/20px Arial, sans-serif; padding: 0 6px;
+  border-radius: 4px 4px 4px 0; white-space: nowrap; }
+
+.pmr-flash { animation: pmr-flash 1.6s ease-out 1; }
+@keyframes pmr-flash { 0%, 40% { box-shadow: 0 0 0 4px #ff3d7f; outline: 3px solid #ff3d7f; } 100% { box-shadow: 0 0 0 0 transparent; outline: 0 solid transparent; } }
+html.pmr-picking, html.pmr-picking * { cursor: crosshair !important; }
+@media (prefers-reduced-motion: reduce) { .pmr-flash { animation: none; outline: 3px solid #ff3d7f; } }
+body.pmr-on { padding-bottom: 76px; }
