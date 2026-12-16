@@ -81,7 +81,7 @@ try {
   const PC = [process.env.PUPPETEER_CORE, '/tmp/claude-1000/s/112285916551/scratchpad/node_modules/puppeteer-core'].find(p => p && fs.existsSync(path.join(p, 'lib/esm/puppeteer/puppeteer-core.js')));
   if (!PC) console.log('home-test: PUPPETEER_CORE not set: the To do strip checks were skipped');
   else {
-    for (const f of ['index.html', 'home.js', 'home.css', 'traverse-mark-reverse.svg', 'traverse-mark-color.svg', 'pk.js', 'sixfold/index.html', 'traverse/index.html', 'surge/index.html', 'sixfold/sixfold-mark.svg', 'surge/surge-wordmark-white.svg', 'traverse/365-badge.png']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
+    for (const f of ['index.html', 'home.js', 'home.css', 'app-icons.js', 'icon.svg', 'traverse-mark-reverse.svg', 'traverse-mark-color.svg', 'pk.js', 'sixfold/index.html', 'traverse/index.html', 'surge/index.html', 'sixfold/sixfold-mark.svg', 'surge/surge-wordmark-white.svg', 'traverse/365-badge.png']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
     /* a stand-in for the Peak app's answer (his Peak sign-in): 435 five-star waiting, 2 to sign, reviews 9 (7 low), 0 follow-ups, 1 inbox, 4 leads */
     w(path.join(T, 'public_html/peak-desk-28d38d/api/desk.php'), `<?php header('Content-Type: application/json'); if (($_GET['action'] ?? '') === 'myleads') { echo '{"ok":true,"counts":{"open":4}}'; exit; }
 echo json_encode(['ok' => true, 'name' => 'Matthew Sharpe', 'summary' => ['five' => ['n' => 12, 'waiting' => 435], 'tosign' => ['n' => 2]], 'tiles' => [['k' => 'reviews', 'n' => ['waiting' => 9, 'low' => 7]], ['k' => 'desk', 'n' => ['due' => 0, 'late' => 0, 'inbox' => 1]], ['k' => 'numbers', 'n' => ['label' => 'paying members', 'now' => 312, 'before' => 308, 'asOf' => '2026-12-11']]]]);`);
@@ -158,7 +158,7 @@ echo json_encode(['ok' => true, 'today' => '2026-12-12', 'last' => ['from' => '2
       await pg.goto(base + 'sixfold/', { waitUntil: 'networkidle0' }); await pg.evaluate(() => localStorage.removeItem('home.nums.open.sixfold')); await pg.reload({ waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 400));
       const NB = () => pg.evaluate(() => { const w = document.querySelector('section[data-co] .nbx'), b = w.querySelector('.nbi'), t = w.querySelector('.nbtog'); return { shut: w.classList.contains('shut'), hidden: b.hidden, h: Math.round(w.getBoundingClientRect().height), title: t.querySelector('.nbtl b').textContent, sum: t.querySelector('.nbsum').textContent, exp: t.getAttribute('aria-expanded'), h2s: document.querySelectorAll('section[data-co] h2').length }; });
       let nb = await NB();
-      ok(nb.shut && nb.hidden && nb.exp === 'false' && nb.h < 90 && nb.title === 'Numbers' && nb.sum === 'Last week: 2 jobs · $749' && nb.h2s === 1, 'numbers bubble: closed to start, title + one line ' + JSON.stringify(nb));
+      ok(nb.shut && nb.hidden && nb.exp === 'false' && nb.h < 90 && nb.title === 'Benchmark' && nb.sum === 'Last week: 2 jobs · $749' && nb.h2s === 1, 'numbers bubble: closed to start, title + one line ' + JSON.stringify(nb));
       if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'sixfold-numbers-shut-1366.png'), fullPage: true });
       await pg.click('section[data-co] .nbtog'); nb = await NB();
       ok(!nb.shut && !nb.hidden && nb.exp === 'true' && nb.h > 300, 'numbers bubble: a tap opens the full numbers ' + JSON.stringify(nb));

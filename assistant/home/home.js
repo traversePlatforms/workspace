@@ -60,7 +60,10 @@
     var a = el(it.soon ? 'div' : 'a', 'tile' + (it.soon ? ' soon' : '')); a.setAttribute('role', 'listitem');
     if (!it.soon) { a.href = it.href; if (it.ext) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', go(it)); }
     if (it.k) a.setAttribute('data-app', it.k);
-    var ic = el('span', 'ic'); ic.innerHTML = IC[it.ic] || ''; a.appendChild(ic);
+    /* 16 Dec 2026 (Matthew: "Go ahead with the icons you made for them. Have each one branded in the company colors"): a tile with app: '<kind>'
+       shows that app's icon (shared/app-icons, app-icons.js) in this home's company colours (HOME.co); the rest keep their line icons */
+    var kit = it.app && window.AppIcons && window.AppIcons.tile(it.app, H.co || 'traverse', 46);
+    var ic = el('span', kit ? 'ic kit' : 'ic'); ic.innerHTML = kit || IC[it.ic] || ''; a.appendChild(ic);
     a.appendChild(el('b', 'nm', it.name));
     var d = el('span', 'd', it.soon ? 'Coming soon' : it.line); if (it.ext && !it.soon) { var x = el('em', null, 'Opens a new window ↗'); d.appendChild(x); } a.appendChild(d);
     return a;

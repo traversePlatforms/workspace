@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">
-<title>Sixfold</title>
+<title>Base Camp · Sixfold</title>
 <meta name="theme-color" content="#0E1512">
 <link rel="stylesheet" href="../home.css">
-<link rel="icon" href="sixfold-mark.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Sixfold's home (8 Dec 2026, Matthew: "we need a home page for Sixfold and Surge"), opened from the Traverse home. Sixfold is Brandon's company,
      run by Jen since 15 Nov; Matthew consults. Sixfold's own look leads (the agreed palette: Pine Black #0E1512, Ember #E4703A, Moss #8AA07A,
      Bone #EDE7DC, Timber #1F2A25; the Ridge mark; the serif wordmark) with a small "Built by Traverse" credit at the bottom. Every tile is an
@@ -37,11 +37,11 @@ h1{font-family:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Geor
 <main class="wrap" id="main"></main>
 <footer class="foot">Built by <img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
 <script>
-window.HOME = { sections: [
+window.HOME = { co: 'sixfold', sections: [
   { title: 'Sixfold', kind: 'tiles', items: [
     { k: 'app', name: 'Sixfold 365 app', line: 'Leads, quotes, jobs and crews', href: '/summit-de59ae83/', ic: 'app' },
-    { k: 'posts', name: 'Posts', line: 'Sixfold 365’s post calendar', href: '/posts-ab8c57/', ic: 'posts' },
-    { k: 'emails', name: 'Emails', line: 'Sixfold’s automatic emails', href: '/emails-946ea2/', ic: 'outbox' },
+    { k: 'posts', name: 'Posts', line: 'Sixfold 365’s post calendar', href: '/posts-ab8c57/', ic: 'posts', app: 'posts' },
+    { k: 'emails', name: 'Dispatch', line: 'Sixfold’s automatic emails', href: '/emails-946ea2/', ic: 'outbox', app: 'dispatch' },
     { k: 'site', name: 'Website', line: '365aeration.com', href: 'https://365aeration.com/', ic: 'site' },
     /* 12 Dec 2026 (Matthew: "remove the site stat bubble now that we have the larger site stat widget ... across the board"): the Site
        stats tile is gone; the Site stats card below opens the same page */
@@ -49,13 +49,14 @@ window.HOME = { sections: [
   ] },
   /* Numbers (12 Dec 2026, Matthew: "can we make a number bubble for all of the business, and include all the number we pull from data just like
      we do with peak"): home.js numbersCard; every number with its source and as-of time; only numbers we already pull or hold */
-  { title: 'Numbers', kind: 'numbers', co: 'sixfold', name: 'Sixfold', left: 'Website visits are in Site stats below.' },
+  { title: 'Benchmark', kind: 'numbers', co: 'sixfold', name: 'Sixfold', left: 'Website visits are in Site stats below.' },
   /* Site stats (12 Dec 2026): 365aeration.com's numbers, from Site stats (only for a browser signed in to it) */
   { title: 'Site stats', kind: 'stats', items: [
     { site: 'sixfold365', name: '365aeration.com', line: 'Visits to the Sixfold 365 website', href: '/stats-54b859/?s=sixfold365' }
   ] }
 ] };
 </script>
+<script src="../app-icons.js"></script>
 <script src="../home.js"></script>
 </body>
 </html>

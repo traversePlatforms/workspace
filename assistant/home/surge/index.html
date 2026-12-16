@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">
-<title>Surge</title>
+<title>Base Camp · Surge</title>
 <meta name="theme-color" content="#0a0a0a">
 <link rel="stylesheet" href="../home.css">
-<link rel="icon" href="../icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Surge's home (8 Dec 2026, Matthew: "we need a home page for Sixfold and Surge"), opened from the Traverse home. Unlisted: nothing links here
      but the Traverse home. Surge's own look leads (the dark site ramp: ground #0a0a0a, brand green #4abe4a, deep green #2e8b2e for green text on
      light; the stepped wordmark) with a small "Built by Traverse" credit at the bottom. No client of Surge's is named or shown here. Every tile
@@ -38,17 +38,17 @@ a.tile:hover{border-color:#2e8b2e}
 <main class="wrap" id="main"></main>
 <footer class="foot">Built by <img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
 <script>
-window.HOME = { sections: [
+window.HOME = { co: 'surge', sections: [
   { title: 'Surge', kind: 'tiles', items: [
     { k: 'hire', name: 'Hiring desk', line: 'Applicants, interviews and hires', href: '/hire-d219d7/', ic: 'hire' },
-    { k: 'posts', name: 'Posts', line: 'Surge’s post calendar', href: '/posts-5b27dc/', ic: 'posts' },
-    { k: 'emails', name: 'Emails', line: 'Surge’s automatic emails', href: '/emails-edef7a/', ic: 'outbox' },
+    { k: 'posts', name: 'Posts', line: 'Surge’s post calendar', href: '/posts-5b27dc/', ic: 'posts', app: 'posts' },
+    { k: 'emails', name: 'Dispatch', line: 'Surge’s automatic emails', href: '/emails-edef7a/', ic: 'outbox', app: 'dispatch' },
     { k: 'site', name: 'Website', line: 'surgeftw.com', href: 'https://surgeftw.com/', ic: 'site', ext: true },
     { k: 'docs', name: 'Documents', line: 'Every Surge PDF and document', href: '/docs-6c1f4e/?c=surge', ic: 'docs' }
   ] },
   /* Numbers (12 Dec 2026, Matthew: "can we make a number bubble for all of the business, and include all the number we pull from data just like
      we do with peak"): home.js numbersCard; every number with its source and as-of time; only numbers we already pull or hold */
-  { title: 'Numbers', kind: 'numbers', co: 'surge', name: 'Surge', left: 'Not pulled, so not here: LinkedIn and Facebook numbers (followers, reach), the Hiring desk (not live with real applicants yet). Website visits are in Site stats below.' },
+  { title: 'Benchmark', kind: 'numbers', co: 'surge', name: 'Surge', left: 'Not pulled, so not here: LinkedIn and Facebook numbers (followers, reach), the Hiring desk (not live with real applicants yet). Website visits are in Site stats below.' },
   /* Site stats (12 Dec 2026, Matthew: "we dont have a site stat one for surge ... we should and create a site stat widget"): surgeftw.com's
      numbers from our own cookie-free counting (shared/site-analytics, on surgeftw.com since 12 Dec), only for a browser signed in to Site stats */
   { title: 'Site stats', kind: 'stats', items: [
@@ -56,6 +56,7 @@ window.HOME = { sections: [
   ] }
 ] };
 </script>
+<script src="../app-icons.js"></script>
 <script src="../home.js"></script>
 </body>
 </html>

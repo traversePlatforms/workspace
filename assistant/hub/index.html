@@ -59,7 +59,7 @@
      stats tabs came off the bar; every one of those tools is still at its own address, reached from the Home tab inside the same frame.
      Clicking Home while it is showing takes its frame back to the Traverse home. A remembered tab that no longer exists opens Home. */
   var APPS = [
-    { id: 'home', name: 'Home', url: '/home-bb5624/', icon: '/home-bb5624/icon-192.png' },
+    { id: 'home', name: 'Base Camp', url: '/home-bb5624/', icon: '/home-bb5624/icon.svg' },
     /* J.A.R.V.I.S. (2026-11-18, Matthew: "Yeah I want it them merged together"; "Definitely the halo version"): his Assistant and the J.A.R.V.I.S. desk in one page, inside the Assistant (its sign-in). Was the field app opened into the chat (/summit-de59ae83/?jarvis=1, 2 Nov); that chat still works in the field app */
     { id: 'jarvis', name: 'J.A.R.V.I.S.', url: '/a-e018bb82/jarvis/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2303060c%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2222%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%222%204%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-width%3D%223%22%2F%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2232%22%20rx%3D%226%22%20ry%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.7%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%224.5%22%20fill%3D%22%23dffbff%22%2F%3E%3C%2Fsvg%3E' }
   ];
@@ -90,7 +90,7 @@
   function keys(f) { try { f.contentWindow.document.addEventListener('keydown', onKey); } catch (e) {} }
   document.addEventListener('keydown', onKey);
   APPS.forEach(function (a, i) {
-    var t = document.createElement('button'); t.className = 'tab'; t.type = 'button'; t.setAttribute('role', 'tab'); t.title = a.name + ' (Alt+' + (i + 1) + ')'; if (a.id === 'home') t.setAttribute('aria-label', 'Home: the Traverse home (Alt+1; click again to go back to it)');
+    var t = document.createElement('button'); t.className = 'tab'; t.type = 'button'; t.setAttribute('role', 'tab'); t.title = a.name + ' (Alt+' + (i + 1) + ')'; if (a.id === 'home') t.setAttribute('aria-label', 'Base Camp: your home screen (Alt+1; click again to go back to it)');
     var im = document.createElement('img'); im.src = a.icon; im.alt = ''; t.appendChild(im);
     var s = document.createElement('span'); s.textContent = a.name; t.appendChild(s);
     var k = document.createElement('kbd'); k.textContent = 'Alt+' + (i + 1); t.appendChild(k);
@@ -160,7 +160,7 @@
         if (!k || !k.ok) throw new Error((k && k.error) || 'no key');
         return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.publicKey) }); });
       }).then(function (sub) { return post('pushsubscribe', { subscription: sub.toJSON(), device: (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer') + ' hub' }); })
-        .then(function (j) { if (j && j._status === 401) { alert('Sign in to the Sixfold 365 app first (Home, Sixfold, Sixfold 365 app), then turn alerts on.'); return; } if (!j || !j.ok) throw new Error((j && j.error) || 'not saved'); bellPaint(true); alert('Alerts are on for this device.'); })
+        .then(function (j) { if (j && j._status === 401) { alert('Sign in to the Sixfold 365 app first (Base Camp, Sixfold, Sixfold 365 app), then turn alerts on.'); return; } if (!j || !j.ok) throw new Error((j && j.error) || 'not saved'); bellPaint(true); alert('Alerts are on for this device.'); })
         .catch(function (e) { alert('Could not turn alerts on: ' + (e && e.message ? e.message : 'try again')); bellState(); });
     });
   });

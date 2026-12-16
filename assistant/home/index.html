@@ -6,12 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">
-<title>Traverse</title>
+<title>Base Camp</title>
 <meta name="theme-color" content="#13294b">
 <link rel="preload" href="fonts/FamiljenGrotesk-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="Traverse"><meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Base Camp"><meta name="mobile-web-app-capable" content="yes">
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});   /* only so it installs as an app; it keeps nothing */</script>
 <!-- The Traverse home (8 Dec 2026, Matthew: "It would be beneficial and clear up some space on top of J.A.R.V.I.S. to have a Traverse home page
      similar to what I have with Peak. It will have all my clients on there that lead to those client homepages ... This way we can completely
@@ -27,20 +27,20 @@
     <button type="button" class="ib" id="look"></button>
   </div>
   <p class="date" id="today"></p>
-  <h1>Home</h1>
+  <h1>Base Camp</h1>
   <p class="sub">Traverse and your clients.</p>
 </div></header>
 <main class="wrap" id="main"></main>
 <footer class="foot"><img class="mk-l" src="traverse-mark-color.svg" alt=""><img class="mk-d" src="traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
 <script>
-window.HOME = { sections: [
+window.HOME = { co: 'traverse', sections: [
   /* 12 Dec 2026 (Matthew: "add some stats like we do for peak, that has like to do I need to do for each company"): home.js todoCard */
   { title: 'To do', kind: 'todo' },
   { title: 'Companies', kind: 'clients', items: [
-    { nums: 'traverse', name: 'Traverse', line: 'Prospects, Outbox, posts, site stats, website', href: 'traverse/', logo: 'traverse-mark-reverse.svg', logoH: 40, bg: '#13294b', acc: '#d6400c' },
-    { nums: 'peak', name: 'Peak Pickleball', line: 'Sponsors, QR codes, numbers', href: '/peak-desk-28d38d/home/?from=traverse', logo: '/peak-desk-28d38d/peak-logo.png', invert: true, logoH: 22, bg: '#1F3D67', acc: '#23C5E2' },
-    { nums: 'sixfold', name: 'Sixfold', line: 'The Sixfold 365 app, posts, emails, site', href: 'sixfold/', logo: 'sixfold/sixfold-mark.svg', logoH: 46, bg: '#0E1512', acc: '#E4703A' },
-    { nums: 'surge', name: 'Surge', line: 'Hiring desk, posts', href: 'surge/', logo: 'surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a' }
+    { nums: 'traverse', name: 'Traverse', line: 'Prospect Desk, Dispatch, Posts, Site stats, websites', href: 'traverse/', logo: 'traverse-mark-reverse.svg', logoH: 40, bg: '#13294b', acc: '#d6400c' },
+    { nums: 'peak', name: 'Peak Pickleball', line: 'Waypoint, QR Maker, Benchmark', href: '/peak-desk-28d38d/home/?from=traverse', logo: '/peak-desk-28d38d/peak-logo.png', invert: true, logoH: 22, bg: '#1F3D67', acc: '#23C5E2' },
+    { nums: 'sixfold', name: 'Sixfold', line: 'The Sixfold 365 app, Posts, Dispatch, site', href: 'sixfold/', logo: 'sixfold/sixfold-mark.svg', logoH: 46, bg: '#0E1512', acc: '#E4703A' },
+    { nums: 'surge', name: 'Surge', line: 'Hiring desk, Posts, Dispatch', href: 'surge/', logo: 'surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a' }
   ] },
   /* 12 Dec 2026 (Matthew: "include that connectivity pdf we made, so i know what all traverse is connected to. Make it a separate page and
      bubble."): connections/ shows assistant/connections/connections.html and its PDF, his one sign-in only */
@@ -54,6 +54,7 @@ window.HOME = { sections: [
   ] }
 ] };
 </script>
+<script src="app-icons.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

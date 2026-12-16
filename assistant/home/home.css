@@ -137,3 +137,4 @@ a.nbs:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radiu
 button.tile.grp{font:inherit;text-align:left;cursor:pointer;width:100%}button.tile.grp.on{border-color:var(--acc,currentColor);box-shadow:0 0 0 2px var(--acc,currentColor) inset}
 .subtiles{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:18px}.subtiles .subh{margin:0 0 10px;font-size:15px}
 .tile .grpm{margin-top:auto;font-style:normal;font-weight:700;font-size:13px;color:var(--acc,#d6400c)}button.tile.grp.on .grpm{opacity:.7}
+.tile .ic.kit{background:none;box-shadow:none;width:46px;height:46px}.tile .ic.kit svg{width:46px;height:46px;stroke:none;fill:initial}

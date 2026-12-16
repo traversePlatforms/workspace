@@ -1,3 +1,4 @@
+// SUPERSEDED 16 Dec 2026: the home's icons are now the Base Camp icon from shared/app-icons/make.cjs (do not run this; it would put the old mark back).
 // The Traverse home's app icons (8 Dec 2026): the Traverse route mark, white line and flag-orange end, on navy.
 //   node assistant/home/make-icons.cjs      writes icon-192.png, icon-512.png, icon-maskable-512.png and apple-touch-icon.png beside it
 'use strict';

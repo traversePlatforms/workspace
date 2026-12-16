@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..', '..', 'hub');
 const CHROME = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
-const WANT = ['Home', 'J.A.R.V.I.S.'];   /* 8 Dec: the Traverse home and J.A.R.V.I.S. only (the other tools are tiles on the Traverse home) */
+const WANT = ['Base Camp', 'J.A.R.V.I.S.'];   /* 16 Dec: Home is called Base Camp */   /* 8 Dec: the Traverse home and J.A.R.V.I.S. only (the other tools are tiles on the Traverse home) */
 let pass = 0, failN = 0; const ok = (c, w) => { if (c) pass++; else { failN++; console.log('FAIL:', w); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -51,12 +51,12 @@ try {
     for (let i = 0; i < WANT.length; i++) {
       await ev('document.querySelectorAll(".tab")[' + i + '].click()'); await sleep(700);
       const r = await ev('(()=>{const f=[...document.querySelectorAll("#frames iframe")].filter(x=>!x.hidden);let t="";try{t=f[0].contentDocument.title}catch(e){t="cross"}return {n:f.length,src:f[0]&&f[0].getAttribute("src"),t,sel:document.querySelector(".tab[aria-selected=true]").title}})()');
-      ok(r && r.n === 1 && (/^stub /.test(r.t) || (WANT[i] === 'Home' && r.t === 'Traverse')) && r.sel.startsWith(WANT[i]), WANT[i] + ' opens in its frame (' + JSON.stringify(r) + ')');
+      ok(r && r.n === 1 && (/^stub /.test(r.t) || (WANT[i] === 'Base Camp' && r.t === 'Base Camp')) && r.sel.startsWith(WANT[i]), WANT[i] + ' opens in its frame (' + JSON.stringify(r) + ')');
     }
     await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"2",altKey:true,bubbles:true}))'); await sleep(500);
     ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('J.A.R.V.I.S.'), 'Alt+2 opens J.A.R.V.I.S.');
     await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"1",altKey:true,bubbles:true}))'); await sleep(500);
-    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Home'), 'Alt+1 opens Home');
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Base Camp'), 'Alt+1 opens Home');
     /* 8 Dec: a tile opens inside the Home frame; clicking Home again brings the frame back to the Traverse home */
     const hf = 'document.querySelector("#frames iframe[src=\'/home-bb5624/\']")';
     const tiles = await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".client,.tile")].map(a=>a.getAttribute("href"))})()');
@@ -64,7 +64,7 @@ try {
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'traverse/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/traverse/', 'the Traverse card opens Traverse\'s own home in the frame');
     ok(await ev(hf + '.contentWindow.document.querySelector("a.jvgo[href=\'/a-e018bb82/jarvis/\']") !== null'), 'J.A.R.V.I.S.: the blue button on the Traverse home pages opens his J.A.R.V.I.S. app (9 Dec)');
-    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/emails-e0c051/', '/posts-b7bd0e/', '/docs-6c1f4e/?c=traverse']), 'Traverse\'s home has its tools (Emails and Posts its own since 9 Dec) and Documents (9 Dec); Site stats and Website are cards since 12 Dec');
+    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll("section > .tiles > a.tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/emails-e0c051/', '/posts-b7bd0e/', '/docs-6c1f4e/?c=traverse']), 'Traverse\'s home has its tools (Emails and Posts its own since 9 Dec) and Documents (9 Dec); Site stats and Website are cards since 12 Dec (the Field sales app group, 14 Dec, is a button)');
     await ev(hf + '.contentDocument.querySelector("[data-app=outbox]").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/emails-e0c051/', 'a Traverse tile opens inside the Home frame');
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
@@ -87,7 +87,7 @@ try {
       ok(m && m.right <= m.w + 1 && m.left >= 0 && (w < 1440 || m.fits), 'at ' + w + ' px the last button of the bar can be reached' + (w >= 1440 ? ' without sliding' : '') + ' (' + JSON.stringify(m) + ')');
     }
     await ev('localStorage.setItem("hub.tab","outbox")'); await cdp('Page.reload'); await sleep(2000);
-    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Home'), 'a remembered tab that no longer exists (outbox) opens Home');
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Base Camp'), 'a remembered tab that no longer exists (outbox) opens Home');
   }
 } finally { try { ws && ws.close(); } catch {} ch.kill(); if (srv) srv.kill(); }
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
