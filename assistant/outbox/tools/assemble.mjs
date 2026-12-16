@@ -18,7 +18,7 @@ if (!out) { console.error('usage: node assemble.mjs <out folder>'); process.exit
 /* 2026-12-09: one Emails app per company. The same Outbox code goes into each company's folder (public/lib.php OB_INSTANCES says which
    company a folder is); the Peak sender only into Peak's (outbox-092b0f, the original address), Outbox automations into every company that
    has them (not Surge). */
-const APPS = { 'outbox-092b0f': { peak: true, auto: true }, 'emails-946ea2': { auto: true }, 'emails-e0c051': { auto: true }, 'emails-edef7a': {} };
+const APPS = { 'outbox-092b0f': { peak: true, auto: true, co: 'peak' }, 'emails-946ea2': { auto: true, co: 'sixfold' }, 'emails-e0c051': { auto: true, co: 'traverse' }, 'emails-edef7a': { co: 'surge' } };
 const A = path.join(out, 'outbox-092b0f'), P = path.join(A, 'peak'), O = path.join(out, 'peak-mail-31dc56');
 for (const d of [...Object.keys(APPS).map(k => path.join(out, k)), O]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
 fs.mkdirSync(P, { recursive: true });
@@ -32,6 +32,8 @@ for (const [k, how] of Object.entries(APPS)) {
   /* the one Emails page (12 Dec 2026): the Sending tab's code and the Automations stylesheet, beside index.php in every company's folder (Surge's too) */
   fs.copyFileSync(path.join(OB, 'public', 'sending.js'), path.join(D, 'sending.js'));
   fs.copyFileSync(path.join(OB, 'auto', 'public', 'app.css'), path.join(D, 'app.css'));
+  /* Dispatch's icon (16 Dec 2026) in this company's colours: icon.svg (favicon + header mark), apple-touch-icon.png, icon-192/512 (shared/app-icons/make.cjs) */
+  for (const f of fs.readdirSync(path.join(OB, 'public', 'icons', how.co))) fs.copyFileSync(path.join(OB, 'public', 'icons', how.co, f), path.join(D, f));
   if (!how.auto) continue;
   /* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
   fs.cpSync(path.join(OB, 'auto', 'public'), path.join(D, 'auto'), { recursive: true });

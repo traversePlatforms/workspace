@@ -13,7 +13,7 @@ if (!$ok && is_file(__DIR__ . '/auto/lib.php')) {
     if ($u !== null) foreach ((array) (obInst()['ws'] ?? []) as $w) if (!empty($u['super']) || isset($u['roles'][$w])) $ok = true;
 }
 if (obCo() === 'traverse') { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit('Not found.'); }   /* 13 Dec 2026: no guide for Traverse's own Emails app */
-if (!$ok) { http_response_code(401); header('Content-Type: text/plain; charset=utf-8'); exit('Sign in to this Emails app first, then open How to use again.'); }
+if (!$ok) { http_response_code(401); header('Content-Type: text/plain; charset=utf-8'); exit('Sign in to Dispatch first, then open How to use again.'); }
 $f = obData() . '/how-to-use.pdf';
 if (!is_file($f)) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit('No guide here yet.'); }
 header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="emails-how-to.pdf"'); header('Content-Length: ' . (string) filesize($f));

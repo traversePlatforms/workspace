@@ -158,7 +158,7 @@ const api = (a, body, base = '/outbox-092b0f/api.php', hdr = { 'X-OB': '1' }) =>
 
 try {
   /* 1. sign-in */
-  let r = await req('GET', '/outbox-092b0f/'); ok(r.status === 200 && /<title>Emails<\/title>/.test(r.text) && r.headers['x-frame-options'] === 'SAMEORIGIN', 'page loads, frameable by the hub only');
+  let r = await req('GET', '/outbox-092b0f/'); ok(r.status === 200 && /<title>Dispatch<\/title>/.test(r.text) && r.headers['x-frame-options'] === 'SAMEORIGIN', 'page loads, frameable by the hub only');
   ok(!/peak-mail-data|outbox-data|sixfold-private/.test(r.text), 'the page names no private folder');
   r = await api('state'); ok(r.status === 401 && r.json.signin, 'state refused without sign-in');
   r = await req('POST', '/outbox-092b0f/api.php?action=signin', { code: CODE }); ok(r.status === 400, 'a POST without X-OB is refused');

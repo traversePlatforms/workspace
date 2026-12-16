@@ -36,7 +36,7 @@ function signedOut() {
 }
 function signinForm() {
   const nav = $('#nav'); if (nav) nav.classList.add('hide');
-  $('#view').innerHTML = '<div class="signin"><h1>Emails</h1><p class="soft">Sign in with your code.</p><input id="code" type="password" autocomplete="current-password" aria-label="Code"><div class="err" id="serr"></div><button class="btn pri" id="go">Sign in</button></div>';
+  $('#view').innerHTML = '<div class="signin"><h1>Dispatch</h1><p class="soft">Sign in with your code.</p><input id="code" type="password" autocomplete="current-password" aria-label="Code"><div class="err" id="serr"></div><button class="btn pri" id="go">Sign in</button></div>';
   const go = async () => { try { await api('signin', {code: $('#code').value}); location.reload() } catch (e) { $('#serr').textContent = e.message } };
   $('#go').onclick = go; $('#code').onkeydown = e => { if (e.key === 'Enter') go() }; $('#code').focus();
 }
@@ -140,7 +140,7 @@ function opts(id, label, vals, cur) { return '<select id="' + id + '" aria-label
 function sortb(k, l) { const o = SORT.k === k; return '<button class="sb" data-sort="' + k + '" aria-sort="' + (o ? (SORT.dir === 1 ? 'ascending' : 'descending') : 'none') + '">' + esc(l) + '<i aria-hidden="true">' + (o ? (SORT.dir === 1 ? '▲' : '▼') : '↕') + '</i></button>' }
 function draw() {
   if (!on || !V) return;
-  document.title = 'Emails' + (V.companyName ? ' · ' + V.companyName : '');
+  document.title = 'Dispatch' + (V.companyName ? ' · ' + V.companyName : '');
   const all = rows(), R = shown(), vis = COLS.filter(c => !hidden.includes(c.k)), uniq = (f, base) => [...new Set(base.concat(all.map(f)))];
   if (!$('#sxmain')) { $('#view').innerHTML = '<div id="sxmain"></div><div id="secPeak"></div>'; peakFrame = null }
   let h = '<div class="sxhead"><div class="ph"><h1>Sending</h1><span class="soft">' + all.length + '</span><div class="r"><span class="soft" id="asof">as of ' + esc(when(V.now)) + '</span><button class="btn" id="sxreload">Reload</button></div></div>'

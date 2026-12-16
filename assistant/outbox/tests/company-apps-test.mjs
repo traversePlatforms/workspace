@@ -165,7 +165,7 @@ try {
     const p = await fetch(O + '/' + APPS[co].dir + '/', { headers: { cookie: Object.entries(jar[co] || {}).map(([k, v]) => k + '=' + v).join('; ') } }); const t = await p.text();
     const tabs = [...t.matchAll(/data-r="([a-z]+)"(?![^>]*hidden)/g)].map((m) => m[1]).join();
     ok(p.status === 200 && tabs === (co === 'surge' ? 'sending' : 'sending,automations,approvals,blasts,results,status,settings') && t.includes('sending.js') && (co === 'surge') === !t.includes('auto/app.js') && existsSync(path.join(PUB, APPS[co].dir, 'app.css')), co + ': one Emails page, tabs ' + tabs);
-    ok(new RegExp('<title>Emails · ' + { peak: 'Peak Pickleball', sixfold: 'Sixfold 365', traverse: 'Traverse', surge: 'Surge' }[co] + '</title>').test(t) && (t.match(/<header>/g) || []).length === 1, co + ': its own name in the one header');
+    ok(new RegExp('<title>Dispatch · ' + { peak: 'Peak Pickleball', sixfold: 'Sixfold 365', traverse: 'Traverse', surge: 'Surge' }[co] + '</title>').test(t) && (t.match(/<header>/g) || []).length === 1, co + ': its own name in the one header');
     if (co === 'surge') continue;
     const fw = await (await fetch(O + '/' + APPS[co].dir + '/auto/?w=x')).text();
     ok(/location\.replace\("\.\.\/\?w=x" \+/.test(fw) && fw.includes("'#/automations'"), co + ': the old Automations address forwards to the one page, #/automations');

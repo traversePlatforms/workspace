@@ -11,11 +11,11 @@ $to = '../' . ($q !== '' ? '?' . $q : '');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>Emails</title>
+<title>Dispatch</title>
 <script>location.replace(<?= json_encode($to, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> + (location.hash && location.hash !== '#' ? location.hash : '#/automations'));</script>
 <noscript><meta http-equiv="refresh" content="0;url=<?= htmlspecialchars($to, ENT_QUOTES) ?>"></noscript>
 </head>
 <body style="font:15px/1.5 system-ui,sans-serif;margin:15vh auto;max-width:30em;padding:0 20px">
-<p>Automations are now part of the Emails page. <a href="<?= htmlspecialchars($to, ENT_QUOTES) ?>#/automations">Open it</a>.</p>
+<p>Automations are now part of Dispatch (was Emails). <a href="<?= htmlspecialchars($to, ENT_QUOTES) ?>#/automations">Open it</a>.</p>
 </body>
 </html>

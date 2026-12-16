@@ -15,10 +15,10 @@ const T = [
   ['assistant/home/sixfold', 'basecamp', 'sixfold', SUB],
   ['assistant/home/surge', 'basecamp', 'surge', SUB],
   // Dispatch: one Emails app per company (assemble.mjs copies the company's set into its folder)
-  ['assistant/outbox/public/icons/peak', 'dispatch', 'peak'],
-  ['assistant/outbox/public/icons/sixfold', 'dispatch', 'sixfold'],
-  ['assistant/outbox/public/icons/traverse', 'dispatch', 'traverse'],
-  ['assistant/outbox/public/icons/surge', 'dispatch', 'surge'],
+  ['assistant/outbox/public/icons/peak', 'dispatch', 'peak', SUB],
+  ['assistant/outbox/public/icons/sixfold', 'dispatch', 'sixfold', SUB],
+  ['assistant/outbox/public/icons/traverse', 'dispatch', 'traverse', SUB],
+  ['assistant/outbox/public/icons/surge', 'dispatch', 'surge', SUB],
   // Posts (name not decided yet; icon only): one per company
   ['traverse/post-calendar/app/icons/sixfold', 'posts', 'sixfold'],
   ['traverse/post-calendar/app/icons/surge', 'posts', 'surge'],

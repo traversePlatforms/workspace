@@ -22,10 +22,15 @@ $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>Emails<?= $name !== '' ? ' · ' . $e($name) : '' ?></title>
+<title>Dispatch<?= $name !== '' ? ' · ' . $e($name) : '' ?></title>
+<?php /* 16 Dec 2026 (Matthew: white label, "Dispatch is good"; icons in each company's colours): was Emails. Same addresses. icon.svg and the
+   PNGs beside this page are this company's Dispatch icon (assemble.mjs copies icons/<co>/; shared/app-icons) */ ?>
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>/* the page's own Light/Dark, else the hub's (sixfold.theme), else the device */try{var t=localStorage.getItem("om-theme")||localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="app.css?v=<?= $v ?>">
-<style>/* 12 Dec 2026: How to use in the header, 40 px tall on a phone (the book alone when narrow) */
+<style>/* 16 Dec 2026: the Dispatch icon as the header mark */
+.logo i.kit{background:none;width:24px;height:24px;border-radius:6px;overflow:hidden}.logo i.kit::after{content:none}.logo i.kit img{display:block;width:24px;height:24px}
+/* 12 Dec 2026: How to use in the header, 40 px tall on a phone (the book alone when narrow) */
 .btn.howto{font-weight:650}@media (max-width:640px){.btn.sm.howto{height:40px;min-width:40px;padding:0 10px}}@media (max-width:480px){.btn.sm.howto span{display:none}}
 /* 11 Dec 2026: the Peak Home button, the same at the top left of every page a Peak home tile opens; shown in Peak's app (and on the Peak workspace) */
 /* peak-home-btn */
@@ -55,7 +60,7 @@ a.tv-home[hidden]{display:none!important}
 <header>
   <a class="pk-home" id="pkhome" href="https://traverseplatforms.com/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
   <a class="tv-home" id="tvhome" href="/home-bb5624/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
-  <a class="logo" href="./"><i aria-hidden="true"></i>Emails<?= $name !== '' ? '<span class="lco">' . $e($name) . '</span>' : '' ?></a>
+  <a class="logo" href="./"><i aria-hidden="true" class="kit"><img src="icon.svg" alt="" width="24" height="24"></i>Dispatch<?= $name !== '' ? '<span class="lco">' . $e($name) . '</span>' : '' ?></a>
   <label class="ws<?= $auto ? '' : ' hide' ?>" title="Client workspace"><small>Workspace</small><select id="wsel" class="wsel" aria-label="Workspace"></select></label>
   <span class="hsp"></span>
 <?php $hf = obData() . '/how-to-use.pdf'; if ($co !== 'traverse' && is_file($hf)): /* 12 Dec 2026: the app's how-to (assistant/outbox/howto/), in this app's data folder, served by howto.php to signed-in people. 13 Dec: Sixfold's and Surge's
@@ -88,7 +93,7 @@ var t=document.createElement("span");t.style.flex="1";t.textContent="Viewing "+n
 var a=document.createElement("a");a.href="/peak-desk-28d38d/home/";a.textContent="Back to "+f+"’s home";a.style.cssText="color:#1F3D67;text-decoration:underline";b.appendChild(a);
 var x=document.createElement("button");x.type="button";x.id="vaexit";x.textContent="Exit";x.style.cssText="min-height:36px;padding:0 14px;border-radius:999px;border:0;background:#1F3D67;color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer";
 x.addEventListener("click",function(){try{sessionStorage.removeItem("peakhome.viewas");sessionStorage.removeItem("peakhome.vaapp")}catch(e){}location.reload()});b.appendChild(x);
-document.body.insertBefore(b,document.body.firstChild);document.title="Viewing "+n+" · Emails"})();</script>
+document.body.insertBefore(b,document.body.firstChild);document.title="Viewing "+n+" · Dispatch"})();</script>
 <script src="jv-chat.js"></script>
 <script src="sending.js?v=<?= $v ?>"></script>
 <?php if ($auto): ?><script src="auto/app.js?v=<?= $v ?>"></script>
