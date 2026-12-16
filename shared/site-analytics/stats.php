@@ -68,7 +68,9 @@ if (($_GET['a'] ?? '') === 'summary') {
         'days' => array_map(fn($d) => [(string) $d[0], (int) $d[1]], array_slice((array) ($rep['series'] ?? []), -7))]);
     exit;
 }
-$LOOK = '<script>(function(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>';
+/* 16 Dec 2026 (Matthew: the apps' icons, each company's colours): the Site stats icon (shared/app-icons, Traverse colours) as the favicon and the header mark */
+$ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%2313294b%22%2F%3E%3Cg%20transform%3D%22translate(16%2016)%20scale(1.3333333333333333)%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012h4l3-7%204%2014%203-7h4%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2212%22%20r%3D%222%22%20fill%3D%22%23d6400c%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E';
+$LOOK = '<script>(function(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script><link rel="icon" href="' . $ICON . '" type="image/svg+xml">';
 $CSS = '<style>
 :root{--bg:#f4f6f9;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:#dfe3ea;--bar:#13294b;--flag:#d6400c;--s1:#2a78d6;--good:#0b7a0b;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--card:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--line:#2e3442;--bar:#0f1f39;--s1:#3987e5;--good:#3fbf3f;color-scheme:dark}}
@@ -110,7 +112,7 @@ $hco = ['sixfold365' => 'sixfold', 'surge' => 'surge'][(string) ($_GET['s'] ?? '
 $HOME = '<a class="tv-home" href="/home-bb5624/' . $hco . '/" data-co="' . $hco . '" aria-label="Back to the home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
 if (!$signed) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
-    echo '<header>' . $HOME . '<b>Site stats</b></header><main class="login"><h1>Site stats</h1><form method="post" autocomplete="off"><label>Sign-in code<input name="code" type="password" inputmode="numeric" autofocus></label><button>Open</button></form>';
+    echo '<header>' . $HOME . '<img src="' . $ICON . '" alt="" width="26" height="26" style="border-radius:7px;flex:none;vertical-align:middle"><b>Site stats</b></header><main class="login"><h1>Site stats</h1><form method="post" autocomplete="off"><label>Sign-in code<input name="code" type="password" inputmode="numeric" autofocus></label><button>Open</button></form>';
     if ($msg) echo '<p class="err">' . $h($msg) . '</p>';
     /* 12 Dec 2026: Face ID / fingerprint, his passkey on the Traverse home's Sign-in page, which brings him back here signed in */
     echo '<p><a href="/home-bb5624/signin/?back=' . $h(rawurlencode($base)) . '">Sign in with Face ID / fingerprint</a></p>';
@@ -137,7 +139,7 @@ $link = fn($s, $r) => $base . '?s=' . rawurlencode((string) $s) . '&r=' . rawurl
 echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
 /* this device is Matthew's: never count it on this site (the opt-out flag the page script reads) */
 echo '<script>try{localStorage.setItem("sv_ignore","1")}catch(e){}</script>';
-echo '<header>' . $HOME . '<b>Site stats</b><span class="muted" style="color:#c9d5e6">Our own counting: no cookies, no IP addresses kept, bots and Do Not Track left out</span><form method="post"><button name="out" value="1">Sign out</button></form></header><main>';
+echo '<header>' . $HOME . '<img src="' . $ICON . '" alt="" width="26" height="26" style="border-radius:7px;flex:none;vertical-align:middle"><b>Site stats</b><span class="muted" style="color:#c9d5e6">Our own counting: no cookies, no IP addresses kept, bots and Do Not Track left out</span><form method="post"><button name="out" value="1">Sign out</button></form></header><main>';
 echo '<nav aria-label="Site">'; foreach ($sites as $x) echo '<a href="' . $h($link($x['id'], $rid)) . '"' . ($x['id'] === $S['id'] ? ' aria-current="page"' : '') . '>' . $h($x['label']) . '</a>'; echo '</nav>';
 echo '<nav aria-label="Range">'; foreach ($RANGES as $k => $v) echo '<a href="' . $h($link($S['id'], $k)) . '"' . ((string) $k === $rid ? ' aria-current="page"' : '') . '>' . $h($v) . '</a>'; echo '</nav>';
 if ($S['err'] !== '' || !$S['rep']) { echo '<p class="warn">' . $h($S['err'] ?: 'No report.') . '</p></main></body></html>'; exit; }

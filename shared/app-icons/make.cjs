@@ -26,9 +26,7 @@ const T = [
   ['traverse/post-calendar/app/icons/traverse', 'posts', 'traverse'],
   ['traverse/post-calendar/app', 'posts', 'traverse'],   // the source folder's own copy (tests, local use); deploy.sh sends each company's set
   // Traverse's own tools
-  ['traverse/prospect-desk/app/icons', 'prospect', 'traverse'],
-  ['shared/site-analytics/icons', 'stats', 'traverse'],
-  ['assistant/jarvis/icons', 'jarvis', 'traverse'],
+  ['traverse/prospect-desk/app', 'prospect', 'traverse'],
 ];
 const BROWSER = ['assistant/home/app-icons.js'];
 const check = process.argv.includes('--check');
