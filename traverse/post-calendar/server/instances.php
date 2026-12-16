@@ -15,6 +15,13 @@ return [
     'surge'    => ['public' => 'posts-5b27dc', 'data' => 'post-calendar-surge-data',    'name' => 'Surge'],
     'peak'     => ['public' => 'posts-9f88b1', 'data' => 'post-calendar-peak-data',     'name' => 'Peak Pickleball',
                    /* 2026-12-14 (Matthew: "yes build it for peak, only i can start spending"): ads from the calendar (ads.php); Peak's own ad account */
-                   'ads' => ['account' => 'act_1188880533429803']],
+                   'ads' => ['account' => 'act_1188880533429803'],
+                   /* 2026-12-16 (Matthew: "yes build the newsletter sender for peak. Also add the ability for her to add html as an option"): Peak's
+                      newsletters go through Outbox's Peak workspace (its list, unsubscribes, suppression and Amazon SES; posts-nl.php). html: the
+                      "Paste HTML" choice is offered. approvers: who may approve a Peak newsletter besides Matthew (Matthew 16 Dec: "let cammie
+                      approve peak newsletters herself"); her own sign-in only (the Peak home's full level), never a view-as or J.A.R.V.I.S. */
+                   'newsletter' => ['api' => 'public_html/outbox-092b0f/auto/posts-nl.php', 'label' => 'Peak\'s Emails app (the Peak list in Outbox, sent by Amazon SES)', 'html' => true,
+                                    'approvers' => ['Cammie'],
+                                    'list' => 'Everyone in CourtReserve opted in to marketing email, less anyone unsubscribed, bounced, complained or on the do-not-contact list (Patch and CourtReserve opt-outs); staff and test accounts left out; one email per address. Never sponsor or expo leads.']],
     'traverse' => ['public' => 'posts-b7bd0e', 'data' => 'post-calendar-traverse-data', 'name' => 'Traverse'],
 ];

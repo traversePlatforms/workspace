@@ -118,6 +118,30 @@ Matthew, 29 Nov: "we arent replacing peaks patch retention yet but i wanna build
     - **Engine** (`lib.php`): triggers `inactive` (days since the last visit: a new check-in moves the anchor, which is Patch's "a check-in or order takes them out"), `sms_in` and `none` (never start); a step can be a **text** (`ch: "sms"`) or **not connected** (`unwired`: never run); `when.minutes` (Patch's "wait 20 minutes"). Text steps go through the same audience, exit and once rules but never need an email address or email consent (phone and text consent are not in the facts yet; the suppression list by id, and by phone fingerprint once numbers are known, still applies), are never in the email cap, are marked `ch: sms` in the shadow and the ledger and counted apart everywhere (`texts` in Status, the week counts and `cli.php daily`), are left out of the Patch comparison, and block approval ("waits for texting to be set up"). Nothing can send a text: there is no text adapter. `oaWeekAll` now runs the Drafts together in one extra 7-day run (about 3.5 s for Peak's list on the server).
   - **Status** (the **Status** tab, `api.php?action=daily`, `php cli.php daily <ws> [days]`): per automation, per day, how many each shadow day would have sent (and, on hover, left out and what Patch sent), the do-not-contact list by reason, and the checklist of what is still needed (`workspace.checklist`, from the seed). `php cli.php backfill <ws> <days>` recomputes past days on the facts held now; those days are marked "worked out afterwards".
 
+### Peak newsletters from Posts (16 Dec 2026)
+
+Matthew, 16 Dec: "yes build the newsletter sender for peak. Also add the ability for her to add html as an option." Peak's newsletters are
+written, previewed and approved in Peak's Posts (`/posts-9f88b1/`, Matthew or Cammie) and sent from here: `auto/public/posts-nl.php`
+(command line only; Posts' `nl-bridge.php` requires it and calls `oaPostsNl`: info, preview, handoff, status). Chosen over a new sender so
+Peak has **one audience, one suppression list, one unsubscribe**: the Peak workspace's people with marketing consent (`oaBlastAudience`
+who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the suppression list, staff/test tags; one email per address.
+- The email: Cammie's pasted HTML made safe (`oaPnlSanitize`: her `<style>` kept minus url()/@import/expression; the body through
+  `oaSanitizeHtml`) or the Posts markup in Peak's brand (`oaPnlMarkup`); the sender adds the preheader, the footer (public name, postal
+  address, phone, why, Unsubscribe = `u.php`, the workspace's own token) and the List-Unsubscribe headers (`oaPnlMessage`).
+- Sending: `oaDeliver` with a "newsletter-<post>" opted-in promotional item, so every gate of the automations applies (OA_SENDING_IN_BUILD,
+  the workspace switch, the From address, the address, suppression checked last, tracking). **Nothing sends from this build.** Handoff
+  refuses while any gate is closed; Posts refuses approval then.
+- Data: `ws/peak/posts-nl/<issue>.json` (the handed-over words, who approved, the queue of person ids) and `<issue>-sent.jsonl` (person id,
+  sent or why not; never an address). Before every run it re-reads Posts' state (`OA_POSTS_STATE` in tests): the post publishing, the same
+  approval fingerprint (by Matthew or Cammie, `OA_PNL_APPROVERS`), time and words; consent and suppression are read again per run. Runs:
+  the handoff, then each Posts runner pass (`status`, about 45 s, at most 10 a second; SES allows 14).
+- To actually send (Matthew's calls): a From address on `email.peakpickleball.us` (SES identity verified, DKIM and custom MAIL FROM
+  `bounce.email.peakpickleball.us` verified, production access granted, checked 16 Dec), a Reply-To, `OA_SENDING_IN_BUILD` and the SES call
+  in `oaDeliver` (still "not reachable in this build"), then the Peak sending switch. The roster already brings the members (opted in) here
+  since 2 Dec; no new ingest was added.
+- Deploy: the file goes up with the rest of `auto/` (`assemble.mjs`); in the other companies' folders it answers "The Peak workspace is
+  missing" (their workspaces are not Peak's).
+
 ## J.A.R.V.I.S. (9 Dec 2026)
 
 9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): the chat is in all four Emails apps (Outbox and Automations). One log beside public_html, `emails-jarvis-data/`, each conversation tagged with its company (app=co); an app shows only its own company's chats (`obJv()` in public/lib.php). Matthew sees all. Automations viewers are ASK mode; editors are ACT mode but there is no tool into the app yet, so their changes go to Matthew too. Never through J.A.R.V.I.S.: sending, starting, pausing or restarting lists, settings, codes, access. `assemble.mjs` copies jv-lib.php and a minified jv-chat.js into every instance. Watcher key `emails`; prompt `traverse/ops/jarvis-emails-prompt.md`. Test: `tests/company-apps-test.mjs`.

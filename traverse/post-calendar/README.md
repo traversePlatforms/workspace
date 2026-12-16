@@ -176,13 +176,54 @@ automation section but from now lets just put it there." Code: `server/newslette
 - **Progress:** each runner pass asks the sender (`status`); done = Published with the counts; not finished 6 hours after the handover =
   failed + one email to Matthew (the sender stops at its next run). Over 6 hours late at its time = missed, as posts. A failure Back to draft
   + Approve with the same words goes on to the people not reached (nobody twice).
-- **No sender** (Surge, Peak, Traverse): "No newsletter sender connected": a draft can be written, never approved, previewed or sent.
+- **No sender** (Surge, Traverse; Peak since 16 Dec has one, below): "No newsletter sender connected": a draft can be written, never approved, previewed or sent.
 - **Loader:** `pc.mjs import` takes `{ "brand": "sixfold", "type": "newsletter", "subject", "pre", "body", "date", "time", "note" }` (a draft).
 - **12 Dec 2026:** the December issue (n3c2951fb0d, never approved) moved here as a DRAFT on Fri 1 Jan 2027 9:00 am, words unchanged, with a
   notice (December's issue as is in January, or a rewritten January issue: Matthew's call). The November issue that went stays in the field
   app's history.
 - **Tests:** `node test/newsletter-test.mjs [shots]`: the real field app `rounds.php` with a dry-run 365 mailbox beside the calendar, end to end
   (63 checks on 12 Dec, page included).
+
+## Peak newsletters: the sender, Paste HTML, the picture library, Cammie approves (16 Dec 2026)
+
+Matthew, 16 Dec: "yes build the newsletter sender for peak. Also add the ability for her to add html as an option." Then: "She also said she
+has to host her images on a hosting site typically. Is there a way that would allow us to have images hosted within our app so she no longer
+needs to go off line for that." And: "let cammie approve peak newsletters herself". Tests: `node test/peak-newsletter-test.mjs [shots]`.
+
+- **The sender is Outbox's Peak workspace**, not new code with its own list: `instances.php` peak `'newsletter' => ['api' =>
+  'public_html/outbox-092b0f/auto/posts-nl.php', 'html' => true, 'approvers' => ['Cammie'], 'list' => ...]`; `nl-bridge.php` requires
+  `posts-nl.php` and calls `oaPostsNl(op, input)` (same four questions as Sixfold: info, preview, handoff, status). Why: one Peak audience, one
+  suppression list, one unsubscribe (Outbox's `u.php`), the same sender gates as the automations. See the Outbox README, "Peak newsletters
+  from Posts".
+- **Who it goes to (Matthew, 2 Dec: newsletters are promotional):** the workspace's people (the CourtReserve roster: opted in to marketing
+  email), less anyone unsubscribed at CourtReserve, on the suppression list (Patch opt-outs, CourtReserve flags, our unsubscribes, SES bounces
+  and complaints), staff/test tags, no address; one email per address (`oaBlastAudience` who=consent). Sponsor/expo desk leads and Claire's
+  research lists are never in those people. Read again at the handover and before every sending run. 16 Dec: **11,004** people.
+- **Sending stays off.** `info`/`preview` say `ready: false` with the reasons (the code switch `OA_SENDING_IN_BUILD = false`; the Peak
+  workspace's sending switch, Matthew only, off; no From address). While not ready, **Approve is refused** (409), so nothing waits to fail.
+- **Paste HTML** (only where the sender says `html`: Peak; Sixfold's calendar never offers it and refuses `mode: html`): the editor's "Write
+  it here" / "Paste HTML" choice; `nl.mode = 'html'` (no mode = the markup, so older newsletters keep their fingerprint; the fingerprint adds
+  `html` only for HTML). Her page is kept exactly as pasted (up to 100,000 characters). The sender makes it safe when it draws it
+  (`oaPnlSanitize`: her `<style>` blocks kept minus @import, @font-face, url(), expression and the like; the body through Outbox's whitelist:
+  tables, inline styles, classes, http(s) images and links; scripts, forms, iframes, on* handlers, external CSS/JS, comments removed) and adds
+  the preheader, Peak's postal address, the unsubscribe link and the List-Unsubscribe headers. The preview is that exact email and lists what
+  was left out.
+- **Picture library** (every calendar; `newsletter.php` `pcNlLib`): `<data>/nl-images.json`, files in `public_html/<path>/media/` as
+  `nl-<24 hex>.jpg|png` (new names, never overwritten; same picture again = one file). JPEG or PNG up to 5 MB; JPEG re-encoded (no EXIF/GPS),
+  PNG text/time/EXIF chunks dropped. `nlimages` (GET, anyone signed in here), `nlimgup` (multipart file, optional `post`), `nlimgfetch`
+  (`url`, https only, public address, no redirects: "Keep a copy here" for a picture on another site such as Patch's image host
+  s.citygro.com, which ends with Patch), `nlimgdel` (refused while an approved, dated or sent newsletter uses it). Writers only (never a viewer
+  or Claude Check). **Matching:** on Save and on each upload, every `<img src>` / `background=` (HTML) or `![..](..)` (markup) whose FILE NAME
+  matches a library picture (a relative `assets/sponsor-salus.jpg`, or a copy on another host) becomes our address. Pictures with no web
+  address block approval: "N pictures still need uploading: ...". The editor's Pictures box: Add pictures (several at once), thumbnails,
+  Insert (Write it here), Copy address, Delete, the missing list and the pictures on other sites.
+- **Cammie approves Peak's newsletters** (and unapproves): `pcNlApprover(client)` = Matthew's own admin sign-in, or a name in the sender's
+  `approvers` from that person's own sign-in: the Peak home's full level (role client), never view-as, view/draft levels, Claude Check, the
+  editor or another admin; J.A.R.V.I.S. never approves. Same preview-first and fingerprint rules. The runner (`pcNlApprovedByOk`) and Outbox
+  (`OA_PNL_APPROVERS`) each refuse a newsletter approved by anyone else. Sixfold stays Matthew only.
+- **Cammie's draft p52b659c72f** (her own full HTML: 24 pictures in `assets/` plus the header logo on Patch's image host) set to Paste HTML
+  with her HTML untouched on 16 Dec (body md5 unchanged; state backup `~/upload-backups/peak-state.before-newsletter-sender-1216.json`). Its
+  time (16 Dec 10:30 am) has passed, so it needs a new date as well as her pictures.
 
 ## LinkedIn (Surge only, built 18 Nov 2026)
 

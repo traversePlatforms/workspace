@@ -23,8 +23,15 @@ function pcIsNl(array $p): bool { return ($p['type'] ?? '') === 'newsletter'; }
 function pcNlSender(string $client): ?array {
     $s = PC_INSTANCES[$client]['newsletter'] ?? null; if (!is_array($s) || (string) ($s['api'] ?? '') === '') return null;
     $api = PC_SITE . '/' . ltrim((string) $s['api'], '/');
-    return is_file($api) ? ['api' => $api, 'label' => (string) ($s['label'] ?? 'newsletter sender')] : null;
+    return is_file($api) ? ['api' => $api, 'label' => (string) ($s['label'] ?? 'newsletter sender'), 'html' => !empty($s['html']),
+        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? '')] : null;
 }
+/** may this sender take pasted HTML (16 Dec 2026: Peak's does; Sixfold's field app does not, so its calendar never offers it) */
+function pcNlHtmlOk(string $client): bool { return !empty(pcNlSender($client)['html']); }
+/** whose approval a newsletter may go out on: Matthew's, and for Peak also Cammie's (Matthew 16 Dec 2026: "let cammie approve peak newsletters herself") */
+function pcNlApprovedByOk(string $client, string $by): bool { return $by === 'Matthew Sharpe' || ($by !== '' && in_array($by, (array) (pcNlSender($client)['approvers'] ?? []), true)); }
+/** who it goes to, as the page says it */
+function pcNlListText(string $client, string $list): string { $s = pcNlSender($client); return $s && $s['list'] !== '' ? $s['list'] : (PC_NL_LISTS[$list] ?? ''); }
 /** the PHP that runs the bridge: PHP_BINARY on the command line (the runner) and the test server, /usr/local/bin/php from the web (as the Peak desk) */
 function pcPhpBin(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], true) && PHP_BINARY !== '' ? PHP_BINARY : (is_executable('/usr/local/bin/php') ? '/usr/local/bin/php' : 'php'); }
 /** ask the client's sender (nl-bridge.php): info, preview, handoff, status. Always an array with ok; never throws */
@@ -51,7 +58,10 @@ function pcNlFields(array $in, array $old = []): array {
     $nl = $old + ['subject' => '', 'pre' => '', 'body' => '', 'list' => 'everyone'];
     if (array_key_exists('subject', $in)) $nl['subject'] = pcClean($in['subject'], 150);
     if (array_key_exists('pre', $in)) $nl['pre'] = pcClean($in['pre'], 200);
-    if (array_key_exists('body', $in)) $nl['body'] = pcText($in['body'], 20000);
+    /* 16 Dec 2026: "Write it here" (the markup, as before; no mode kept, so every older newsletter keeps its fingerprint) or "Paste HTML" (her
+       own whole email page, kept exactly as pasted up to PC_NL_HTML_MAX; the sender makes it safe for email when it draws it) */
+    if (array_key_exists('mode', $in)) { if ((string) $in['mode'] === 'html') $nl['mode'] = 'html'; else unset($nl['mode']); }
+    if (array_key_exists('body', $in)) $nl['body'] = pcText($in['body'], ($nl['mode'] ?? '') === 'html' ? PC_NL_HTML_MAX : 20000);
     if (array_key_exists('list', $in) && isset(PC_NL_LISTS[(string) $in['list']])) $nl['list'] = (string) $in['list'];
     return $nl;
 }
@@ -64,10 +74,122 @@ function pcNlProblems(array $S, array $p): array {
     elseif ((int) $p['at'] < pcNow() + 60) $why[] = 'The time has passed. Pick a time in the future.';
     if (trim((string) ($nl['subject'] ?? '')) === '') $why[] = 'Write the subject line.';
     if (trim((string) ($nl['body'] ?? '')) === '') $why[] = 'Write the newsletter.';
+    if (($nl['mode'] ?? '') === 'html' && !pcNlHtmlOk((string) $p['client'])) $why[] = 'This calendar\'s newsletter sender does not take pasted HTML. Switch to Write it here.';
+    if (($miss = pcNlMissing((string) ($nl['body'] ?? ''), (string) ($nl['mode'] ?? ''))) !== []) $why[] = count($miss) . ' picture' . (count($miss) === 1 ? '' : 's') . ' still need' . (count($miss) === 1 ? 's' : '') . ' uploading: ' . implode(', ', array_slice($miss, 0, 30)) . (count($miss) > 30 ? ' and ' . (count($miss) - 30) . ' more' : '') . '.';
     if (!isset(PC_NL_LISTS[(string) ($nl['list'] ?? '')])) $why[] = 'Pick who it goes to.';
     if ((array) ($p['targets'] ?? []) !== ['email']) $why[] = 'A newsletter goes by email only.';
     if (pcOpenRequest($p)) $why[] = 'A change request is still open.';
     return $why;
 }
 /** the sender as the page shows it for a client (connected or not; nothing secret) */
-function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label']] : ['connected' => false]; }
+function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers']] : ['connected' => false]; }
+const PC_NL_HTML_MAX = 100000;   /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
+
+/* ---- the newsletter image library (16 Dec 2026, Matthew: "She also said she has to host her images on a hosting site typically. Is there a way
+ * that would allow us to have images hosted within our app so she no longer needs to go off line for that."). One library per calendar:
+ * <data>/nl-images.json, the files in public_html/<path>/media/ as nl-<24 hex>.jpg|png (new names, never overwritten; location and other
+ * metadata stripped), public like a post's pictures because an email's reader fetches them. Any newsletter can use any of them: "Write it
+ * here" inserts ![name](address); "Paste HTML" swaps every picture whose FILE NAME matches a library picture (a relative src such as
+ * assets/sponsor-salus.jpg, or a copy on another host such as Patch's) for our address when it is saved or a picture is uploaded. Delete only
+ * while no approved, scheduled or sent newsletter uses the picture. ---- */
+const PC_NL_IMG_MAX = 5 * 1024 * 1024;
+function pcNlLib(): array { return array_values(array_filter((array) (pcJread('nl-images.json', ['images' => []])['images'] ?? []), 'is_array')); }
+function pcNlLibSave(array $L): bool { return pcJwrite('nl-images.json', ['images' => array_values($L)]); }
+/** a file name as the library matches it: the last part of a path or address, without ?query or #fragment, decoded, lower case */
+function pcNlKey(string $ref): string { $r = (string) preg_replace('/[?#].*$/s', '', trim($ref)); $b = basename(str_replace('\\', '/', rawurldecode($r))); return mb_strtolower(trim($b)); }
+/** every picture address in a newsletter's words: src= and background= in HTML, ![..](..) in the markup */
+function pcNlRefs(string $body, string $mode): array {
+    if ($mode === 'html') {   /* pictures only: <img src> and background= (a script's or a frame's src is not a picture; the sender removes those) */
+        preg_match_all('/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\')|\sbackground\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $body, $m, PREG_SET_ORDER);
+        return array_values(array_unique(array_map(fn($x) => html_entity_decode((string) (($x[1] ?? '') . ($x[2] ?? '') . ($x[3] ?? '') . ($x[4] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'), $m)));
+    }
+    preg_match_all('/!\[[^\]]{0,200}\]\(([^)\s]{1,500})\)/', $body, $m); return array_values(array_unique($m[1]));
+}
+function pcNlOurs(string $u): bool { return str_starts_with($u, PC_ORIGIN . '/' . PC_PUBLIC . '/media/'); }
+/** the pictures with no web address yet (relative paths): they would not show in anyone's inbox, so approval waits for them */
+function pcNlMissing(string $body, string $mode): array {
+    $o = []; foreach (pcNlRefs($body, $mode) as $r) { $r = trim($r); if ($r === '' || preg_match('#^(https?:|data:|cid:|\[|\{)#i', $r)) continue; $o[pcNlKey($r) ?: $r] = 1; }
+    return array_keys($o);
+}
+/** pictures on another site (still work, but are not ours: e.g. Patch's image host ends with Patch) */
+function pcNlElsewhere(string $body, string $mode): array { return array_values(array_filter(pcNlRefs($body, $mode), fn($r) => preg_match('#^https?://#i', $r) && !pcNlOurs($r))); }
+/** the newest library picture for a file name, or null */
+function pcNlLibFind(array $L, string $key): ?array {
+    if ($key === '') return null; $hit = null;
+    foreach ($L as $im) { $names = array_merge([(string) ($im['name'] ?? '')], (array) ($im['aka'] ?? [])); if (in_array($key, array_map('mb_strtolower', $names), true) && (!$hit || (int) $im['at'] >= (int) $hit['at'])) $hit = $im; }
+    return $hit;
+}
+/** swap every picture whose file name is in the library (relative, or on another host) for our address. Returns [body, how many swapped] */
+function pcNlRewrite(string $body, string $mode, ?array $L = null): array {
+    $L ??= pcNlLib(); if (!$L) return [$body, 0]; $n = 0;
+    $swap = function (string $ref) use ($L, &$n): ?string {
+        $r = html_entity_decode(trim($ref), ENT_QUOTES | ENT_HTML5, 'UTF-8'); if ($r === '' || pcNlOurs($r) || preg_match('#^(data:|cid:|\[|\{)#i', $r)) return null;
+        $im = pcNlLibFind($L, pcNlKey($r)); if (!$im) return null; $n++; return (string) $im['url'];
+    };
+    $one = function ($m) use ($swap) { $v = ($m[2] ?? '') !== '' ? $m[2] : ($m[3] ?? ''); $u = $swap($v); return $u === null ? $m[0] : $m[1] . '"' . htmlspecialchars($u, ENT_QUOTES, 'UTF-8') . '"'; };
+    if ($mode === 'html') $body = (string) preg_replace_callback('/<img\b[^>]*>/i', fn($t) => (string) preg_replace_callback('/(\ssrc\s*=\s*)(?:"([^"]*)"|\'([^\']*)\')/i', $one, $t[0], 1), (string) preg_replace_callback('/(\sbackground\s*=\s*)(?:"([^"]*)"|\'([^\']*)\')/i', $one, $body));
+    else $body = (string) preg_replace_callback('/(!\[[^\]]{0,200}\]\()([^)\s]{1,500})(\))/', function ($m) use ($swap) { $u = $swap($m[2]); return $u === null ? $m[0] : $m[1] . $u . $m[3]; }, $body);
+    return [$body, $n];
+}
+/** a PNG without its text, time and EXIF chunks (where a camera or editor keeps location, names and dates); null when it is not a clean PNG */
+function pcPngStrip(string $b): ?string {
+    if (substr($b, 0, 8) !== "\x89PNG\r\n\x1a\n") return null; $o = substr($b, 0, 8); $i = 8; $n = strlen($b);
+    while ($i + 12 <= $n) {
+        $len = unpack('N', substr($b, $i, 4))[1]; $type = substr($b, $i + 4, 4); if ($i + 12 + $len > $n) return null;
+        if (!in_array($type, ['tEXt', 'zTXt', 'iTXt', 'eXIf', 'tIME'], true)) $o .= substr($b, $i, 12 + $len);
+        $i += 12 + $len; if ($type === 'IEND') return $o;
+    }
+    return null;
+}
+/** keep one uploaded picture in the library's folder: JPEG or PNG, at most 5 MB, metadata stripped. Returns the entry or ['error' => ...] */
+function pcNlStoreImage(string $tmp, string $origName, string $by): array {
+    $sz = @filesize($tmp); if (!$sz) return ['error' => 'The picture did not arrive.'];
+    if ($sz > PC_NL_IMG_MAX) return ['error' => 'The picture is over 5 MB. Save it smaller (an email picture rarely needs more than 1200 px across).'];
+    $info = @getimagesize($tmp); $type = $info[2] ?? 0;
+    if (!in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) return ['error' => 'Use a JPEG or PNG picture (GIF, WebP and HEIC are not taken; save it as JPEG or PNG).'];
+    $bytes = (string) @file_get_contents($tmp);
+    if ($type === IMAGETYPE_PNG) { $c = pcPngStrip($bytes); if ($c === null) return ['error' => 'That PNG could not be read. Save it again and retry.']; $bytes = $c; }
+    $md5 = md5($bytes); $name = pcNlKey($origName) !== '' ? mb_substr(pcNlKey($origName), 0, 120) : 'picture.' . ($type === IMAGETYPE_PNG ? 'png' : 'jpg');
+    $L = pcNlLib();
+    foreach ($L as $k => $im) if (($im['md5'] ?? '') === $md5 && is_file(PC_MEDIA_DIR . '/' . $im['file'])) {   /* the same picture again: one file, this name too */
+        if ($name !== $im['name'] && !in_array($name, (array) ($im['aka'] ?? []), true)) { $L[$k]['aka'][] = $name; pcNlLibSave($L); }
+        return $L[$k] + ['same' => true];
+    }
+    if (!is_dir(PC_MEDIA_DIR)) @mkdir(PC_MEDIA_DIR, 0755, true);
+    do { $file = 'nl-' . bin2hex(random_bytes(12)) . ($type === IMAGETYPE_PNG ? '.png' : '.jpg'); } while (file_exists(PC_MEDIA_DIR . '/' . $file));
+    $dest = PC_MEDIA_DIR . '/' . $file;
+    if (@file_put_contents($dest, $bytes, LOCK_EX) !== strlen($bytes)) { @unlink($dest); return ['error' => 'Could not save the picture.']; }
+    if ($type === IMAGETYPE_JPEG) pcStripMeta($dest);   /* a fresh JPEG from GD: no EXIF, no GPS */
+    @chmod($dest, 0644);
+    $im = ['id' => 'i' . bin2hex(random_bytes(5)), 'file' => $file, 'url' => PC_ORIGIN . '/' . PC_PUBLIC . '/media/' . $file, 'name' => $name, 'aka' => [], 'w' => (int) $info[0], 'h' => (int) $info[1],
+        'bytes' => (int) filesize($dest), 'md5' => $md5, 'by' => $by, 'at' => pcNow()];
+    $L[] = $im; if (!pcNlLibSave($L)) { @unlink($dest); return ['error' => 'Could not save the picture.']; }
+    return $im;
+}
+/** the newsletters that use a library picture, and whether any of them stops it being deleted (approved, going or gone out, or dated) */
+function pcNlLibUses(array $S, array $im): array {
+    $o = [];
+    foreach ((array) ($S['posts'] ?? []) as $p) {
+        if (!pcIsNl($p) || ($p['status'] ?? '') === 'removed' || !pcMine((string) $p['client'])) continue;
+        if (!str_contains((string) ($p['nl']['body'] ?? ''), (string) $im['file'])) continue;
+        $st = (string) $p['status']; $hold = in_array($st, ['approved', 'publishing', 'published'], true) || (!empty($p['at']) && in_array($st, ['draft', 'changes', 'failed'], true));
+        $o[] = ['id' => (string) $p['id'], 'subject' => (string) ($p['nl']['subject'] ?? ''), 'status' => $st, 'at' => $p['at'] ? (int) $p['at'] : null, 'holds' => $hold];
+    }
+    return $o;
+}
+/** a copy of a picture from another site (https only, a public address, no redirects, at most 5 MB): for pictures on a host that is going away */
+function pcNlFetch(string $url): array {
+    $u = parse_url($url); $host = strtolower((string) ($u['host'] ?? ''));
+    if (($u['scheme'] ?? '') !== 'https' || $host === '' || isset($u['user']) || isset($u['pass']) || (isset($u['port']) && (int) $u['port'] !== 443)) return ['error' => 'Only a picture at an https:// address can be copied.'];
+    $test = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('PC_NL_FETCH_DIR') : '';
+    if ($test !== '') { $f = $test . '/' . basename((string) ($u['path'] ?? '')); if (!is_file($f)) return ['error' => 'That picture could not be fetched (404).']; $t = tempnam(sys_get_temp_dir(), 'nlf'); copy($f, $t); return ['tmp' => $t]; }
+    $ip = gethostbyname($host); if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return ['error' => 'That address is not a public web site.'];
+    $t = tempnam(sys_get_temp_dir(), 'nlf'); $fh = fopen($t, 'w'); $got = 0;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RESOLVE => [$host . ':443:' . $ip], CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_USERAGENT => 'Posts newsletter picture copy', CURLOPT_WRITEFUNCTION => function ($c, $d) use ($fh, &$got) { $got += strlen($d); if ($got > PC_NL_IMG_MAX) return 0; return fwrite($fh, $d); }]);
+    $ok = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch); fclose($fh);
+    if ($got > PC_NL_IMG_MAX) { @unlink($t); return ['error' => 'That picture is over 5 MB.']; }
+    if (!$ok || $code !== 200) { @unlink($t); return ['error' => 'That picture could not be fetched (' . ($code ?: 'no answer') . ').']; }
+    return ['tmp' => $t];
+}

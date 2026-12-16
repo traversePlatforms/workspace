@@ -1,0 +1,294 @@
+<?php
+declare(strict_types=1);
+/* Peak's newsletter sender for Posts (16 Dec 2026, Matthew: "yes build the newsletter sender for peak. Also add the ability for her to add
+ * html as an option").
+ *
+ * Posts (traverse/post-calendar, Peak's calendar /posts-9f88b1/) writes, previews and approves Peak's newsletters; it never sends. It talks to
+ * this file through post-calendar-tools/nl-bridge.php (command line only), the same four questions it asks Sixfold's field app:
+ *   info      who it would go to now (a count, never a name), the sender, whether it could send at all and why not
+ *   preview   {subject, pre, body, mode}: the email exactly as it arrives (footer, postal address, unsubscribe link, preheader)
+ *   handoff   {post, fp, at, by, subject, pre, body, mode}: at its time, for an approved newsletter the runner has just re-checked
+ *   status    {post}: how far its issue has gone (and the next sending run, about 45 seconds of sending, while it is going out)
+ *
+ * Why here: one Peak audience, one suppression list, one unsubscribe. The newsletter goes to the Outbox Peak workspace's own people (the
+ * CourtReserve roster, opted in to marketing email), less everyone on its suppression list (Patch's opt-outs, CourtReserve's flags, our own
+ * unsubscribes, SES bounces and complaints), through the same sender layer and gates as the automations (send.php oaDeliver: the code
+ * switch OA_SENDING_IN_BUILD, the workspace's own sending switch that only Matthew flips, the adapter's From address and key, the postal
+ * address). Matthew, 2 Dec 2026: newsletters are PROMOTIONAL, so marketing consent only. Peak desk leads, expo leads and Claire's research
+ * lists are never in the workspace's people, so they can never be in the list.
+ *
+ * Data: outbox-auto-data/ws/peak/posts-nl/<issue>.json (the handed-over words, who approved, the queue of person ids) and
+ * <issue>-sent.jsonl (one line per person id: sent or why not; never an address). Nothing sends from this build: see send.php. */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+require_once __DIR__ . '/lib.php';
+
+const OA_PNL_WS = 'peak';                 /* the Outbox workspace this sender serves */
+const OA_PNL_CLIENT = 'peak';             /* and the Posts client it takes newsletters from */
+const OA_PNL_APPROVERS = ['Matthew Sharpe', 'Cammie'];   /* 16 Dec 2026 (Matthew: "let cammie approve peak newsletters herself") */
+const OA_PNL_MARKUP_MAX = 20000;
+const OA_PNL_HTML_MAX = 100000;           /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
+const OA_PNL_CSS_MAX = 40000;
+
+function oaPnlPostsFile(): string { $e = obTestOk() ? (string) getenv('OA_POSTS_STATE') : ''; return $e !== '' ? $e : obRoot() . '/post-calendar-peak-data/state.json'; }
+function oaPnlDir(): string { $d = oaData() . '/ws/' . OA_PNL_WS . '/posts-nl'; if (!is_dir($d)) @mkdir($d, 0700, true); return $d; }
+function oaPnlIssue(string $iid): ?array { $j = json_decode((string) @file_get_contents(oaPnlDir() . '/' . $iid . '.json'), true); return is_array($j) ? $j : null; }
+function oaPnlSave(array $is): bool {
+    $p = oaPnlDir() . '/' . $is['id'] . '.json'; $t = $p . '.tmp' . bin2hex(random_bytes(3)); $s = (string) json_encode($is, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($s === '' || @file_put_contents($t, $s, LOCK_EX) !== strlen($s)) { @unlink($t); return false; } @chmod($t, 0600); return @rename($t, $p);
+}
+function oaPnlSentLog(string $iid): string { return oaPnlDir() . '/' . $iid . '-sent.jsonl'; }
+function oaPnlSentRows(string $iid): array { $o = []; foreach (@file(oaPnlSentLog($iid), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) { $j = json_decode($l, true); if (is_array($j)) $o[] = $j; } return $o; }
+
+/** the words as Posts keeps them (newlines \n, no control characters), the mode, capped */
+function oaPnlClean(array $in): array {
+    $mode = ($in['mode'] ?? '') === 'html' ? 'html' : 'markup';
+    $c = fn($v, $n) => mb_substr(trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace(["\r\n", "\r"], "\n", (string) $v))), 0, $n);
+    return ['subject' => $c($in['subject'] ?? '', 150), 'pre' => $c($in['pre'] ?? '', 200), 'body' => $c($in['body'] ?? '', $mode === 'html' ? OA_PNL_HTML_MAX : OA_PNL_MARKUP_MAX), 'mode' => $mode];
+}
+
+/* ================================================================ pasted HTML, made safe for email */
+/** a <style> block's CSS: comments, @import, @charset, @font-face and every declaration that could run code or fetch something are dropped */
+function oaPnlCss(string $css, array &$cut): string {
+    $css = substr($css, 0, OA_PNL_CSS_MAX);
+    $css = (string) preg_replace('#/\*.*?\*/#s', '', $css);
+    $n0 = strlen($css);
+    $css = (string) preg_replace('/@(import|charset|namespace)\b[^;]*;?/i', '', $css);
+    $css = (string) preg_replace('/@font-face\s*\{[^}]*\}/i', '', $css);
+    if (strlen($css) !== $n0) $cut['css rule'] = ($cut['css rule'] ?? 0) + 1;
+    $css = (string) preg_replace_callback('/([{;])([^{};]*)(?=[;}])/', function ($m) use (&$cut) {
+        if (preg_match('/expression|javascript|vbscript|url\s*\(|behavior|binding|\\\\|<|&#|position\s*:\s*fixed/i', $m[2])) { $cut['css part'] = ($cut['css part'] ?? 0) + 1; return $m[1]; }
+        return $m[0];
+    }, $css);
+    return trim(str_replace(['<', '>'], ['', '>'], $css));
+}
+/**
+ * A whole pasted email (her own HTML page): its <style> blocks (made safe, kept), its body (design.php's whitelist: tables, inline styles,
+ * classes, images and links with http(s) addresses; scripts, forms, iframes, event handlers, external CSS and JS removed) and the body tag's
+ * own background. Returns css, html, text, bodyStyle, cut (what was removed, by kind).
+ */
+function oaPnlSanitize(string $doc): array {
+    $cut = []; $css = [];
+    if (preg_match_all('#<style\b[^>]*>(.*?)</style\s*>#is', $doc, $m)) foreach ($m[1] as $c) { $x = oaPnlCss($c, $cut); if ($x !== '') $css[] = $x; }
+    $bodyStyle = '';
+    if (preg_match('#<body\b([^>]*)>#i', $doc, $bm)) {
+        if (preg_match('/\bstyle\s*=\s*("([^"]*)"|\'([^\']*)\')/i', $bm[1], $sm)) $bodyStyle = oaSafeStyle(html_entity_decode($sm[2] !== '' ? $sm[2] : ($sm[3] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if (preg_match('/\bbgcolor\s*=\s*["\']?(#[0-9a-f]{3,6})/i', $bm[1], $gm)) $bodyStyle = trim('background:' . $gm[1] . ($bodyStyle !== '' ? ';' . $bodyStyle : ''));
+    }
+    $body = preg_match('#<body\b[^>]*>(.*)</body\s*>#is', $doc, $b2) ? $b2[1] : (string) preg_replace('#<head\b.*?</head\s*>#is', '', $doc);
+    $s = oaSanitizeHtml($body);
+    foreach ($s['cut'] as $k => $n) $cut[$k] = ($cut[$k] ?? 0) + $n;
+    unset($cut['comment']);   /* comments are dropped quietly: they are notes, not content */
+    return ['css' => implode("\n", $css), 'html' => $s['html'], 'text' => $s['text'], 'bodyStyle' => $bodyStyle, 'cut' => $cut];
+}
+/** what was removed, as short lines for the preview */
+function oaPnlCutLines(array $cut): array {
+    $o = []; $css = (int) ($cut['css part'] ?? 0) + (int) ($cut['css rule'] ?? 0); unset($cut['css part'], $cut['css rule'], $cut['unsafe src']);   /* an unsafe src is the picture line below */
+    if ($css) $o[] = $css . ' style rule' . ($css === 1 ? '' : 's') . ' that fetch or run something (url(), @import, expression)';
+    foreach ($cut as $k => $n) {
+        $o[] = match (true) {
+            $k === 'unsafe href' => $n . ' link' . ($n === 1 ? '' : 's') . ' whose address is not a web, email or phone address',
+            $k === 'img without a safe src' => $n . ' picture' . ($n === 1 ? '' : 's') . ' with no web address yet (left out until uploaded)',
+            $k === 'on* attribute' => $n . ' script action' . ($n === 1 ? '' : 's') . ' (onclick and the like)',
+            $k === 'style part' => $n . ' inline style part' . ($n === 1 ? '' : 's') . ' that fetch or run something',
+            default => $n . ' × ' . $k,
+        };
+    }
+    return $o;
+}
+
+/* ================================================================ the little markup (the "Write it here" mode), in Peak's brand */
+function oaPnlInline(string $t, string $link): string {
+    $t = oaH($t); $t = (string) preg_replace('/\*\*(.+?)\*\*/', '<b>$1</b>', $t);
+    return (string) preg_replace_callback('/\[([^\]]{1,200})\]\((https?:\/\/[^\s)]{4,500})\)/', fn($m) => '<a href="' . $m[2] . '" style="color:' . $link . ';font-weight:700">' . $m[1] . '</a>', $t);
+}
+function oaPnlPlain(string $t): string { return (string) preg_replace('/\[([^\]]{1,200})\]\((https?:\/\/[^\s)]{4,500})\)/', '$1 ($2)', str_replace('**', '', $t)); }
+/** [inner html, text]: # headline, ## section, ## ! call-to-action band, - list, [text](https://link), **bold**, ![alt](https://image) on its own line */
+function oaPnlMarkup(array $W, string $body): array {
+    $B = $W['brand']; $C = $B['colors']; $fB = oaH((string) $B['fontBody']) . ', Arial, Helvetica, sans-serif'; $fH = oaH((string) $B['fontHeading']) . ', Arial, Helvetica, sans-serif';
+    $h = ''; $t = []; $band = false; $bandHtml = '';
+    $flush = function () use (&$band, &$bandHtml, &$h, $C) { if ($band) { $h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0"><tr><td style="background:' . oaH($C['button']) . ';border-radius:10px;padding:20px 22px">' . $bandHtml . '</td></tr></table>'; } $band = false; $bandHtml = ''; };
+    foreach (preg_split('/\n\s*\n/', str_replace("\r\n", "\n", trim($body))) ?: [] as $blk) {
+        $blk = trim($blk); if ($blk === '') continue;
+        $ink = $band ? (string) $C['buttonText'] : (string) $C['text']; $lk = $band ? (string) $C['buttonText'] : (string) $C['heading'];
+        $add = function (string $x) use (&$band, &$bandHtml, &$h) { if ($band) $bandHtml .= $x; else $h .= $x; };
+        if (preg_match('/^!\[([^\]]{0,200})\]\((https?:\/\/[^\s)]{4,500})\)$/D', $blk, $m)) { $add('<img src="' . oaH($m[2]) . '" alt="' . oaH($m[1]) . '" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:8px;margin:0 0 16px">'); continue; }
+        if (preg_match('/^# (.+)$/D', $blk, $m)) { $flush(); $h .= '<h1 style="margin:0 0 16px;font:800 26px/1.2 ' . $fH . ';color:' . oaH($C['heading']) . '">' . oaPnlInline($m[1], (string) $C['heading']) . '</h1>'; $t[] = mb_strtoupper(oaPnlPlain($m[1])); continue; }
+        if (preg_match('/^#{2,3} (!\s*)?(.+)$/D', $blk, $m)) {
+            $flush(); $t[] = mb_strtoupper(oaPnlPlain($m[2]));
+            if ($m[1] !== '') { $band = true; $bandHtml = '<div style="font:800 19px/1.25 ' . $fH . ';color:' . oaH($C['buttonText']) . ';margin:0 0 8px">' . oaPnlInline($m[2], (string) $C['buttonText']) . '</div>'; }
+            else $h .= '<h2 style="margin:22px 0 10px;font:800 20px/1.25 ' . $fH . ';color:' . oaH($C['heading']) . '">' . oaPnlInline($m[2], (string) $C['heading']) . '</h2>';
+            continue;
+        }
+        $lines = explode("\n", $blk); $t[] = implode("\n", array_map('oaPnlPlain', $lines));
+        $isList = count(array_filter($lines, fn($l) => preg_match('/^\s*- /', $l))) === count($lines);
+        $add($isList ? '<ul style="margin:0 0 14px;padding-left:20px;font:16px/1.55 ' . $fB . ';color:' . oaH($ink) . '">' . implode('', array_map(fn($l) => '<li style="margin:0 0 4px">' . oaPnlInline((string) preg_replace('/^\s*- /', '', $l), $lk) . '</li>', $lines)) . '</ul>'
+            : '<p style="margin:0 0 14px;font:16px/1.55 ' . $fB . ';color:' . oaH($ink) . '">' . implode('<br>', array_map(fn($l) => oaPnlInline($l, $lk), $lines)) . '</p>');
+    }
+    $flush();
+    if (trim((string) $B['signoff']) !== '') { $h .= '<p style="margin:18px 0 0;font:16px/1.55 ' . $fB . ';color:' . oaH($C['text']) . '">' . oaH((string) $B['signoff']) . '</p>'; $t[] = (string) $B['signoff']; }
+    return [$h, implode("\n\n", $t)];
+}
+
+/* ================================================================ one email for one person */
+/** the footer every Peak newsletter carries, outside her words: name, postal address, phone, why they get it, the unsubscribe link */
+function oaPnlFooter(array $W, string $unsub): array {
+    $name = oaPublicName($W); $addr = trim((string) $W['address']); $ph = trim((string) $W['phone']);
+    $why = 'You get this email because you opted in to email from ' . $name . '.';
+    $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:18px 12px 26px">'
+        . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px"><tr><td align="center" style="font:12px/1.6 Arial, Helvetica, sans-serif;color:#5b6470;text-align:center">'
+        . '<p style="margin:0 0 6px;font:12px/1.6 Arial, Helvetica, sans-serif;color:#5b6470"><b>' . oaH($name) . '</b>' . ($addr !== '' ? ' · ' . oaH($addr) : '') . ($ph !== '' ? ' · ' . oaH($ph) : '') . '</p>'
+        . '<p style="margin:0;font:12px/1.6 Arial, Helvetica, sans-serif;color:#5b6470">' . oaH($why) . ' <a href="' . oaH($unsub) . '" style="color:#5b6470;text-decoration:underline">Unsubscribe</a></p>'
+        . '</td></tr></table></td></tr></table>';
+    $text = "--\n" . $name . ($addr !== '' ? "\n" . $addr : '') . ($ph !== '' ? "\n" . $ph : '') . "\n" . $why . "\nUnsubscribe: " . $unsub . "\n";
+    return [$html, $text];
+}
+/**
+ * The newsletter for one person ($person = {id, email, first_name}). Returns the same shape as render.php oaMessage (subject, pre, html, text,
+ * headers, unsubUrl, meta) plus notes (what the sanitizer removed). Nothing of her own words is changed; the sender adds the preheader, the
+ * footer and the headers.
+ */
+function oaPnlMessage(array $W, array $is, array $person): array {
+    $is = oaPnlClean($is); $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
+    $unsub = oaBase() . '/u.php?t=' . oaUnsubToken($W, $pid, $email);
+    [$footH, $footT] = oaPnlFooter($W, $unsub);
+    $preH = $is['pre'] !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' . oaH($is['pre']) . str_repeat('&#847;&zwnj;&nbsp;', 30) . '</div>' : '';
+    $notes = [];
+    if ($is['mode'] === 'html') {
+        $s = oaPnlSanitize($is['body']); $notes = oaPnlCutLines($s['cut']);
+        $doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . oaH($is['subject']) . '</title>'
+            . ($s['css'] !== '' ? '<style>' . $s['css'] . '</style>' : '') . '</head>'
+            . '<body style="margin:0;padding:0' . ($s['bodyStyle'] !== '' ? ';' . oaH($s['bodyStyle']) : '') . '">' . $preH . $s['html'] . $footH . '</body></html>';
+        $text = trim($s['text']) . "\n\n" . $footT;
+    } else {
+        $B = $W['brand']; $C = $B['colors']; $name = oaPublicName($W);
+        [$in, $tx] = oaPnlMarkup($W, $is['body']);
+        $logo = (string) $B['logo'] !== '' ? '<img src="' . oaH(oaBase() . '/a.php?w=' . rawurlencode((string) $W['id']) . '&f=' . rawurlencode((string) $B['logo'])) . '" alt="' . oaH((string) ($B['logoAlt'] ?? $name)) . '" height="48" style="display:block;height:48px;width:auto;border:0;margin:0 0 24px">'
+            : '<p style="margin:0 0 24px;font:700 20px Arial, Helvetica, sans-serif;color:' . oaH($C['heading']) . '">' . oaH($name) . '</p>';
+        $doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . oaH($is['subject']) . '</title></head>'
+            . '<body style="margin:0;padding:0;background:' . oaH($C['bg']) . '">' . $preH
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . oaH($C['bg']) . '"><tr><td align="center" style="padding:24px 12px 0">'
+            . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px"><tr><td style="padding:32px 32px 28px">' . $logo . $in . '</td></tr></table>'
+            . (trim((string) $B['tagline']) !== '' ? '<p style="margin:16px 0 0;font:600 13px Arial, Helvetica, sans-serif;color:' . oaH($C['heading']) . '">' . oaH((string) $B['tagline']) . '</p>' : '')
+            . '</td></tr></table>' . $footH . '</body></html>';
+        $text = $tx . "\n\n" . $footT;
+    }
+    if (strlen($doc) > 102000) $notes[] = 'The email is ' . round(strlen($doc) / 1024) . ' KB: Gmail cuts emails over about 102 KB with "View entire message".';
+    $S = $W['sending']; $from = trim((string) $S['fromEmail']); $name = oaPublicName($W);
+    $hdr = ['From' => oaAddr((string) ($S['fromName'] !== '' ? $S['fromName'] : $name), $from !== '' ? $from : 'not-set@invalid'), 'To' => $email !== '' ? $email : 'preview@invalid', 'Subject' => $is['subject']];
+    if (trim((string) $S['replyTo']) !== '') $hdr['Reply-To'] = trim((string) $S['replyTo']);
+    $hdr['List-Unsubscribe'] = '<' . $unsub . '>' . ($from !== '' ? ', <mailto:' . $from . '?subject=unsubscribe>' : '');
+    $hdr['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+    $post = (string) ($is['post'] ?? ($person['post'] ?? ''));
+    $hdr['X-Outbox-Automation'] = $W['id'] . '/posts-newsletter/' . $post;
+    return ['subject' => $is['subject'], 'pre' => $is['pre'], 'html' => $doc, 'text' => $text, 'headers' => $hdr, 'unsubUrl' => $unsub, 'notes' => $notes,
+        'meta' => ['a' => 'newsletter-' . $post, 's' => '', 'v' => 0, 'p' => $pid]];
+}
+
+/* ================================================================ who, and whether it can send */
+/** the newsletter as the sender layer sees it: promotional, opted-in, "Live" only because a named approver approved it in Posts */
+function oaPnlAuto(string $post): array { return ['id' => 'newsletter-' . $post, 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Live', 'paused' => false]; }
+/** every reason it could not send now (empty = it could). The first, in this build, is always the code switch. */
+function oaPnlBlockers(array $W): array { $o = oaSendBlockers($W, oaPnlAuto('x'), oaFakeOn()); if (!oaSupOk((string) $W['id'])) $o[] = 'The suppression list could not be read.'; return $o; }
+/** Matthew's rule (2 Dec 2026): newsletters are promotional, so everyone opted in to marketing email, less every unsubscribe and suppression */
+function oaPnlAudience(array $W, bool $ids = false): array { return oaBlastAudience($W, ['who' => 'consent'], null, $ids); }
+function oaPnlInfo(array $W): array {
+    $a = oaPnlAudience($W); $bl = oaPnlBlockers($W); $S = $W['sending'];
+    return ['recipients' => (int) $a['count'], 'unsubs' => array_sum($a['out']), 'left' => $a['out'], 'audience' => $a['text'], 'factsAt' => (int) $a['factsAt'],
+        'address' => trim((string) $W['address']), 'mail' => !$bl, 'ready' => !$bl, 'blockers' => $bl,
+        'from' => trim((string) $S['fromEmail']), 'fromName' => (string) ($S['fromName'] !== '' ? $S['fromName'] : oaPublicName($W)), 'replyTo' => trim((string) $S['replyTo']), 'html' => true];
+}
+
+/** null when Posts still stands behind this issue going out now; else the reason it is held (read again before every run) */
+function oaPnlCheck(array $is): ?string {
+    $ap = (array) ($is['approved'] ?? []);
+    $S = json_decode((string) @file_get_contents(oaPnlPostsFile()), true);
+    $p = is_array($S) ? ($S['posts'][(string) ($is['post'] ?? '')] ?? null) : null;
+    if (!is_array($p)) return 'its post could not be read in Posts';
+    if (($p['client'] ?? '') !== OA_PNL_CLIENT || ($p['type'] ?? '') !== 'newsletter') return 'its post is not a Peak newsletter';
+    if (($p['status'] ?? '') !== 'publishing') return 'its post is ' . (string) ($p['status'] ?? '?') . ' in Posts, not going out';
+    $h = (string) ($p['approval']['hash'] ?? '');
+    if ($h === '' || !hash_equals($h, (string) ($ap['fp'] ?? ''))) return 'its approval in Posts is not the one it was handed over with';
+    if (!in_array((string) ($p['approval']['by'] ?? ''), OA_PNL_APPROVERS, true)) return 'its approval in Posts is not Matthew\'s or Cammie\'s';
+    if ((int) ($p['at'] ?? 0) !== (int) ($ap['for'] ?? -1)) return 'its time changed in Posts';
+    $c = oaPnlClean((array) ($p['nl'] ?? []));
+    foreach (['subject', 'pre', 'body', 'mode'] as $k) if ($c[$k] !== (string) ($is[$k] ?? '')) return 'its words changed in Posts';
+    return null;
+}
+
+/** one sending run for an issue: about $budget seconds, ten a second at most (SES allows 14), resumable, never anyone twice */
+function oaPnlSweep(array $W, string $iid, int $budget = 45): array {
+    $out = ['sent' => 0];
+    $lk = @fopen(oaPnlDir() . '/send.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return $out + ['skipped' => 'busy'];
+    try {
+        $is = oaPnlIssue($iid); if (!$is || !is_array($is['sent'] ?? null) || !empty($is['sent']['done'])) return $out + ['skipped' => 'nothing to send'];
+        if (($why = oaPnlCheck($is)) !== null) { $is['held'] = ['why' => $why, 'at' => obNow()]; oaPnlSave($is); return $out + ['skipped' => 'held: ' . $why]; }
+        if ($bl = oaPnlBlockers($W)) { $is['held'] = ['why' => $bl[0], 'at' => obNow()]; oaPnlSave($is); return $out + ['skipped' => 'held: ' . $bl[0]]; }
+        unset($is['held']);
+        $done = []; foreach (oaPnlSentRows($iid) as $r) $done[(string) $r['p']] = true;
+        $now = oaPnlAudience($W, true); $okNow = array_flip($now['ids']);   /* consent and suppression read again at every run */
+        $F = []; foreach ((array) (oaFacts((string) $W['id'])['people'] ?? []) as $p) $F[(string) $p['id']] = $p;
+        $t0 = microtime(true); $a = oaPnlAuto((string) $is['post']); $over = false;
+        foreach ((array) $is['sent']['queue'] as $pid) {
+            $pid = (string) $pid; if (isset($done[$pid])) continue;
+            if (microtime(true) - $t0 > $budget) { $over = true; break; }
+            $row = ['p' => $pid, 'at' => obNow()];
+            if (!isset($okNow[$pid]) || !isset($F[$pid])) { $row += ['ok' => false, 'stage' => 'left out now (unsubscribed, suppressed or no consent)']; }
+            else {
+                $m = oaPnlMessage($W, $is, $F[$pid]); unset($m['notes']);
+                $r = oaDeliver($W, $a, $F[$pid], $m);
+                $row += ['ok' => !empty($r['ok']), 'stage' => !empty($r['ok']) ? 'sent' : (string) ($r['error'] ?? 'refused')];
+                if (!empty($r['ok'])) $out['sent']++;
+                if (!oaFakeOn() || !getenv('OA_FAST')) usleep(100000);
+            }
+            @file_put_contents(oaPnlSentLog($iid), json_encode($row, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX); $done[$pid] = true;
+        }
+        $ok = 0; $bad = 0; foreach (oaPnlSentRows($iid) as $r) { if (!empty($r['ok'])) $ok++; else $bad++; }
+        $is['sent']['ok'] = $ok; $is['sent']['bad'] = $bad; $is['sent']['n'] = $ok + $bad;
+        if (!$over && count(array_diff(array_map('strval', (array) $is['sent']['queue']), array_keys($done))) === 0) { $is['sent']['done'] = true; $is['sent']['end'] = obNow(); oaLog((string) $W['id'], ['by' => 'Posts newsletter', 'what' => 'newsletter ' . $iid . ' finished: ' . $ok . ' sent, ' . $bad . ' not sent']); }
+        oaPnlSave($is);
+        return $out;
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
+}
+function oaPnlStatus(string $iid): array {
+    $x = oaPnlIssue($iid); if (!$x) return ['issue' => null, 'sent' => null, 'held' => null];
+    return ['issue' => $iid, 'sent' => is_array($x['sent'] ?? null) ? array_diff_key($x['sent'], ['queue' => 1]) + ['of' => count((array) ($x['sent']['queue'] ?? []))] : null, 'held' => $x['held'] ?? null];
+}
+
+/** the bridge's one call (nl-bridge.php): always an array with ok */
+function oaPostsNl(string $op, array $in): array {
+    if (!oaReady()) return ['ok' => false, 'error' => 'Outbox automations are not set up on this server.'];
+    $W = oaWs(OA_PNL_WS); if (!$W) return ['ok' => false, 'error' => 'The Peak workspace is missing in Outbox.'];
+    if ($op === 'info') return ['ok' => true] + oaPnlInfo($W);
+    if ($op === 'preview') {
+        $is = oaPnlClean($in); $m = oaPnlMessage($W, $is, ['id' => 'preview', 'email' => 'you@example.com', 'first_name' => '']);
+        return ['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'notes' => $m['notes'], 'bytes' => strlen($m['html'])] + oaPnlInfo($W);
+    }
+    $post = (string) ($in['post'] ?? ''); if (!preg_match('/^p[0-9a-f]{10}$/D', $post)) return ['ok' => false, 'error' => 'No such post.'];
+    $iid = 'n' . substr($post, 1);
+    if ($op === 'status') {
+        $x = oaPnlIssue($iid); $run = null;
+        if ($x && is_array($x['sent'] ?? null) && empty($x['sent']['done'])) $run = oaPnlSweep($W, $iid, max(5, min(50, (int) ($in['budget'] ?? 45))));
+        return ['ok' => true, 'run' => $run] + oaPnlStatus($iid);
+    }
+    if ($op !== 'handoff') return ['ok' => false, 'error' => 'Unknown op.'];
+    $fp = (string) ($in['fp'] ?? ''); $at = (int) ($in['at'] ?? 0); $by = mb_substr(trim((string) ($in['by'] ?? '')), 0, 80);
+    if (!preg_match('/^[0-9a-f]{64}$/D', $fp) || $at <= 0) return ['ok' => false, 'error' => 'The handoff is missing its approval.'];
+    if (!in_array($by, OA_PNL_APPROVERS, true)) return ['ok' => false, 'error' => 'A Peak newsletter goes only on Matthew\'s or Cammie\'s own approval. Nothing was sent.'];
+    if ($bl = oaPnlBlockers($W)) return ['ok' => false, 'error' => 'Peak\'s sender is not on, so nothing was sent: ' . $bl[0]];
+    $is = oaPnlClean($in); if ($is['subject'] === '' || $is['body'] === '') return ['ok' => false, 'error' => 'The newsletter needs a subject and a body.'];
+    $cand = $is + ['id' => $iid, 'post' => $post, 'approved' => ['for' => $at, 'by' => $by, 'at' => obNow(), 'fp' => $fp]];
+    if (($why = oaPnlCheck($cand)) !== null) return ['ok' => false, 'error' => 'Posts does not stand behind it: ' . $why . '. Nothing was sent.'];
+    $x = oaPnlIssue($iid); $was = 'new';
+    if ($x && is_array($x['sent'] ?? null)) {
+        /* once only: an issue that started sending keeps its words and its list; approved again with the same words it goes on to those not reached */
+        foreach (['subject', 'pre', 'body', 'mode'] as $k) if ((string) ($x[$k] ?? '') !== $cand[$k]) return ['ok' => false, 'error' => 'This newsletter already started going out with other words, so it cannot change now. Make a new newsletter in Posts.'];
+        $x['approved'] = $cand['approved']; unset($x['held']); $was = 'sending'; $is = $x;
+    } else {
+        $aud = oaPnlAudience($W, true);
+        $is = $cand + ['by' => 'Posts', 'at' => obNow(), 'sent' => ['start' => obNow(), 'queue' => $aud['ids'], 'n' => 0, 'ok' => 0, 'bad' => 0, 'done' => false]];
+    }
+    if (!oaPnlSave($is)) return ['ok' => false, 'error' => 'Could not keep the newsletter in Outbox. Nothing was sent.'];
+    oaLog((string) $W['id'], ['by' => 'Posts (' . $by . ')', 'what' => 'newsletter handed over from Posts: ' . $iid . ' (' . count((array) $is['sent']['queue']) . ' people)']);
+    $run = oaPnlSweep($W, $iid, max(5, min(50, (int) ($in['budget'] ?? 45))));
+    return ['ok' => true, 'handed' => $was, 'run' => $run, 'recipients' => count((array) $is['sent']['queue'])] + oaPnlStatus($iid);
+}

@@ -135,6 +135,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
 .ced .cedb{max-width:520px;margin:0 auto;padding:12px 16px 120px}
 .ced canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none;cursor:grab;background:#222;box-shadow:0 2px 12px rgba(0,0,0,.2)}
 .ced label{display:flex;align-items:center;gap:10px;font-weight:650;font-size:14px;margin:14px 0 0}.ced label span{width:64px}.ced input[type=range]{flex:1;min-height:36px}
+.nlpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.nlpic{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);min-width:0}.nlpic img{display:block;width:100%;height:96px;object-fit:contain;background:#fff;border-radius:6px}.nlpn{font-size:13px;font-weight:600;margin:6px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nlpic .acts{margin-top:6px;gap:4px;flex-wrap:wrap}.nlurl{word-break:break-all;font-size:12px}.nlmode{display:flex;gap:6px;margin:4px 0 2px}
 .nlpv iframe{display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:10px;background:#f3efe4}.nlinbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--bg)}.nlinbox b{display:block}.nlinbox small{color:var(--soft)}
 .thumb.nlth{background:var(--client);color:#fff;display:grid;place-items:center;font-weight:800;font-size:10px;line-height:1.25;text-align:center;overflow:hidden;padding:2px;box-sizing:border-box;overflow-wrap:anywhere}
 /* 12 Dec 2026: Published folds away (closed by default), one fold per month */
@@ -585,16 +586,19 @@ main{padding-bottom:96px}
     if (P.status === 'draft' && !orq) {
       if (P.problems.length) h += '<div class="bad"><b>Before it can be approved:</b><ul>' + P.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
       else if (mine) h += '<div class="box"><button class="btn flag wide" id="approve" disabled>Open the preview below first</button><p class="empty" style="margin-top:8px">Goes by email to the list below, as shown in the preview. Nothing else is approved by this tap.</p></div>';
-      else h += '<div class="box empty">' + (viewer() ? 'Waiting for Matthew. View only: this sign-in can look, not change.' : 'Waiting for Matthew. Newsletters are approved from Matthew\'s own sign-in.') + '</div>';
+      else { var who = ['Matthew'].concat((c.nl && c.nl.approvers) || []).join(' or '); h += '<div class="box empty">' + (viewer() ? 'Waiting for ' + who + '. View only: this sign-in can look, not change.' : 'Waiting for ' + who + '. Newsletters are approved from ' + who + '\'s own sign-in.') + '</div>'; }
     }
     h += '<div class="box"><h3>Newsletter</h3>';
     var dv = p.at ? dstr(p.at) : '', tv = p.at ? tstr(p.at) : '';
     h += '<label class="f">Send on <small>(Mountain time)</small></label><div class="row2"><input type="date" id="fdate" value="' + dv + '"' + dis + ' aria-label="Date"><input type="time" id="ftime" value="' + tv + '"' + dis + ' aria-label="Time"></div>';
     h += '<label class="f" for="nsub">Subject line</label><input type="text" id="nsub" maxlength="150" value="' + esc(nl.subject || '') + '"' + dis + '>';
     h += '<label class="f" for="npre">Preheader <small>(the grey line after the subject in the inbox)</small></label><input type="text" id="npre" maxlength="200" value="' + esc(nl.pre || '') + '"' + dis + '>';
-    h += '<label class="f" for="nbody">The newsletter</label><textarea id="nbody" style="min-height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px"' + dis + '>' + esc(nl.body || '') + '</textarea>';
-    h += '<p class="empty">Formatting: # headline (once, at the top), ## a section, ## ! the green call-to-action band, a blank line between paragraphs, lines starting "- " for a list, [words](https://link), **bold**, and an image on its own line as ![what it shows](https://image-address) (the first is the photo under the header).</p>';
-    h += '<label class="f">Goes to</label><p class="empty" style="margin:4px 0 0" id="nllist">' + esc(nl.list === 'everyone' ? 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed.' : (nl.list || '')) + '</p>';
+    var htmlOk = !!(c.nl && c.nl.html), isHtml = nl.mode === 'html';
+    if (htmlOk || isHtml) h += '<label class="f">How it is written</label><div class="seg nlmode" role="group" aria-label="How it is written"><button type="button" class="btn small' + (isHtml ? ' ghost' : '') + '" data-nlmode="markup" aria-pressed="' + !isHtml + '"' + dis + '>Write it here</button><button type="button" class="btn small' + (isHtml ? '' : ' ghost') + '" data-nlmode="html" aria-pressed="' + isHtml + '"' + dis + '>Paste HTML</button></div>';
+    h += '<label class="f" for="nbody">' + (isHtml ? 'The newsletter\'s HTML <small>(paste the whole email page; scripts, forms and outside files are removed when it is sent; the unsubscribe footer and Peak\'s address are added by the sender)</small>' : 'The newsletter') + '</label><textarea id="nbody" style="min-height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px" spellcheck="' + !isHtml + '"' + dis + '>' + esc(nl.body || '') + '</textarea>';
+    if (!isHtml) h += '<p class="empty">Formatting: # headline (once, at the top), ## a section, ## ! the ' + (htmlOk ? '' : 'green ') + 'call-to-action band, a blank line between paragraphs, lines starting "- " for a list, [words](https://link), **bold**, and an image on its own line as ![what it shows](https://image-address)' + (htmlOk ? '' : ' (the first is the photo under the header)') + '. Pictures: Add pictures below, then Insert.</p>';
+    h += '</div><div class="box" id="nlpics"></div><div class="box">';
+    h += '<label class="f">Goes to</label><p class="empty" style="margin:4px 0 0" id="nllist">' + esc((c.nl && c.nl.list) || (nl.list === 'everyone' ? 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed.' : (nl.list || ''))) + '</p>';
     h += '<label class="f" for="fnote">Note <small>(only here; never sent)</small></label><textarea id="fnote" style="min-height:60px"' + dis + '>' + esc(p.note || '') + '</textarea></div>';
     if (admin && ['draft', 'approved', 'changes', 'failed'].indexOf(P.status) >= 0) h += '<div class="box"><h3>Request changes</h3><textarea id="rq" placeholder="What should change in the newsletter?" style="min-height:80px"></textarea>'
       + '<div class="acts"><button class="btn small" id="rqgo">Send request</button></div><p class="empty">It cannot be approved until the change comes back.</p></div>';
@@ -606,6 +610,68 @@ main{padding-bottom:96px}
     h += '</div><div class="savebar" id="savebar" hidden><button class="btn ghost" id="undo">Undo changes</button><button class="btn" id="save">Save' + (P.status === 'approved' ? ' (drops the approval)' : '') + '</button></div>';
     $('sheet').innerHTML = h; wire(); $('savebar').hidden = !dirty; if ($('nlstale')) $('nlstale').hidden = !dirty;
     if (conn) nlPreview();
+    nlPics(true);
+  }
+  /* ---- pictures for newsletters (16 Dec 2026, Matthew: "Is there a way that would allow us to have images hosted within our app so she no
+     longer needs to go off line for that"): one library per calendar, kept on our server; Insert (Write it here), Copy address, and in
+     Paste HTML every picture whose file name matches is swapped for ours. Delete only while no approved, scheduled or sent newsletter uses it. */
+  var NLLIB = null;
+  function nlKey(r) { r = String(r || '').trim().replace(/[?#][\s\S]*$/, ''); try { r = decodeURIComponent(r); } catch (e) {} return r.replace(/\\/g, '/').split('/').pop().trim().toLowerCase(); }
+  function nlRefs(body, mode) {
+    var o = [], m, re = mode === 'html' ? /<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')|\sbackground\s*=\s*(?:"([^"]*)"|'([^']*)')/gi : /!\[[^\]]{0,200}\]\(([^)\s]{1,500})\)/g;
+    while ((m = re.exec(body))) { var v = (m[1] || m[2] || m[3] || m[4] || '').replace(/&amp;/g, '&'); if (o.indexOf(v) < 0) o.push(v); }
+    return o;
+  }
+  function nlOurs(u) { return u.indexOf(location.origin + location.pathname.replace(/[^/]*$/, '') + 'media/') === 0 || /\/media\/nl-[0-9a-f]{24}\.(jpg|png)$/.test(u); }
+  function nlLibFind(k) { var hit = null; (NLLIB || []).forEach(function (im) { var n = [im.name].concat(im.aka || []); if (n.indexOf(k) >= 0 && (!hit || im.at >= hit.at)) hit = im; }); return hit; }
+  function nlRewriteLocal() {
+    var ta = $('nbody'); if (!ta || !NLLIB || !NLLIB.length) return 0; var mode = (W.nl && W.nl.mode) === 'html' ? 'html' : 'markup', n = 0;
+    var sw = function (v) { var r = v.replace(/&amp;/g, '&').trim(); if (!r || nlOurs(r) || /^(data:|cid:|\[|\{)/i.test(r)) return null; var im = nlLibFind(nlKey(r)); if (!im) return null; n++; return im.url; };
+    var one = function (all, a, d, q) { var u = sw(d || q || ''); return u === null ? all : a + '"' + u + '"'; };
+    var b = mode === 'html' ? ta.value.replace(/(\sbackground\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, one).replace(/<img\b[^>]*>/gi, function (t) { return t.replace(/(\ssrc\s*=\s*)(?:"([^"]*)"|'([^']*)')/i, one); })
+      : ta.value.replace(/(!\[[^\]]{0,200}\]\()([^)\s]{1,500})(\))/g, function (all, a, v, z) { var u = sw(v); return u === null ? all : a + u + z; });
+    if (b !== ta.value) { ta.value = b; readFields(); mark(); }
+    return n;
+  }
+  function nlPics(load) {
+    var el = $('nlpics'); if (!el || !P || !isNl(P)) return;
+    if (load || NLLIB === null) { api('nlimages').then(function (j) { NLLIB = j.images || []; nlPics(false); }).catch(function (e) { el.innerHTML = '<h3>Pictures</h3><div class="bad">' + esc(e.message) + '</div>'; }); if (NLLIB === null) { el.innerHTML = '<h3>Pictures</h3><p class="empty">Loading the picture library...</p>'; return; } }
+    var ed = canEdit(P) && !viewer(), mode = (W.nl && W.nl.mode) === 'html' ? 'html' : 'markup', body = $('nbody') ? $('nbody').value : ((W.nl && W.nl.body) || '');
+    var refs = nlRefs(body, mode), miss = [], away = [];
+    refs.forEach(function (r) { var t = r.trim(); if (!t || /^(data:|cid:|\[|\{)/i.test(t)) return; if (!/^https?:/i.test(t)) { var k = nlKey(t) || t; if (miss.indexOf(k) < 0) miss.push(k); } else if (!nlOurs(t) && away.indexOf(t) < 0) away.push(t); });
+    var h = '<h3>Pictures <small>(kept on our server, for any newsletter)</small></h3>';
+    if (ed) h += '<div class="acts"><button class="btn small" id="nlpicadd">Add pictures</button><input type="file" id="nlpicfile" accept="image/jpeg,image/png" multiple hidden></div><p class="empty" id="nlpicmsg" style="margin:6px 0 0">JPEG or PNG, up to 5 MB each. Location and camera details are removed. ' + (mode === 'html' ? 'Any picture in the HTML with the same file name (such as assets/sponsor-salus.jpg) switches to ours by itself.' : 'Then Insert puts one in the newsletter where the cursor is.') + '</p>';
+    if (miss.length) h += '<div class="bad" id="nlmiss"><b>' + miss.length + ' picture' + (miss.length === 1 ? '' : 's') + ' still need' + (miss.length === 1 ? 's' : '') + ' uploading:</b> ' + esc(miss.join(', ')) + '</div>';
+    else if (refs.length) h += '<p class="good" id="nlmiss" style="margin:8px 0">Every picture in this newsletter has a web address.</p>';
+    if (away.length) h += '<div class="req"><b>' + away.length + ' picture' + (away.length === 1 ? ' is' : 's are') + ' on another site.</b> They show for now; keep a copy here so they still show if that site goes (Patch\'s picture host ends with Patch).<ul class="log">' + away.slice(0, 12).map(function (u, i) { return '<li><span class="nlurl">' + esc(u) + '</span>' + (ed ? ' <button class="btn small ghost" data-nlfetch="' + i + '">Keep a copy here</button>' : '') + '</li>'; }).join('') + '</ul></div>';
+    if (!NLLIB.length) h += '<p class="empty">No pictures in the library yet.</p>';
+    else h += '<div class="nlpics">' + NLLIB.map(function (im, i) {
+      var used = (im.uses || []).filter(function (u) { return u.holds; }).length;
+      return '<div class="nlpic"><img src="' + esc(im.url) + '" alt="" loading="lazy"><div class="nlpn" title="' + esc(im.name) + '">' + esc(im.name) + '</div><small>' + im.w + ' &times; ' + im.h + ' &middot; ' + Math.max(1, Math.round(im.bytes / 1024)) + ' KB' + ((im.uses || []).length ? ' &middot; in ' + im.uses.length + ' newsletter' + (im.uses.length === 1 ? '' : 's') : '') + '</small><div class="acts">'
+        + (ed && mode === 'markup' ? '<button class="btn small" data-nlins="' + i + '">Insert</button>' : '') + '<button class="btn small ghost" data-nlcopy="' + i + '">Copy address</button>'
+        + (ed ? '<button class="btn small ghost" data-nldel="' + i + '"' + (used ? ' disabled title="In an approved, scheduled or sent newsletter"' : '') + '>Delete</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
+    el.innerHTML = h;
+    var msg = function (t) { var m = $('nlpicmsg'); if (m) m.textContent = t; else toast(t); };
+    var after = function (j) {
+      if (j.post && !dirty) { NLLIB = null; swap(j.post); return; }
+      return api('nlimages').then(function (k) { NLLIB = k.images || []; var n = nlRewriteLocal(); nlPics(false); if (n) toast(n + ' picture' + (n === 1 ? '' : 's') + ' switched to our address. Save to keep it.'); });
+    };
+    if ($('nlpicadd')) $('nlpicadd').onclick = function () { $('nlpicfile').click(); };
+    if ($('nlpicfile')) $('nlpicfile').onchange = function () {
+      var fs = Array.prototype.slice.call(this.files || []); if (!fs.length) return; var done = 0, bad = [], i = 0, last = null;
+      var next = function () {
+        if (i >= fs.length) { toast(done + ' picture' + (done === 1 ? '' : 's') + ' added' + (bad.length ? '; not added: ' + bad.join('; ') : '') + '.'); return Promise.resolve(last ? after(last) : null); }
+        var f = fs[i++]; msg('Uploading ' + i + ' of ' + fs.length + ': ' + f.name + '...');
+        var fd = new FormData(); fd.append('file', f, f.name); if (i === fs.length && !dirty && canEdit(P)) fd.append('post', P.id);
+        return api('nlimgup', fd).then(function (j) { done++; last = j; }).catch(function (e) { bad.push(f.name + ' (' + e.message + ')'); }).then(next);
+      };
+      next();
+    };
+    el.querySelectorAll('[data-nlins]').forEach(function (b) { b.onclick = function () { var im = NLLIB[+b.getAttribute('data-nlins')], ta = $('nbody'), at = ta.selectionStart || ta.value.length, ins = '\n\n![' + im.name.replace(/\.[a-z]+$/, '').replace(/[-_]+/g, ' ') + '](' + im.url + ')\n\n'; ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); readFields(); mark(); nlPics(false); }; });
+    el.querySelectorAll('[data-nlcopy]').forEach(function (b) { b.onclick = function () { var u = NLLIB[+b.getAttribute('data-nlcopy')].url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Address copied.'); }).catch(function () { prompt('The picture\'s address:', u); }); }; });
+    el.querySelectorAll('[data-nldel]').forEach(function (b) { b.onclick = function () { var im = NLLIB[+b.getAttribute('data-nldel')]; if (!confirm('Delete ' + im.name + ' from the library? Any draft that still uses it will show it as missing.')) return; api('nlimgdel', { image: im.id }).then(function () { NLLIB = null; nlPics(true); toast('Deleted.'); }).catch(function (e) { toast(e.message); }); }; });
+    el.querySelectorAll('[data-nlfetch]').forEach(function (b) { b.onclick = function () { var u = away[+b.getAttribute('data-nlfetch')]; b.disabled = true; b.textContent = 'Copying...'; var q = { url: u }; if (!dirty && canEdit(P)) q.post = P.id; api('nlimgfetch', q).then(after).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Keep a copy here'; }); }; });
   }
   function nlPreview() {
     var id = P.id, fp = P.fingerprint;
@@ -613,9 +679,11 @@ main{padding-bottom:96px}
       var el = $('nlpv'); if (!el || !P || P.id !== id) return;
       if (!r.ok) { el.innerHTML = '<div class="bad">' + esc(r.error || 'The preview did not come back.') + '</div>'; return; }
       el.innerHTML = '<div class="nlinbox"><small>From ' + esc(r.fromName || '') + (r.from ? ' &lt;' + esc(r.from) + '&gt;' : '') + (r.replyTo ? ' &middot; replies to ' + esc(r.replyTo) : '') + '</small><b>' + esc(r.subject || '') + '</b><small>' + esc(r.pre || '') + '</small></div>'
-        + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + esc(String(r.unsubs || 0)) + ' unsubscribed are left out; the list is read again when it sends).' + (r.mail ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
+        + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + (r.left ? esc(Object.keys(r.left).map(function (k) { return r.left[k] + ' ' + k; }).join(', ') || 'nobody') + ' left out' : esc(String(r.unsubs || 0)) + ' unsubscribed are left out') + '; the list is read again when it sends).' + (r.mail || r.ready === false ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
+      if (r.ready === false) el.insertAdjacentHTML('beforeend', '<div class="bad"><b>The sender is off, so nothing can be approved or sent yet.</b><ul>' + (r.blockers || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>');
+      if (r.notes && r.notes.length) el.insertAdjacentHTML('beforeend', '<p class="empty" style="margin:0 0 8px">Left out of the email for safety: ' + esc(r.notes.join('; ')) + '.</p>');
       var fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.title = 'The newsletter as it arrives'; fr.srcdoc = r.html; el.appendChild(fr);
-      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint) { ap.disabled = false; ap.textContent = 'Approve for ' + when(P.at); }
+      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint && r.ready !== false) { ap.disabled = false; ap.textContent = 'Approve for ' + when(P.at); }
     };
     if (NLPV && NLPV.id === id && NLPV.r.ok && NLPV.r.fingerprint === fp) { show(NLPV.r); return; }
     api('nlpreview', null, '&id=' + encodeURIComponent(id)).then(function (r) { NLPV = { id: id, r: r }; show(r); }).catch(function (e) { show({ ok: false, error: e.message }); });
@@ -624,7 +692,7 @@ main{padding-bottom:96px}
   function mark() { dirty = true; $('savebar').hidden = false; if ($('approve')) { $('approve').disabled = true; $('approve').textContent = 'Save first, then approve'; } drawPreview(); }
   function readFields() {
     if (!canEdit(P)) return;
-    if (isNl(P)) { W._date = $('fdate').value; W._time = $('ftime').value; W.nl = Object.assign({}, W.nl, { subject: $('nsub').value, pre: $('npre').value, body: $('nbody').value }); W.note = $('fnote').value; return; }
+    if (isNl(P)) { W._date = $('fdate').value; W._time = $('ftime').value; W.nl = Object.assign({}, W.nl, { subject: $('nsub').value, pre: $('npre').value, body: $('nbody').value }); W.note = $('fnote').value; if (NLLIB) { clearTimeout(nlPics.t); nlPics.t = setTimeout(function () { nlPics(false); }, 500); } return; }
     var d = $('fdate').value, t = $('ftime').value;
     W.fb = $('ffb').value; W.ig = $('fig').value; W.note = $('fnote').value; if ($('fli')) W.li = $('fli').value; if ($('flic')) W.li_comment = $('flic').value;
     W._date = d; W._time = t;
@@ -655,6 +723,7 @@ main{padding-bottom:96px}
     s.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { readFields(); W.images.splice(+b.getAttribute('data-rm'), 1); dirty = true; drawPost(); }; });
     s.querySelectorAll('[data-rep]').forEach(function (b) { b.onclick = function () { pickFiles(+b.getAttribute('data-rep')); }; });
     if ($('addpic')) $('addpic').onclick = function () { pickFiles(null); };
+    s.querySelectorAll('[data-nlmode]').forEach(function (b) { b.onclick = function () { readFields(); var m = b.getAttribute('data-nlmode'); if ((W.nl.mode === 'html' ? 'html' : 'markup') === m) return; W.nl = Object.assign({}, W.nl, { mode: m === 'html' ? 'html' : '' }); dirty = true; drawNl(); }; });
     if ($('copyfb')) $('copyfb').onclick = function () { $('fig').value = $('ffb').value; readFields(); igCount(); mark(); };
     if ($('copyli')) $('copyli').onclick = function () { $('fli').value = $('ffb').value; readFields(); igCount(); mark(); };
     if ($('save')) $('save').onclick = save;
@@ -774,7 +843,7 @@ main{padding-bottom:96px}
   }
   function body() {
     readFields();
-    if (isNl(P)) return { id: P.id, subject: W.nl.subject, pre: W.nl.pre, body: W.nl.body, note: W.note, date: $('fdate').value, time: $('ftime').value };
+    if (isNl(P)) return { id: P.id, subject: W.nl.subject, pre: W.nl.pre, body: W.nl.body, mode: W.nl.mode === 'html' ? 'html' : 'markup', note: W.note, date: $('fdate').value, time: $('ftime').value };
     return { id: P.id, type: W.type, targets: W.targets, fb: W.fb, ig: W.ig, li: W.li || '', li_comment: W.li_comment || '', album: W.album, note: W.note, date: $('fdate').value, time: $('ftime').value,
       images: W.images.map(function (im) { return { file: im.file || im.url, caption: im.caption || '' }; }) };
   }
