@@ -83,7 +83,10 @@ function oaIngestLocked(array $W, array $raw, string $source, bool $merge): arra
     elseif ($merge) { $old = (array) oaJ('ws/' . $ws . '/people.json', []); $F['people'] = oaMergePeople((array) ($old['people'] ?? []), $F['people']); if (isset($old['rosterAt'])) $F['rosterAt'] = $old['rosterAt']; }
     $ids = []; foreach ($F['people'] as $p) if ($p['unsubscribed']) $ids[] = $p['id'];
     $n = oaSupAdd($ws, $ids, [], 'unsubscribed in ' . $source, $source);
-    $byWhy = []; foreach ($F['suppress'] as $x) $byWhy[$x['why']][] = $x['p'];
+    /* 16 Dec 2026: an old bounce Matthew cleared (oaSupClearBounce, ws/<id>/sup-cleared.json) is not put back by the next import of the same
+       old history; an unsubscribe or a complaint always is, and so is any new bounce from Amazon SES (that path keys on the address) */
+    $clr = (array) (oaJ('ws/' . $ws . '/sup-cleared.json', [])['ids'] ?? []);
+    $byWhy = []; foreach ($F['suppress'] as $x) { if (isset($clr[$x['p']]) && preg_match('/^(bounced|dropped) (in|by) /', (string) $x['why'])) continue; $byWhy[$x['why']][] = $x['p']; }
     foreach ($byWhy as $why => $list) $n += oaSupAdd($ws, $list, [], $why, $source);
     $nt = oaSupSmsAdd($ws, (array) ($F['suppressSms'] ?? []), $source);   /* 2 Dec 2026: CourtReserve's text opt-outs, the do-not-text list */
     unset($F['suppress'], $F['suppressSms']); oaW('ws/' . $ws . '/people.json', $F);

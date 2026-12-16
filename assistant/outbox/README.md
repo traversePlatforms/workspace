@@ -154,6 +154,10 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
   exact email with "[TEST] " on the subject, only to the workspace's `sending.testTo` allowlist (Matthew's two addresses). Its unsubscribe
   link is a test token (person id `test-...`) that u.php answers without changing anything; nothing tracked; the issue, queue and approval
   are never touched.
+- Contacts line (Matthew 16 Dec: "add that contacts line to the newsletter"): every Peak newsletter opens with one small centred grey line,
+  "Add <From address> to your contacts so you never miss an issue.", after the hidden preheader and outside her HTML (`oaPnlMessage`).
+- Cleared bounces stay cleared: `supclear` keeps the cleared ids in `ws/<id>/sup-cleared.json`, and the roster import skips an old
+  "bounced/dropped in Patch" for those ids (an unsubscribe or complaint still goes on; a new SES bounce re-suppresses by address).
 - **Always include (16 Dec 2026).** Matthew: "yes add the staff and the 5 people. They should always recieve a newsletter". The list is
   data, `ws/peak/always-include.json` (`people`: email, name, why, by, at): the @peakpickleball.us staff (not test or shared mailboxes) and
   five named people. Added to the consent audience, deduped by id and address; the suppression list and CourtReserve's unsubscribe still

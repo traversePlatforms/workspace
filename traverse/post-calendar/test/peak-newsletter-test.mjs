@@ -330,6 +330,12 @@ try {
     ok(fr.hdr === 'From: "Peak Pickleball" <newsletter@email.peakpickleball.us>', 'the MIME From header carries the name: ' + fr.hdr);
     ok(fr.ses === '"Peak Pickleball" <newsletter@email.peakpickleball.us>', 'SES is asked for the same From, name and all (it writes FromEmailAddress over the header): ' + fr.ses);
     ok(fakes().every((x) => x.headers.From === '"Peak Pickleball" <newsletter@email.peakpickleball.us>'), 'every fake send had the named From'); }
+  /* ---- the contacts line (16 Dec 2026, Matthew: "add that contacts line to the newsletter"): top of every Peak newsletter, after the hidden preheader ---- */
+  { const pr = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'preview'], { input: JSON.stringify({ subject: 'S', pre: 'The preheader', body: '<html><body><p>Her own HTML</p></body></html>', mode: 'html' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    const pj = JSON.parse(pr.stdout || '{}'); const line = 'Add newsletter@email.peakpickleball.us to your contacts so you never miss an issue.';
+    const iPre = pj.html.indexOf('The preheader'), iLine = pj.html.indexOf(line), iHer = pj.html.indexOf('Her own HTML');
+    ok(pj.ok && iPre > 0 && iLine > iPre && iHer > iLine, 'the contacts line: after the hidden preheader, before her HTML');
+    ok(/color:#5D6670/.test(pj.html.slice(iLine - 300, iLine)) && /font:12px/.test(pj.html.slice(iLine - 300, iLine)) && pj.text.startsWith(line), 'small grey, and first in the plain-text copy too'); }
   /* ---- clearing stale bounces (16 Dec 2026, Matthew: "clear the staff bounces"): bounces only; an unsubscribe stays ---- */
   { const php = (code) => spawnSync('php', ['-r', "require $argv[1]; " + code, join(OB, 'auto', 'lib.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
     php("oaSupAdd('peak', [], ['bounced.staff@example.com'], 'bounced (Patch export 1 Dec 2026)', 'Patch'); oaSupAdd('peak', [], ['gone.staff@example.com'], 'unsubscribed in Patch', 'Patch');");
@@ -338,7 +344,11 @@ try {
     const left = php("echo json_encode([oaSupWhy(oaSup('peak'), ['id' => 'x', 'email' => 'bounced.staff@example.com']), oaSupWhy(oaSup('peak'), ['id' => 'y', 'email' => 'gone.staff@example.com'])]);").stdout;
     ok(left === '[null,"unsubscribed in Patch"]', 'after it: the bounced address is clear, the unsubscribed one is still held ' + left);
     const lg = readdirSync(join(OAD, 'ws', 'peak')).filter((f) => /log/.test(f)).map((f) => readFileSync(join(OAD, 'ws', 'peak', f), 'utf8')).join('');
-    ok(/cleared stale Patch bounce/.test(lg) && !/bounced\.staff@/.test(lg), 'the removal is in the workspace log, without the address'); }
+    ok(/cleared stale Patch bounce/.test(lg) && !/bounced\.staff@/.test(lg), 'the removal is in the workspace log, without the address');
+    /* the next roster import of the same old Patch history does not put a cleared bounce back; an unsubscribe still goes on */
+    writeFileSync(join(OAD, 'ws', 'peak', 'sup-cleared.json'), JSON.stringify({ ids: { 'cr-cleared1': { by: 'test', at: 1 }, 'cr-cleared2': { by: 'test', at: 1 } } }));
+    const ig = php("$r = oaIngest(oaWs('peak'), ['day' => '2026-12-16', 'people' => [], 'compare' => [], 'suppress' => [['p' => 'cr-cleared1', 'why' => 'bounced in Patch'], ['p' => 'cr-cleared2', 'why' => 'unsubscribed in Patch']]], 'courtreserve', true); $S = oaSup('peak'); echo json_encode([isset($S['ids']['cr-cleared1']), isset($S['ids']['cr-cleared2'])]);");
+    ok(ig.stdout.trim().endsWith('[false,true]'), 'a cleared bounce stays off at the next import; an unsubscribe still goes on ' + ig.stdout.slice(-40) + ig.stderr.slice(0, 200)); }
   /* ---- From Drive (16 Dec 2026): the read-only copy, Matthew and Cammie only; Add goes through the library's store ---- */
   { let d = await call('cammie', 'nldrive');
     ok(d.ok && d.path === '' && d.folders.map((f) => f.name.trim() + ':' + f.n).join() === 'Events:1,Sponsors:1' && d.files.length === 1 && d.files[0].name === 'root.jpg', 'From Drive: the top folder (PDF artwork left out, counts per folder)');

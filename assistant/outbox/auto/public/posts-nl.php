@@ -152,14 +152,19 @@ function oaPnlMessage(array $W, array $is, array $person): array {
     $is = oaPnlClean($is); $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
     $unsub = oaBase() . '/u.php?t=' . oaUnsubToken($W, $pid, $email);
     [$footH, $footT] = oaPnlFooter($W, $unsub);
-    $preH = $is['pre'] !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' . oaH($is['pre']) . str_repeat('&#847;&zwnj;&nbsp;', 30) . '</div>' : '';
+    $preH = $is['pre'] !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' . oaH($is['pre']) . str_repeat('&#847;&zwnj;&nbsp;', 90) . '</div>' : '';
     $notes = [];
+    /* 16 Dec 2026 (Matthew: "add that contacts line to the newsletter"): one small centred line at the very top of every Peak newsletter,
+       after the hidden preheader (so the inbox preview still shows the preheader), outside her HTML */
+    $fromA = trim((string) ($W['sending']['fromEmail'] ?? ''));
+    $add = $fromA !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3F5F7"><tr><td align="center" style="padding:8px 12px;font:12px/1.4 Arial, Helvetica, sans-serif;color:#5D6670">Add ' . oaH($fromA) . ' to your contacts so you never miss an issue.</td></tr></table>' : '';
+    $preH .= $add;
     if ($is['mode'] === 'html') {
         $s = oaPnlSanitize($is['body']); $notes = oaPnlCutLines($s['cut']);
         $doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . oaH($is['subject']) . '</title>'
             . ($s['css'] !== '' ? '<style>' . $s['css'] . '</style>' : '') . '</head>'
             . '<body style="margin:0;padding:0' . ($s['bodyStyle'] !== '' ? ';' . oaH($s['bodyStyle']) : '') . '">' . $preH . $s['html'] . $footH . '</body></html>';
-        $text = trim($s['text']) . "\n\n" . $footT;
+        $text = ($fromA !== '' ? 'Add ' . $fromA . " to your contacts so you never miss an issue.\n\n" : '') . trim($s['text']) . "\n\n" . $footT;
     } else {
         $B = $W['brand']; $C = $B['colors']; $name = oaPublicName($W);
         [$in, $tx] = oaPnlMarkup($W, $is['body']);
@@ -171,7 +176,7 @@ function oaPnlMessage(array $W, array $is, array $person): array {
             . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px"><tr><td style="padding:32px 32px 28px">' . $logo . $in . '</td></tr></table>'
             . (trim((string) $B['tagline']) !== '' ? '<p style="margin:16px 0 0;font:600 13px Arial, Helvetica, sans-serif;color:' . oaH($C['heading']) . '">' . oaH((string) $B['tagline']) . '</p>' : '')
             . '</td></tr></table>' . $footH . '</body></html>';
-        $text = $tx . "\n\n" . $footT;
+        $text = ($fromA !== '' ? 'Add ' . $fromA . " to your contacts so you never miss an issue.\n\n" : '') . $tx . "\n\n" . $footT;
     }
     if (strlen($doc) > 102000) $notes[] = 'The email is ' . round(strlen($doc) / 1024) . ' KB: Gmail cuts emails over about 102 KB with "View entire message".';
     $S = $W['sending']; $from = trim((string) $S['fromEmail']); $name = oaPublicName($W);

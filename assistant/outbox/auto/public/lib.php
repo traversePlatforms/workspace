@@ -348,6 +348,7 @@ function oaSupClearBounce(string $ws, string $email, string $by): int {
         foreach ($ids as $id) if (isset($s['ids'][$id]) && $isB($s['ids'][$id])) { $gone[] = 'id ' . $id . ' (' . $s['ids'][$id]['why'] . ')'; unset($s['ids'][$id]); }
         if ($gone) { if (!$s['phones']) unset($s['phones']); if (!$s['smsIds']) unset($s['smsIds']); oaSupSave($ws, $s); }
     } finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
+    if ($ids) { $c = (array) oaJ('ws/' . $ws . '/sup-cleared.json', ['ids' => []]); foreach ($ids as $id) $c['ids'][$id] = ['by' => $by, 'at' => obNow()]; oaW('ws/' . $ws . '/sup-cleared.json', $c); }   /* the next roster import keeps them off (connectors.php) */
     foreach ($gone as $g) oaLog($ws, ['by' => $by, 'what' => 'taken off the suppression list: ' . $g]);
     return count($gone);
 }
