@@ -187,7 +187,7 @@ details.folder[open]>summary{border-bottom:1px solid var(--line);border-radius:1
 
 if ($ME === null) {
     http_response_code($code);
-    pnHead('Peak contracts');
+    pnHead('Contracts');
     ?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><img class="appic" src="<?= PN_DESK ?>contracts/icon.svg" alt="" width="26" height="26"><span class="t">Contracts</span></header>
 <main class="gate"><div class="card">
 <h1>Sign in to the Peak app first</h1>
@@ -209,7 +209,7 @@ $asQ = trim((string) ($_GET['as'] ?? ''));
 if ($asQ !== '' && $ME === 'Matthew Sharpe') {
     foreach (PN_WHO as $n) if (strcasecmp($n, $asQ) === 0) $VIEW = $n;
     if ($VIEW === '') {
-        http_response_code(404); pnHead('Peak contracts');
+        http_response_code(404); pnHead('Contracts');
         ?><main class="gate"><div class="card"><h1>Not on their home</h1><p class="soft"><?= h(mb_substr($asQ, 0, 40)) ?> does not have Contracts on their Peak home.</p><a class="btn" href="<?= PN_DESK ?>home/">Back to the Peak home</a> <a class="btn" href="./">Your own Contracts</a></div></main></body></html><?php
         exit;
     }
@@ -458,7 +458,7 @@ function pnCard(array $r, bool $mayPdf = false): void {
 <?php }
 
 http_response_code(200);
-pnHead('Peak contracts');
+pnHead('Contracts');
 ?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><img class="appic" src="<?= PN_DESK ?>contracts/icon.svg" alt="" width="26" height="26"><span class="t">Contracts</span><span class="sp"></span><a class="hwtop" id="hwtop" href="<?= PN_DESK ?>api/desk.php?action=howto&k=admin" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button type="button" id="look">Light</button><?php if ($isM) { ?><a href="<?= PN_DESK ?>#sponsor/proposals">Open the desk</a><?php } ?></header><script>(function(){var a=document.getElementById("hwtop");if(!a)return;a.addEventListener("click",function(e){e.preventDefault();var u=a.getAttribute("href"),s=u.replace("k=admin","k=seller"),w=window.open("","_blank");if(!w){location.href=u;return}fetch(u,{credentials:"same-origin"}).then(function(r){w.location.href=r.ok?u:s}).catch(function(){w.location.href=s})})})();</script>
 <?php if ($VIEW !== ''): ?><div class="vabar" id="vabar" role="status"><span>Viewing <?= h($VIEW) ?>’s Contracts — look only</span><a href="<?= PN_DESK ?>home/">Back to <?= h(pnFirst($VIEW)) ?>’s home</a><button type="button" id="vaexit">Exit</button></div>
 <script>(function(){document.getElementById('vaexit').addEventListener('click',function(){try{sessionStorage.removeItem('peakhome.viewas');sessionStorage.removeItem('peakhome.vaapp')}catch(e){}location.replace('./')})})();</script><?php endif; ?>
