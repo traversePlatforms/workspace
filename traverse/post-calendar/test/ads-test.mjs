@@ -155,7 +155,7 @@ try {
   ok(tg.targeting_automation.advantage_audience === 0 && tg.age_min === 25 && tg.age_max === 65 && tg.flexible_spec[0].interests[0].name === 'Pickleball' && tg.publisher_platforms.join() === 'facebook,instagram', 'no Advantage audience; ages; Pickleball; Facebook and Instagram');
   const spec = JSON.parse(cr.object_story_spec);
   ok(spec.page_id === '299821419887153' && spec.instagram_user_id === '17841467525521988' && spec.link_data.call_to_action.type === 'SIGN_UP' && /utm_source=meta/.test(spec.link_data.link) && spec.link_data.name === 'Friday open play', 'creative: Peak\'s Page and Instagram, Sign up, the link with utm tags, the headline');
-  ok(JSON.parse(cr.degrees_of_freedom_spec).creative_features_spec.standard_enhancements.enroll_status === 'OPT_OUT', 'Meta\'s AI changes are opted out');
+  { const cf = JSON.parse(cr.degrees_of_freedom_spec).creative_features_spec; ok(!('standard_enhancements' in cf) && Object.keys(cf).length >= 80 && Object.values(cf).every(x => x.enroll_status === 'OPT_OUT') && cf.text_optimizations && cf.video_filtering, 'Meta\'s AI changes are opted out one by one (no standard_enhancements, which Meta refuses)'); }
   ok(A1.label === 'Paused (never started)' && A1.most === 10000 && A1.days === 10, 'it shows as paused, never started; at most $100 (10 days x $10)');
   ok(!JSON.stringify(a1).includes(TOKEN) && !readFileSync(join(SITE, INST.peak.data, 'events.log'), 'utf8').includes(TOKEN), 'the token is never sent to the page or written to the history');
   ok((await call('cammie', 'adsave', { id: A1.id, ...form() }))._status === 409, 'an ad already in Meta keeps its words and picture');
