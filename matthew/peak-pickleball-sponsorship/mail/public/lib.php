@@ -1380,15 +1380,19 @@ function pmBookSlots(array $S, int $max = 200): array {
     }
     return $o;
 }
-/** a short note to Matthew from the server, the way Traverse's own notices go (the website's mailbox, public_html/demo/_lib.php).
+/** where every Peak heads-up to Matthew goes (16 Dec 2026, Matthew: he checks his Peak Outlook far more than the Traverse Gmail) */
+const PM_ALERT_TO = 'matthewsharpe@peakpickleball.us';
+/** a short note to Matthew's Peak Outlook, from Peak Partnerships through Microsoft Graph inside Peak's tenant (the desk's smSend: tried again,
+    then queued and retried, J.A.R.V.I.S. tells him if it cannot go; without the desk's code, one direct pmSendOne). Never the Traverse Gmail.
     PEAK_MAIL_NOTIFY (a file) catches it in tests. Never blocks what called it. */
 function pmNotify(string $subject, string $body): array {
     $f = pmEnv('PEAK_MAIL_NOTIFY');
-    if ($f !== '') { @file_put_contents($f, json_encode(['subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test']; }
-    $lib = PM_ROOT . '/public_html/demo/_lib.php';
-    if (!is_file($lib)) return ['ok' => false, 'stage' => 'no mail code'];
-    try { require_once $lib; $c = site_config(); $r = send_mail($c, (string) ($c['notify_to'] ?? 'm.sharpe@traverseplatforms.com'), $subject, $body); return ['ok' => (bool) $r['ok'], 'stage' => (string) $r['stage']]; }
-    catch (Throwable $e) { return ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
+    if ($f !== '') { @file_put_contents($f, json_encode(['to' => PM_ALERT_TO, 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test']; }
+    try {
+        if (pmDeskLoad() === '' && function_exists('smNotifyMatthew')) { $r = smNotifyMatthew($subject, $body); return ['ok' => (bool) ($r['ok'] ?? false), 'stage' => (string) ($r['stage'] ?? '')]; }
+        $x = pmSendOne(['to' => PM_ALERT_TO, 'subject' => $subject, 'body' => $body], null, pmFrom(['sendFrom' => PM_SHARED]));
+        return ['ok' => !empty($x['ok']), 'stage' => !empty($x['ok']) ? 'sent as ' . PM_SHARED : pmWhyText((string) ($x['kind'] ?? 'other'), (string) ($x['why'] ?? ''))];
+    } catch (Throwable $e) { return ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
 }
 
 /* ---------------------------------------------------------------- replies and bounce notices (read only) */

@@ -8,8 +8,10 @@
  *   - the "Adopt your signature" request to Peak's signer (ctAdoptAsk)       kind adopt
  *   - the desk's email alert heads-ups (desk-inbox.php alMail)               kind alert
  *   - the end-of-day email (desk.php deskMail)                               kind eod
- * The booking heads-up to Matthew's own Traverse Gmail (book-lib.php bkNotify, "@notify") stays on the server's own mailbox. Sponsor email
- * never comes here (it already goes from Peak Partnerships through the Peak email sender, pmDeskSend).
+ *   - the booking heads-ups to Matthew (book-lib.php bkNotify; the Peak email sender's pmNotify)  kind notify
+ *     (16 Dec 2026, Matthew: "make it so those responses go to my outlook, that way I don't miss anything"): they used to go to his Traverse
+ *     Gmail through the server's own mailbox; now they go to his Peak Outlook, SM_MATTHEW, the same way, never to the Gmail.
+ * Sponsor email never comes here (it already goes from Peak Partnerships through the Peak email sender, pmDeskSend).
  *
  * The sending is the Peak email sender's (outbox-092b0f/peak/lib.php, loaded by tour-mail.php tmLoad): pmSendOne, plain text, saved in
  * Peak Partnerships' Sent Items, with its do-not-email gate. Always as Peak Partnerships, whatever the Outbox's own From setting.
@@ -26,6 +28,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
+const SM_MATTHEW = 'matthewsharpe@peakpickleball.us';   /* Matthew's Peak Outlook: where every Peak alert to him goes (16 Dec 2026) */
 const SM_QUEUE = 'staff-mail-queue.json';
 const SM_LOG = 'staff-mail.log';
 const SM_JV_MAIN = 'h202611181123486ccb';    /* Matthew's main J.A.R.V.I.S. thread (as AC_JV_MAIN, BK_CAL_JV) */
@@ -64,6 +67,11 @@ function smGraph(string $to, string $subject, string $body): array {
         if ($r['ok'] || $r['kind'] !== 'server') return $r;
     }
     return $r;
+}
+
+/** a heads-up to Matthew's Peak Outlook (booking made, calendar trouble): smSend to SM_MATTHEW, queued and retried like any staff email */
+function smNotifyMatthew(string $subject, string $body): array {
+    $r = smSend(SM_MATTHEW, $subject, $body, ['kind' => 'notify']); if (!empty($r['queued'])) $r['ok'] = true; return $r;
 }
 
 /** send one email to Peak staff. $o: 'kind' (cs|adopt|alert|eod|test), 'key' (one queued email per key: a newer one replaces it),

@@ -512,17 +512,14 @@ function bkBook(array $ctx, array $in): array {
         . "\n\nIt is on the Peak desk as a tour: " . (defined('DESK_URL') ? DESK_URL : 'https://traverseplatforms.com/peak-desk-28d38d/') . "\n");
     return $res;
 }
-/** a short note to Matthew through the server's own mailbox (desk-mail.php, as the end-of-day email); DESK_MAIL_FILE catches it in tests */
+/** a short note to Matthew's Peak Outlook (matthewsharpe@peakpickleball.us) from Peak Partnerships through Microsoft Graph (desk-staffmail.php
+    smNotifyMatthew; since 16 Dec 2026, it was his Traverse Gmail through the server's own mailbox). Queued and retried when Microsoft says
+    "not now"; never the Gmail instead. DESK_MAIL_FILE catches it in tests (to "@notify", dest = the real address) */
 function bkNotify(string $subject, string $body): array {
     $f = bkTest() ? (string) getenv('DESK_MAIL_FILE') : '';
-    if ($f !== '') { file_put_contents($f, json_encode(['to' => '@notify', 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test file']; }
-    try {
-        $p = proc_open([deskPhp(), __DIR__ . '/desk-mail.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        if (!is_resource($p)) return ['ok' => false, 'stage' => 'the mail helper did not start'];
-        fwrite($pipes[0], (string) json_encode(['to' => '@notify', 'subject' => $subject, 'body' => $body])); fclose($pipes[0]);
-        $o = (string) stream_get_contents($pipes[1]); fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
-        $j = json_decode(trim($o), true); $r = is_array($j) ? $j : ['ok' => false, 'stage' => 'no answer from the mail helper'];
-    } catch (Throwable $e) { $r = ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
+    if ($f !== '') { file_put_contents($f, json_encode(['to' => '@notify', 'dest' => SM_MATTHEW, 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test file']; }
+    try { if (!function_exists('smNotifyMatthew')) require_once __DIR__ . '/desk-staffmail.php'; $r = smNotifyMatthew($subject, $body); }
+    catch (Throwable $e) { $r = ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
     if (empty($r['ok'])) error_log('peak booking heads-up not sent: ' . ($r['stage'] ?? ''));
     return $r;
 }

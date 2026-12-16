@@ -361,7 +361,7 @@ Retry: kept on the card as blocked), `inReply()` off a card, `tmSend()` / `tmHos
 cancellations, the host's invite, the Settings test), and on saving a signature (`myset`), a message template and the tour email wording.
 The compose box and the Inbox reply box warn as soon as one is typed and Send, Copy and Open in my mail app refuse; My calendar says the
 link is private, only for your own calendar, never to send to anyone. Not covered: the desk's internal emails to staff (end-of-day, alerts,
-the countersign link, Matthew's booking heads-up) and the Peak email sender's own blasts (Outbox), which never carry a desk calendar link.
+the countersign link) and the Peak email sender's own blasts (Outbox), which never carry a desk calendar link.
 
 **Tour hosts by schedule** (Matthew 4 Dec: "We know brandons times for tours ... And we know nnekas times for tours when it comes to
 expos ... IF anything falls out of those time frames it will fall on scott based on his calendar availability"). `bkSlotsHosted()`:

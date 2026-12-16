@@ -318,7 +318,7 @@ try {
   ok(bev && bev.date === '2026-11-18' && bev.time === '10:30' && tour && tour.date === '2026-11-18' && tour.time === '10:30' && tour.by === 'Peak email' && /Pat Tester/.test(tour.who) && /sponsor sheet/.test(tour.note), 'the booking is on the Peak desk as a tour, with the contact and their note');
   ok(D.sponsor[orgOf(to5)].stage === 'meeting', 'and the company moved to Meeting / tour booked');
   const nt = fs.existsSync(NOTIFY) ? fs.readFileSync(NOTIFY, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
-  ok(nt.length === 1 && /booked a tour of peak/.test(nt[0].subject) && nt[0].body.includes(to5) && /Peak desk/.test(nt[0].body), 'Matthew gets a short heads-up from the server');
+  ok(nt.length === 1 && nt[0].to === 'matthewsharpe@peakpickleball.us' && /booked a tour of peak/.test(nt[0].subject) && nt[0].body.includes(to5) && /Peak desk/.test(nt[0].body), 'Matthew gets a short heads-up from the server, addressed to his Peak Outlook (not the Traverse Gmail)');
   rr = await req('POST', bk(6), form(slot), FH); ok(/That time just went/.test(rr.text) && !events().some(e => e.t === 'booked' && e.to === to6), 'the same time for someone else: refused, nothing booked');
   rr = await req('GET', bk(5)); ok(/You are booked/.test(rr.text), 'opening the link again shows their booking');
   rr = await req('GET', bk(6)); ok(!rr.text.includes('value="' + slot + '"'), 'a taken time is not offered again');

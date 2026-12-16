@@ -3163,6 +3163,14 @@ try {
           ok(!r5.ok && !r5.queued && GM.calls === c5 + 1 && Object.keys(Q()).length === 0 && jv().slice(j5).some((x) => /not retried/.test(x.text)), 'a refused address: not retried, Matthew told at once');
           GM.fail = { code: 503, err: 'ServiceUnavailable' }; await sm('tylersomogye@peakpickleball.us', 'Countersign: no longer needed', body, { kind: 'cs', key: 'cs:' + X9.cid, on: { t: 'cs', cid: X9.cid } }); GM.fail = null; const c6 = GM.calls;
           rr = await run(t0 + 86400 * 2); ok(rr.dropped === 1 && GM.calls === c6 && Object.keys(Q()).length === 0, 'a queued countersign email for a contract already countersigned is dropped, not sent');
+          /* 16 Dec: the booking heads-up to Matthew goes to his Peak Outlook from Peak Partnerships through Graph (smNotifyMatthew), never the Traverse Gmail */
+          { const nm = (su, bo) => new Promise((res, rej) => execFile('php', ['-r', 'require getenv("DS"); echo json_encode(smNotifyMatthew(getenv("SU"), getenv("BO")));'], { encoding: 'utf8', env: { ...smE, DS: join(WEB, 'api/desk-store.php'), SU: su, BO: bo } }, (e, so, se) => e ? rej(new Error(se || e.message)) : res(JSON.parse(so.trim().split('\n').pop()))));
+            GM.fail = null; const cn = GM.calls, rn = await nm('Peak: Test Co booked a visit, Sat Dec 19, 12:30 pm', 'A test booking.\n'), mn = lastRaw();
+            ok(rn.ok && !rn.queued && GM.calls === cn + 1 && mn.toRecipients.length === 1 && mn.toRecipients[0].emailAddress.address === 'matthewsharpe@peakpickleball.us' && mn.from.emailAddress.address === 'partnerships@peakpickleball.us' && !/traverseplatforms/i.test(JSON.stringify(mn)) && !existsSync(UNF), 'the booking heads-up: one Graph sendMail from Peak Partnerships to matthewsharpe@peakpickleball.us, nothing through the Traverse mailbox');
+            GM.fail = { code: 503, err: 'ServiceUnavailable' }; const cm = GM.calls, qn = Object.keys(Q()).length, rm = await nm('Peak: Retry Co booked a visit', 'A test booking.\n');
+            ok(rm.ok && rm.queued && GM.calls === cm + 3 && Object.keys(Q()).length === qn + 1 && Object.values(Q()).some((x) => x.kind === 'notify' && x.to === 'matthewsharpe@peakpickleball.us') && !existsSync(UNF), 'Microsoft not now: the heads-up is queued for Matthew’s Peak Outlook and retried; never the Traverse Gmail');
+            for (const k of Object.keys(Q()).filter((k) => Q()[k].kind === 'notify')) { const q = Q(); delete q[k]; writeFileSync(QF, JSON.stringify(q)); }
+            GM.fail = null; }
           ok(!/RT-|AT-\d|mock-secret/.test(readFileSync(join(LD, 'staff-mail.log'), 'utf8')) && !readFileSync(join(LD, 'staff-mail.log'), 'utf8').includes('A test line'), 'staff-mail.log: no token, no body');
           GM.fail = null; if (ms0) writeFileSync(MSF, ms0); rmSync(join(LD, 'staff-mail-alert.json'), { force: true }); }
         globalThis.__CC = { TYA, MMA, cid: X12.cid };   /* for the screens: one left waiting on Tyler */
@@ -4770,7 +4778,7 @@ try {
     ok(!!toB && /^Peak tour with Bea Brandon \(Host Test Sponsor\), /.test(toB.subject) && /REQUEST/.test(toB.cal.ct) && !sent.some((m) => m.to.includes(SC)), 'Brandon gets the calendar invite; Scott gets nothing');
     ok(!toV || (/You'll meet: Brandon Long/.test(toV.text) && /ATTENDEE;CN="Brandon Long";[^:]*:mailto:brandonlong@peakpickleball\.us/.test(toV.cal.body.replace(/\r\n /g, ''))), 'the visitor’s confirmation (when on) names Brandon and he is on the invite');
     const hd = lines('notify-out.jsonl').map((l) => JSON.parse(l)).filter((m) => m.to === '@notify' && /Bea Brandon|Host Test Sponsor/.test(m.subject + m.body)).pop();
-    ok(hd && /Invite to Brandon Long \(gives the tour\): sent to brandonlong@peakpickleball\.us/.test(hd.body) && /Times offered: the sponsor tour hours, Brandon Long’s/.test(hd.body), 'Matthew’s heads-up names Brandon and why');
+    ok(hd && hd.dest === 'matthewsharpe@peakpickleball.us' && /Invite to Brandon Long \(gives the tour\): sent to brandonlong@peakpickleball\.us/.test(hd.body) && /Times offered: the sponsor tour hours, Brandon Long’s/.test(hd.body), 'Matthew’s heads-up names Brandon and why');
     /* outside the weekly hours: Scott (his calendar showed him free) */
     n0 = GM.sent.length; out = await book(sq, { slot: tue + ' ' + ts, name: 'Sam Scott', email: 'sam@hosttest.example', company: 'Host Test Late' });
     D = await b('data'); T = D.sponsor.tours.find((t) => t.email === 'sam@hosttest.example'); sent = GM.sent.slice(n0).map(mimeParts);
