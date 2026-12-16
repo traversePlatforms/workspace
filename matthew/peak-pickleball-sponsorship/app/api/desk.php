@@ -291,6 +291,11 @@ if (PHP_SAPI === 'cli') {
         if (!jwrite('home-apps.json', $c)) { fwrite(STDERR, "Not saved.\n"); exit(1); }
         echo "$name: " . $argv[3] . "\n"; exit(0);
     }
+    /* Website review for Cammie (2026-12-16, desk-qr.php): php desk.php sitereviewteam on|off|status   Matthew's switch (missing = off) */
+    if ($cmd === 'sitereviewteam' && in_array($name, ['on', 'off', 'status'], true)) {
+        if ($name !== 'status' && !srTeamSet($name === 'on', 'command line')) { fwrite(STDERR, "Not saved.\n"); exit(1); }
+        $v = srTeamView(); echo 'Website review for ' . implode(', ', $v['who']) . ': ' . ($v['on'] ? 'on' : 'off') . ($v['by'] !== '' ? ' (set by ' . $v['by'] . ', ' . date('j M Y H:i', $v['at']) . ')' : ' (never set)') . "\n"; exit(0);
+    }
     /* the QRCG import (2026-12-05, desk-qr.php qrImport): the payload on stdin, from tools/qr-import.mjs on the cloud machine; counts only */
     /* Peak numbers (2026-12-05, desk-numbers.php numbersImport): the summary on stdin, from tools/numbers-export.mjs on the cloud machine; counts only */
     /* the home screen's summary card as one person sees it (5 Dec night, desk-qr.php homeSummary): read only, counts only, no code printed */
@@ -686,6 +691,8 @@ function handle(string $action, bool $isPost, array $body): array {
     if ($action === 'jvbrief') { if ($isPost) fail('GET only.', 405); return jvBrief($ME, $ROLE); }
     if ($action === 'homego') return homeGo($isPost, $body, $ME, $ROLE);   /* 5 Dec night: a view-only handoff to Member emails & texts or Posts (desk-qr.php); the page only, never php desk.php as */
     if ($action === 'homedocs') return homeDocs($isPost, $ME);   /* 9 Dec: Documents, Matthew only (desk-qr.php homeDocs); the page only, never php desk.php as */
+    if ($action === 'homesitereview') return homeSiteReview($isPost, $ME);   /* 16 Dec: Website review, Cammie's handoff into the mock while Matthew's switch is on (desk-qr.php); the page only */
+    if ($action === 'srteam') return srTeamAction($isPost, $body, $ME);   /* 16 Dec: Matthew's Website review switch for Cammie, his own login only (desk-qr.php) */
     if (in_array($action, RV_ACTIONS, true)) return rvAction($action, $isPost, $body, $ME, $ROLE);   /* 9 Dec: Review replies (desk-reviews.php); the page only, never php desk.php as */
     if (in_array($action, CC_ACTIONS, true)) return ccAction($action, $isPost, $body, $ME, $ROLE);   /* 10 Dec: Contracts in the Peak app (desk-cosign.php); the page only, never php desk.php as */
     if (in_array($action, DS_ACTIONS, true)) return dsAction($action, $isPost, $body, $ME, $ROLE);   /* 10 Dec .6/.7: the Design studio (desk-design.php), Matthew only; the page only, never php desk.php as */

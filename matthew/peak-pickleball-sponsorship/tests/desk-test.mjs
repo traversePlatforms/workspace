@@ -8298,6 +8298,52 @@ try {
         ok(X1.name === 'Cammie' && !X1.viewing && !X1.canView, 'the header means nothing on anyone else’s sign-in (Cammie stays Cammie)');
         { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'viewaslist'], { env, input: '{}', encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(!/"people"/.test(r), 'never through J.A.R.V.I.S. (php desk.php as): no list'); }
         const pgH = readFileSync(join(ROOT, 'app/home/index.html'), 'utf8'); ok(/peakhome\.viewas/.test(pgH) && /sessionStorage/.test(pgH) && /X-View-As/.test(pgH), 'the page keeps the person per tab (sessionStorage) and says so on its one read (X-View-As)'); }
+      /* ---- 16 Dec 2026 (Matthew: "make the website builder an app on my peak homepage so that I can view it and see how it functions. Add it
+         to cammies homepage as well but keep it hidden"): Website review, the mock's review mode as a home tile. Matthew always (a link,
+         review on); Cammie only while his switch is on (sitereview-team.json, missing = Off), through a one-use handoff into the mock ---- */
+      { const SF = join(LD, 'sitereview-team.json'), HG = join(LD, 'home-go.log'), glen = () => (existsSync(HG) ? readFileSync(HG, 'utf8').length : 0);
+        const sr = (T) => T.find((t) => t.k === 'sitereview');
+        const MS = client(); await MS('signin', { code: addAccount('Matthew Sharpe', 'admin') });
+        let MT = await tiles(MS);
+        ok(!existsSync(SF) && sr(MT) && sr(MT).href === '/peak-site-mock-3384b5/?review=1' && sr(MT).teamOn === false && !sr(MT).sr && MT.find((t) => t.k === 'site').href === '/peak-site-mock-3384b5/?review=0',
+          'Website review: Matthew’s tile opens the mock in review mode (?review=1); Website preview stays, now ?review=0 (the clean site); no switch file (Off)');
+        const others = [['Cammie', CM], ['Tyler', TY], ['the Peak apps account (Tyler Test)', ht], ['an admin who isn’t Matthew', ha], ['a seller', hs], ['an expo account', hx], ['Claude Check', cc]];
+        const none = async () => { const bad = []; for (const [w, f] of others) if (sr(await tiles(f)) || (await f('homesitereview', {}))._status !== 403) bad.push(w); return bad; };
+        { const b0 = await none(); ok(!b0.length, 'switch off: no Website review tile and no handoff (403) for anyone but Matthew, Cammie included' + (b0.length ? ' (not: ' + b0.join(', ') + ')' : '')); }
+        { const VA0 = client({ 'X-View-As': 'Cammie' }); await VA0('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const V0 = await VA0('me');
+          ok(V0.viewing === true && V0.name === 'Cammie' && !sr(V0.tiles || []), 'switch off: Matthew seeing Cammie’s home sees no Website review tile either'); }
+        const G0 = await MS('srteam'); ok(G0.ok && G0.on === false && G0.who.join() === 'Cammie', 'srteam: off; the only name it opens to is Cammie');
+        { const bad = []; for (const [w, f] of others) if ((await f('srteam'))._status !== 403 || (await f('srteam', { on: true }))._status !== 403) bad.push(w);
+          ok(!bad.length && !existsSync(SF), 'only Matthew reads or flips the switch (403 for Cammie, Tyler, another admin, a seller, expo, Claude Check)' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : '')); }
+        { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'srteam'], { env, input: JSON.stringify({ on: true }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; }
+          ok(!/"on":\s*true/.test(r) && !existsSync(SF), 'never through J.A.R.V.I.S. (php desk.php as … srteam): nothing changes'); }
+        { const VA1 = client({ 'X-View-As': 'Cammie' }); await VA1('signin', { code: addAccount('Matthew Sharpe', 'admin') }); ok((await VA1('srteam', { on: true }))._status >= 400 && !existsSync(SF), 'not while seeing someone’s home either'); }
+        ok((await MS('srteam', { on: 'yes' }))._status === 400 && !existsSync(SF), 'on must be true or false');
+        const ON = await MS('srteam', { on: true });
+        ok(ON.ok && ON.on === true && ON.by === 'Matthew Sharpe' && JSON.parse(readFileSync(SF, 'utf8')).on === true && (statSync(SF).mode & 0o777) === 0o600, 'Matthew turns it on (sitereview-team.json, 0600, by him)');
+        MT = await tiles(MS); ok(sr(MT) && sr(MT).teamOn === true && sr(MT).href === '/peak-site-mock-3384b5/?review=1', 'on: Matthew’s tile says Cammie has it too, and still opens by his own sign-in');
+        const CT = sr(await tiles(CM)); ok(CT && CT.sr === true && CT.team === true && !('href' in CT), 'on: Cammie gets the tile (no link of its own; it asks for a handoff)');
+        { const bad = []; for (const [w, f] of others.slice(1)) if (sr(await tiles(f)) || (await f('homesitereview', {}))._status !== 403) bad.push(w); ok(!bad.length, 'on: still nobody else (Tyler, the apps account, another admin, a seller, expo, Claude Check)' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : '')); }
+        const h1 = await CM('homesitereview', {}), [hp, hsg] = String(h1.h || '.').split('.'), HP = JSON.parse(Buffer.from(hp, 'base64url').toString() || '{}'), key = readFileSync(KF, 'utf8').trim(), now = Math.floor(Date.now() / 1000);
+        ok(h1.ok && h1.url === 'https://traverseplatforms.com/peak-site-mock-3384b5/?review-handoff=1' && h1.ttl === 60, 'homesitereview: Cammie gets a handoff for the mock’s gate');
+        ok(HP.v === 1 && HP.app === 'sitereview' && HP.name === 'Cammie' && HP.level === 'review' && HP.scope === 'peak' && HP.exp - HP.iat === 60 && Math.abs(HP.iat - now) < 5 && /^[a-f0-9]{32}$/.test(HP.n) && Object.keys(HP).sort().join() === 'app,exp,iat,level,n,name,scope,v',
+          'the handoff: Cammie, app sitereview, level review, Peak, 60 seconds, a one-use number; nothing else (no role)');
+        ok(crypto.createHmac('sha256', key).update('peak-handoff|' + hp).digest('base64url') === hsg, 'signed with the Peak home’s key, the Emails / Posts format');
+        { const h2 = await CM('homesitereview', {}); ok(h2.ok && h2.h !== h1.h, 'a new handoff each time'); }
+        ok(/"app":"sitereview"/.test(readFileSync(HG, 'utf8')) && !readFileSync(HG, 'utf8').includes(hsg), 'logged in home-go.log (who, when), never the handoff itself');
+        ok((await MS('homesitereview', {}))._status === 403, 'never Matthew through the handoff (his tile is his own sign-in)');
+        ok((await CM('homesitereview'))._status === 405 && (await CM('homesitereview', {}, false))._status === 400 && (await client()('homesitereview', {}))._status === 401, 'homesitereview: a POST from the page only (the X-Desk header); signed out 401');
+        { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Cammie', 'homesitereview'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+          ok(code !== 0 && !/"h":/.test(out), 'php desk.php as Cammie homesitereview (J.A.R.V.I.S.): no handoff'); }
+        { const VA2 = client({ 'X-View-As': 'Cammie' }); await VA2('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const V2 = await VA2('me'), C2 = await CM('me'), L0 = glen();
+          ok(V2.viewing === true && sr(V2.tiles || []) && JSON.stringify(V2.tiles) === JSON.stringify(C2.tiles), 'on: Matthew seeing Cammie’s home sees her Website review tile, exactly as hers');
+          const w = await VA2('homesitereview', {}); ok(!w.ok && w._status >= 400 && !w.h && glen() === L0, 'look only: seeing her home, the tile makes no handoff (refused, nothing logged), so no marks as her'); }
+        ok(/Website review for Cammie: on \(set by Matthew Sharpe/.test(php(['sitereviewteam', 'status'])), 'php desk.php sitereviewteam status: on, who set it');
+        ok(/Website review for Cammie: off/.test(php(['sitereviewteam', 'off'])) && JSON.parse(readFileSync(SF, 'utf8')).on === false, 'php desk.php sitereviewteam off');
+        { const b1 = await none(); ok(!b1.length && sr(await tiles(MS)).teamOn === false, 'off again: Cammie’s tile and handoff are gone; Matthew keeps his' + (b1.length ? ' (not: ' + b1.join(', ') + ')' : '')); }
+        ok(/Website review for Cammie: on/.test(php(['sitereviewteam', 'on'])) && sr(await tiles(CM)) && /Website review for Cammie: off/.test(php(['sitereviewteam', 'off'])) && !sr(await tiles(CM)), 'the command line turns it on and off too');
+        { const H = readFileSync(join(ROOT, 'app/home/index.html'), 'utf8'), D = readFileSync(join(ROOT, 'app/index.html'), 'utf8');
+          ok(/sitereview: 'Website review'/.test(H) && /go\(t\.k, a, 'homesitereview'\)/.test(H) && /function setSrTeam/.test(D) && /api\('srteam', \{ on: on \}\)/.test(D) && /setSrTeam\(g\);/.test(D), 'the pages: the home draws the tile (Cammie’s asks for the handoff); More, Settings has Matthew’s switch'); } }
       globalThis.__DS = { code: addAccount('Matthew Sharpe', 'admin'), id: ID };
       const pg = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8');
       ok(/call\('dslib'\)/.test(pg) && /id="app" hidden/.test(pg) && !/\bdemo\b|Demo|stand-in|SCRIPT\s*=|dsdemo/.test(pg.replace(/\/\*[\s\S]*?\*\//g, '')), 'the page: nothing shows until dslib answers; no demo badge, strip, stand-ins or scripted chips');

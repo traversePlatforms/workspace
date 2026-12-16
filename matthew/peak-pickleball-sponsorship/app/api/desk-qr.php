@@ -190,6 +190,51 @@ function homeDocs(bool $isPost, string $me): array {
     @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => $now, 'by' => $me, 'app' => 'docs']) . "\n", FILE_APPEND | LOCK_EX);   /* never the handoff itself */
     return ['ok' => true, 'url' => DOCS_URL, 'h' => $p . '.' . handoffB64(hash_hmac('sha256', 'docs-handoff|' . $p, $key, true)), 'ttl' => HANDOFF_TTL];
 }
+/* ---- Website review (16 Dec 2026, Matthew: "make the website builder an app on my peak homepage so that I can view it and see how it
+   functions. Add it to cammies homepage as well but keep it hidden"). The review mode on the private Peak website mock (/peak-site-mock-3384b5/,
+   matthew/clients/peak-pickleball/website-mock/server/gate.php, built 15 Dec) as a home tile:
+   - Matthew's own sign-in: always; a plain link that turns review mode on (?review=1). The mock lets him in by his own sign-in (ownAnchor).
+   - Cammie (SR_TEAM, exact account name): only while Matthew's switch is on (sitereview-team.json in the desk's data; missing = Off, so
+     she gets nothing until he flips it: More, Settings, his own login only, or php desk.php sitereviewteam on|off|status on the server).
+     Her tile asks for a handoff (homesitereview, POST, the page only) and the page posts it to the mock's gate, which makes her a Cammie
+     review session there (the same person as her review code). The handoff: the Emails / Posts format and key (peak-handoff|, v 1), app
+     sitereview, name Cammie, level review, scope peak, 60 seconds, used once (the gate keeps the used ones). The gate refuses anything else.
+   - Nobody else gets the tile or a handoff; never Matthew through the handoff, never through J.A.R.V.I.S. (php desk.php as), never while
+     seeing someone's home (X-View-As: her tile shows, it doesn't open). ---- */
+const SR_TEAM = ['Cammie'];
+const SR_TEAM_FILE = 'sitereview-team.json';
+const SR_MOCK = '/peak-site-mock-3384b5/';
+const SR_HANDOFF_URL = 'https://traverseplatforms.com/peak-site-mock-3384b5/?review-handoff=1';
+function srOwner(string $me): bool { return strcasecmp(trim($me), 'Matthew Sharpe') === 0; }
+function srTeamMember(string $me): bool { return in_array(trim($me), SR_TEAM, true); }
+function srTeamConf(): array { $j = jread(SR_TEAM_FILE, null); return is_array($j) ? $j : []; }
+function srTeamOn(): bool { return (srTeamConf()['on'] ?? false) === true; }
+function srTeamSet(bool $on, string $by): bool {
+    $js = (string) json_encode(['on' => $on, 'by' => $by, 'at' => time()]); $f = DATA_DIR . '/' . SR_TEAM_FILE; $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (file_put_contents($t, $js) !== strlen($js) || !@chmod($t, 0600) || !rename($t, $f)) { @unlink($t); return false; }
+    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => time(), 'by' => $by, 'app' => 'sitereview', 'team' => $on]) . "\n", FILE_APPEND | LOCK_EX);
+    return true;
+}
+function srTeamView(): array { $c = srTeamConf(); return ['ok' => true, 'on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'who' => SR_TEAM]; }
+/** Matthew's switch, his own login from the page only */
+function srTeamAction(bool $isPost, array $body, string $me): array {
+    if (!srOwner($me) || defined('DESK_VIA') || defined('DESK_VIEWER') || trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '')
+        fail('Only Matthew opens Website review to Cammie, on his own login.', 403);
+    if ($isPost) { if (!array_key_exists('on', $body) || !is_bool($body['on'])) fail('On or off?'); if (!srTeamSet($body['on'], $me)) fail('Not saved.', 500); }
+    return srTeamView();
+}
+/** Cammie's tile: a one-use handoff into the mock as her, in review mode */
+function homeSiteReview(bool $isPost, string $me): array {
+    if (!$isPost) fail('POST required', 405);
+    if (defined('DESK_VIA')) fail('Only the person, from their own home screen.', 403);
+    if (defined('DESK_VIEWER')) fail('Seeing someone else’s home screen: Website review opens only from their own.', 403);
+    if (srOwner($me)) fail('Matthew opens Website review with his own sign-in.', 403);
+    if (!srTeamMember($me) || !srTeamOn()) fail('Website review isn’t part of this account.', 403);
+    $key = handoffKey(); if ($key === null) fail('Website review can’t be opened right now. Try again.', 500);
+    $now = time(); $p = handoffB64((string) json_encode(['v' => 1, 'app' => 'sitereview', 'name' => trim($me), 'level' => 'review', 'scope' => 'peak', 'iat' => $now, 'exp' => $now + HANDOFF_TTL, 'n' => bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => $now, 'by' => $me, 'app' => 'sitereview']) . "\n", FILE_APPEND | LOCK_EX);   /* never the handoff itself */
+    return ['ok' => true, 'url' => SR_HANDOFF_URL, 'h' => $p . '.' . handoffB64(hash_hmac('sha256', 'peak-handoff|' . $p, $key, true)), 'ttl' => HANDOFF_TTL];
+}
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
     $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
@@ -213,7 +258,11 @@ function homeTiles(string $me, string $role): array {
         $t[] = ['k' => $k, 'on' => $c['on']] + (homeOwner($me) ? ['href' => HOME_LINKS[$k]] : ($c['on'] ? ['go' => true, 'level' => $lv] + ($lv === 'view' ? ['view' => true] : []) : [])); }
     /* 8 Dec 2026 (Matthew: "add our peak mock website to my peak homepage"): the website mock, Matthew only (he reviews it before Tyler or
        Cammie see it). A plain link; the mock keeps its own sign-in code */
-    if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
+    /* 16 Dec: ?review=0, so the preview is the clean site even after Website review (below) turned review mode on in this browser */
+    if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => SR_MOCK . '?review=0'];
+    /* 16 Dec 2026: Website review (above): Matthew always (a link, review on); Cammie only while his switch is on (a handoff) */
+    if (srOwner($me)) $t[] = ['k' => 'sitereview', 'href' => SR_MOCK . '?review=1', 'teamOn' => srTeamOn()];
+    elseif (srTeamMember($me) && srTeamOn()) $t[] = ['k' => 'sitereview', 'sr' => true, 'team' => true];
     /* 10 Dec 2026 (Matthew: "Id like to have everything I build out on the homepage"): the desk's own sections as tiles of their own, Matthew
        only (everyone else reaches them inside Sponsors & Expo as before): the Inbox, Proposals, Expo leads and Hiring, each a link into the desk */
     /* 11 Dec (Matthew: "I dont need the inbox tab on the peak homepage, same with expo leads i will just open the peak desk up"): Hiring only */

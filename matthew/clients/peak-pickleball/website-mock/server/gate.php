@@ -51,6 +51,56 @@ function pmWhoFor(string $code, string $hash, array $review, array $people): ?st
     return null;
 }
 
+/* 16 Dec 2026 (Matthew: "make the website builder an app on my peak homepage ... Add it to cammies homepage as well but keep it hidden"): the
+   Peak home's Website review tile. Matthew's opens ?review=1 with his own sign-in (ownAnchor, below). Cammie's (only while Matthew's switch in
+   the Peak app is on) posts a one-use handoff here: POST ?review-handoff=1, field h. Signed by the Peak desk with the key the Emails and Posts
+   handoffs use (peak-handoff/handoff.key beside public_html, read only here; label peak-handoff|), and taken only when it says exactly
+   v 1, app sitereview, level review, scope peak, a name in PM_HANDOFF_WHO (Cammie, nobody else, never Matthew), unexpired (60 seconds from the
+   desk, 2 minutes at most), never used before (data/handoff-used.json keeps the used ones until they would have run out anyway), from this
+   site (Origin / Sec-Fetch-Site), and only while her review code is still in config.php (taking her code away closes this door too). It
+   becomes the same session her review code makes (who cammie, review mode always on), for 12 hours. Anything else: 403, counted with the
+   wrong codes (10 per IP per 15 minutes). */
+const PM_HANDOFF_WHO = ['Cammie' => 'cammie'];
+const PM_HANDOFF_HOURS = 12;
+function pmHandoffKey(): ?string {
+    $f = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('PM_HANDOFF_KEY') : '') ?: dirname(__DIR__, 2) . '/peak-handoff/handoff.key';
+    $k = @file_get_contents($f); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null;
+}
+/** the reviewer a good handoff names ('cammie'), or null; a good one is marked used */
+function pmHandoffTake(string $tok, string $D, array $review, array $people): ?string {
+    $key = pmHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
+    $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
+    if (!hash_equals($want, $m[2])) return null;
+    $p = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = time();
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'sitereview' || ($p['level'] ?? '') !== 'review' || ($p['scope'] ?? '') !== 'peak' || array_key_exists('role', $p)) return null;
+    $name = (string) ($p['name'] ?? ''); $w = PM_HANDOFF_WHO[$name] ?? null;   /* exact: "Cammie" only */
+    if ($w === null || $w === 'matthew' || !isset($people[$w]) || strlen((string) ($review[$w] ?? '')) !== 64) return null;
+    $exp = (int) ($p['exp'] ?? 0); $iat = (int) ($p['iat'] ?? 0); $n = (string) ($p['n'] ?? '');
+    if ($exp < $now || $exp > $now + 120 || $iat > $now + 5 || $iat < $now - 120 || !preg_match('/^[a-f0-9]{32}$/', $n)) return null;
+    $fp = fopen("$D/handoff.lock", 'c'); if (!$fp || !flock($fp, LOCK_EX)) return null;
+    try {
+        $U = pmJson("$D/handoff-used.json"); foreach ($U as $k => $t) if ((int) $t < $now) unset($U[$k]);
+        $h = hash('sha256', $n); if (isset($U[$h])) return null;
+        $U[$h] = $exp + 60; pmPut("$D/handoff-used.json", json_encode($U));
+    } finally { flock($fp, LOCK_UN); fclose($fp); }
+    return $w;
+}
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_GET['review-handoff'])) {
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $org = (string) ($_SERVER['HTTP_ORIGIN'] ?? ''); $sfs = (string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '');
+    $same = ($org === '' || strtolower((string) parse_url($org, PHP_URL_HOST) . (parse_url($org, PHP_URL_PORT) ? ':' . parse_url($org, PHP_URL_PORT) : '')) === $host) && ($sfs === '' || $sfs === 'same-origin');
+    $w = $same && pmAttempts($D, $ip, false) ? pmHandoffTake((string) ($_POST['h'] ?? ''), $D, (array) ($cfg['review'] ?? []), $PEOPLE) : null;
+    if ($w === null) {
+        pmAttempts($D, $ip, true); http_response_code(403); header('Content-Type: text/html; charset=utf-8');
+        exit('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><title>Private preview</title><p style="font:16px Arial,sans-serif;margin:40px">That link didn’t work or was already used. Open Website review again from your Peak home screen.</p>');
+    }
+    $old = (string) ($_COOKIE[$ck] ?? ''); $t = bin2hex(random_bytes(32)); $s = pmSessions($D);
+    if ($old !== '' && preg_match('/^[0-9a-f]{64}$/', $old)) unset($s[hash('sha256', $old)]);   /* whoever was signed in here before: replaced */
+    $s[hash('sha256', $t)] = ['e' => time() + 3600 * PM_HANDOFF_HOURS, 'w' => $w, 'h' => 1]; pmPut("$D/sessions.json", json_encode($s));
+    setcookie($ck, $t, ['expires' => time() + 3600 * PM_HANDOFF_HOURS, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    header('Location: ' . $base, true, 303); exit;
+}
+
 $tok = (string) ($_COOKIE[$ck] ?? '');
 $who = null;
 if ($tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok)) {

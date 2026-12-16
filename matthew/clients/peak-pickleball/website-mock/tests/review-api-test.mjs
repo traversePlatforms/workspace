@@ -13,7 +13,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pmr-'));
 const P = path.join(tmp, 'private'); fs.mkdirSync(path.join(P, 'data'), { recursive: true });
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const MCODE = crypto.randomBytes(9).toString('hex'), CCODE = crypto.randomBytes(9).toString('hex');
-fs.writeFileSync(path.join(P, 'config.php'), `<?php return ['code_hash' => '${sha('pm|' + MCODE)}', 'review' => ['cammie' => '${sha('pmr|' + CCODE)}']];`);
+const CONF = `<?php return ['code_hash' => '${sha('pm|' + MCODE)}', 'review' => ['cammie' => '${sha('pmr|' + CCODE)}']];`;
+fs.writeFileSync(path.join(P, 'config.php'), CONF);
+// 16 Dec: the Peak home's handoff key (made up here, as the desk makes its own on the server)
+const HKEY = crypto.randomBytes(32).toString('hex'), HKF = path.join(tmp, 'handoff.key'); fs.writeFileSync(HKF, HKEY);
 fs.symlinkSync(dir, path.join(P, 'site'));
 fs.symlinkSync(path.join(dir, 'server', 'review-api.php'), path.join(P, 'review-api.php'));
 const own = path.join(tmp, 'owner.php');
@@ -21,7 +24,7 @@ fs.writeFileSync(own, "<?php function ownAnchor(string $a): ?string { return ($_
 const router = path.join(tmp, 'router.php');
 fs.writeFileSync(router, `<?php $_SERVER['SCRIPT_NAME'] = '/peak-site-mock-3384b5/index.php'; require ${JSON.stringify(path.join(dir, 'server', 'gate.php'))};`);
 const PORT = 18000 + Math.floor(Math.random() * 1000);
-const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, router], { env: { ...process.env, PM_PRIVATE: P, OWNER_SIGNIN: own }, stdio: ['ignore', 'ignore', 'pipe'] });
+const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, router], { env: { ...process.env, PM_PRIVATE: P, OWNER_SIGNIN: own, PM_HANDOFF_KEY: HKF }, stdio: ['ignore', 'ignore', 'pipe'] });
 let srvErr = ''; srv.stderr.on('data', (d) => { srvErr += d; });
 const B = `http://127.0.0.1:${PORT}/peak-site-mock-3384b5/`;
 
@@ -147,6 +150,64 @@ try {
   r = await req('index.html', { cookie: 'stubown=yes; pm_rv=1' }); const oTok = tokenOf(r.text);
   ok(r.status === 200 && r.text.includes('data-who="matthew"') && oTok, 'own sign-in = Matthew');
   r = await post('stubown=yes', oTok, { op: 'status', id: A.id, status: 'done' }); ok(r.status === 200, 'own sign-in token works');
+
+  // 16 Dec: the Peak home's Website review handoff (Cammie only, signed, one use, short-lived), the desk's format (desk-qr.php homeSiteReview)
+  {
+    const b64 = (x) => Buffer.from(x).toString('base64url');
+    const now = () => Math.floor(Date.now() / 1000);
+    const mk = (o = {}, key = HKEY, label = 'peak-handoff|') => { const t = now(); const p = b64(JSON.stringify({ v: 1, app: 'sitereview', name: 'Cammie', level: 'review', scope: 'peak', iat: t, exp: t + 60, n: crypto.randomBytes(16).toString('hex'), ...o }));
+      return p + '.' + crypto.createHmac('sha256', key).update(label + p).digest('base64url'); };
+    const strip = (tok, k) => { const [p] = tok.split('.'); const o = JSON.parse(Buffer.from(p, 'base64url')); delete o[k]; const q = b64(JSON.stringify(o)); return q + '.' + crypto.createHmac('sha256', HKEY).update('peak-handoff|' + q).digest('base64url'); };
+    const ho = (h, headers = {}, cookie = '') => req('?review-handoff=1', { method: 'POST', cookie, body: new URLSearchParams({ h }), headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers } });
+    const att = path.join(P, 'data', 'attempts.json'), reset = () => fs.rmSync(att, { force: true });
+    reset();
+    const good = mk(); r = await ho(good, { Origin: 'http://127.0.0.1:' + PORT, 'Sec-Fetch-Site': 'same-origin' });
+    const hc = 'pm_s=' + cookieOf(r.set, 'pm_s');
+    ok(r.status === 303 && r.headers.get('location') === '/peak-site-mock-3384b5/' && hc.length > 60, 'handoff: a good one signs Cammie in (303 to the mock)');
+    ok(r.set.some((c) => /^pm_s=/.test(c) && /Path=\/peak-site-mock-3384b5\//i.test(c) && /HttpOnly/i.test(c) && /Secure/i.test(c) && /SameSite=Lax/i.test(c)), 'handoff: the session cookie is the mock’s own (path, HttpOnly, Secure, Lax)');
+    const SJ = JSON.parse(fs.readFileSync(path.join(P, 'data', 'sessions.json'), 'utf8')), HS = SJ[sha(hc.slice(5))];
+    ok(HS && HS.w === 'cammie' && HS.h === 1 && HS.e > now() + 3600 * 11 && HS.e <= now() + 3600 * 12 + 5, 'handoff: a Cammie session for 12 hours');
+    r = await req('index.html', { cookie: hc }); const hTok = tokenOf(r.text);
+    ok(r.status === 200 && r.text.includes('data-mode="on"') && r.text.includes('data-who="cammie"') && r.text.includes('data-role="reviewer"') && hTok, 'handoff: Cammie lands in review mode as herself');
+    r = await req('index.html?review=0', { cookie: hc }); ok(r.status === 200 && r.text.includes('data-mode="on"'), 'handoff: she can’t turn review off either');
+    r = await post(hc, hTok, { op: 'create', page: 'faq.html', mark: { type: 'note', note: 'handoff test' } }); const HM = r.json && r.json.mark;
+    ok(r.status === 200 && HM && HM.author === 'cammie', 'handoff: her marks are hers (author cammie)');
+    r = await req('?review-export=md', { cookie: hc }); ok(r.status === 403, 'handoff: still no export for her');
+    r = await post(hc, hTok, { op: 'delete', id: HM.id }); ok(r.status === 200, 'handoff: she deletes her own test mark');
+    r = await ho(good); ok(r.status === 403 && !cookieOf(r.set, 'pm_s'), 'handoff: used once only (the same one again: 403, no session)');
+    ok((fs.statSync(path.join(P, 'data', 'handoff-used.json')).mode & 0o777) === 0o600, 'handoff: the used list is 0600');
+    reset();
+    const bad = [
+      ['another app (posts)', mk({ app: 'posts' })], ['another app (emails)', mk({ app: 'emails' })], ['another level (view)', mk({ level: 'view' })],
+      ['a viewer role beside it', mk({ role: 'viewer' })], ['another scope', mk({ scope: 'surge' })], ['version 2', mk({ v: 2 })],
+      ['Matthew', mk({ name: 'Matthew Sharpe' })], ['Tyler', mk({ name: 'Tyler' })], ['lower-case cammie', mk({ name: 'cammie' })], ['no name', strip(mk(), 'name')],
+    ];
+    for (const [what, h] of bad) { r = await ho(h); ok(r.status === 403 && !cookieOf(r.set, 'pm_s'), 'handoff refused: ' + what); }
+    reset();
+    const bad2 = [
+      ['expired', mk({ iat: now() - 90, exp: now() - 5 })], ['too long a life', mk({ exp: now() + 600 })], ['issued in the future', mk({ iat: now() + 60 })],
+      ['signed with another key', mk({}, crypto.randomBytes(32).toString('hex'))], ['signed under another label (docs)', mk({}, HKEY, 'docs-handoff|')],
+      ['a bad n', mk({ n: 'xyz' })], ['tampered payload', (() => { const t = mk(); const [p, s2] = t.split('.'); const o = JSON.parse(Buffer.from(p, 'base64url')); o.name = 'Tyler'; return b64(JSON.stringify(o)) + '.' + s2; })()],
+      ['garbage', 'not-a-handoff'], ['empty', ''],
+    ];
+    for (const [what, h] of bad2) { r = await ho(h); ok(r.status === 403 && !cookieOf(r.set, 'pm_s'), 'handoff refused: ' + what); }
+    reset();
+    const cross = mk();
+    r = await ho(cross, { Origin: 'https://evil.example' }); ok(r.status === 403, 'handoff refused: from another site (Origin)');
+    r = await ho(cross, { 'Sec-Fetch-Site': 'cross-site' }); ok(r.status === 403, 'handoff refused: cross-site (Sec-Fetch-Site)');
+    r = await ho(cross); ok(r.status === 303, 'a refused cross-site try does not use the handoff up');
+    r = await req('?review-handoff=1&h=' + encodeURIComponent(mk())); ok(r.status === 200 && r.text.includes('Private preview') && !cookieOf(r.set, 'pm_s'), 'handoff: a GET is just the sign-in form');
+    fs.writeFileSync(path.join(P, 'config.php'), `<?php return ['code_hash' => '${sha('pm|' + MCODE)}', 'review' => []];`);
+    r = await ho(mk()); ok(r.status === 403, 'handoff refused once her review code is taken out of config.php');
+    fs.writeFileSync(path.join(P, 'config.php'), CONF);
+    for (let i = 0; i < 10; i++) await ho('x.y');
+    r = await ho(mk()); ok(r.status === 403, 'handoff: 10 bad tries from one IP block even a good one (15 minutes)');
+    reset();
+    r = await ho(mk(), {}, M.cookie); const swap = 'pm_s=' + cookieOf(r.set, 'pm_s');
+    ok(r.status === 303 && swap !== M.cookie && (await req('?review-api=1', { cookie: M.cookie })).status === 401 && (await req('index.html', { cookie: swap })).text.includes('data-who="cammie"'), 'handoff in a browser signed in as someone else: that session ends, hers starts');
+    for (const c of [hc, swap]) await req('', { method: 'POST', cookie: c, body: new URLSearchParams({ out: '1' }), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    r = await req('?review-api=1', { cookie: hc }); ok(r.status === 401, 'handoff session ends at sign-out');
+  }
 
   // store file
   const st = fs.statSync(path.join(P, 'data', 'review.json')); ok((st.mode & 0o777) === 0o600, 'review.json is 0600');

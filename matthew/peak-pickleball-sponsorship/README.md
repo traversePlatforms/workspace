@@ -79,6 +79,32 @@ desk. Every desk action answers 403 (handleIn, from the page and through `php de
 feed. Sellers, expo, research, outreach and admins keep the desk as before. Tyler and Cammie have this role; their codes are only in
 `~/.ssh/peak-desk-new-codes.txt` on the cloud machine (Matthew hands them out).
 
+## Website review tile (built 2026-12-16)
+
+Matthew, 16 Dec: "make the website builder an app on my peak homepage so that I can view it and see how it functions. Add it to cammies
+homepage as well but keep it hidden". The review mode on the private website mock (matthew/clients/peak-pickleball/website-mock/, its README's
+"Review mode" and "Website review tile" sections) as a home tile, api/desk-qr.php (SR_*, homeSiteReview, srTeamAction).
+
+- **Matthew's home:** a **Website review** tile ("Mark up the new site. Only you see it") linking to `/peak-site-mock-3384b5/?review=1`; the
+  mock lets him in by his own sign-in. **Website preview** stays and now links to `?review=0` (the clean site, with the small Review button),
+  so it isn't left in review mode after the review tile.
+- **Cammie (role apps, exact name):** nothing until Matthew's switch is on. **Off by default** (peak-desk-data/sitereview-team.json missing =
+  Off) and left Off. On: her tile asks the desk for a handoff (`homesitereview`, POST from the page) and posts it to the mock's gate
+  (`?review-handoff=1`), which signs her in as Cammie in review mode, no code to type. The handoff is the Emails / Posts format and key
+  (peak-handoff|, v 1), app sitereview, name Cammie, level review, scope peak, 60 seconds, one use. Never Matthew, never `php desk.php as`,
+  never while seeing someone's home.
+- **The switch:** More, Settings, "Website review for Cammie" (Matthew's own login only), or on the server
+  `php desk.php sitereviewteam on|off|status` (in public_html/peak-desk-28d38d/api). Turning it on tells nobody.
+- **Nobody else** (Tyler, Brandon, Nneka, Scott, Bria, Claude Check...) gets the tile or a handoff. **See someone's home** as Cammie shows
+  her tile when the switch is on; tapping it says it opens only from her own sign-in (no handoff is made, so no marks as her).
+- Tests (desk-test.mjs, "16 Dec 2026"): tiles per person off and on, the switch (who may flip it, the command line), the handoff's contents
+  and signature, every refusal, view-as. The gate's side is in the mock's tests/review-api-test.mjs.
+- Checks 16 Dec: desk-test **3216/3216** (27 new). Deployed with `deploy-desk.sh sitereview-1216` (index.html, home/index.html, desk.php,
+  desk-qr.php; live matched git first, backups `~/upload-backups/*.before-sitereview-1216`, md5 match). Live, through the server with
+  temporary desk sessions (removed after; Cammie's and Matthew's last-active entries and this run's home-go.log lines put back): Matthew's
+  home has both tiles; switch Off, Cammie has no tile and no handoff; switched On for the check, her tile's handoff signed her into the live
+  mock as Cammie in review mode, used once, a foreign Origin refused; signed out, switch Off again and the file removed (missing = Off).
+
 ## Renaming a company card (built 2026-12-09, BUILD 2026-12-09.5)
 
 Matthew, 9 Dec: the desk had no way to rename a company card (contactedit renames a person only); Platt Floral is Platte Floral.

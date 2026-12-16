@@ -5685,6 +5685,30 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     c.appendChild(seg); c.appendChild(info); paint();
     api('ccteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); });
   }
+  /* 16 Dec 2026 (Matthew: "make the website builder an app on my peak homepage ... Add it to cammies homepage as well but keep it hidden"):
+     Website review (the review mode on the private website mock) for Cammie, one switch, Matthew's own login only (the server refuses anyone
+     else, J.A.R.V.I.S. and See through their eyes). Off (the default): only Matthew has the Website review tile. On: Cammie gets it too, and
+     it opens the mock as her in review mode, no code to type. */
+  function setSrTeam(g) {
+    if (!S.data.me.more || S.data.me.viewer) return;
+    var c = el('div', 'card info'); c.setAttribute('data-set', 'srteam'); g.appendChild(c);
+    c.appendChild(el('h3', null, 'Website review for Cammie'));
+    c.appendChild(el('p', 'soft', 'Off: only you have the Website review tile on the Peak home screen (the new website mock with the review tools: highlight, cross out, new wording, pins, colours). On: Cammie gets the tile too and it opens the mock as her, in review mode, without the mock’s code. Nobody else. Nobody is told when you turn it on.'));
+    var seg = el('div', 'seg'), info = el('small', null, 'Loading…'), st = { on: false };
+    var paint = function () { [].forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-srteam') === 'on') === st.on)); }); };
+    var show = function (j) { st.on = !!j.on; paint(); info.textContent = (j.on ? 'On: ' + (j.who || []).join(', ') + ' has it too.' : 'Off: only you.') + (j.by ? ' Last changed by ' + j.by + (j.at ? ', ' + ago(j.at) : '') + '.' : ''); };
+    [['off', 'Off'], ['on', 'On']].forEach(function (o) {
+      var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-srteam', o[0]);
+      b.addEventListener('click', function () {
+        var on = o[0] === 'on'; if (on === st.on) return;
+        if (on && !confirm('Give Cammie the Website review tile? It opens the website mock as her, in review mode.')) return;
+        api('srteam', { on: on }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } show(j); toast(on ? 'Website review: open to Cammie' : 'Website review: only you'); });
+      });
+      seg.appendChild(b);
+    });
+    c.appendChild(seg); c.appendChild(info); paint();
+    api('srteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); });
+  }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
     var g = el('div', 'setgrid'); main.appendChild(g);
@@ -5694,6 +5718,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     setActive(g);       /* 9 Dec: last active, Matthew only */
     setCcTeam(g);       /* 10 Dec .5: Contracts for Peak's team, Matthew only, Off until he says */
     setRvTeam(g);       /* 10 Dec: Review replies for Peak's team, Matthew only, Off until he says */
+    setSrTeam(g);       /* 16 Dec: Website review for Cammie, Matthew only, Off until he says */
     /* the end-of-day email: OFF until it is turned on here */
     var E = S.data.eod || { on: false, to: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'eod'); g.appendChild(c);
     c.appendChild(el('h3', null, 'End-of-day email'));
