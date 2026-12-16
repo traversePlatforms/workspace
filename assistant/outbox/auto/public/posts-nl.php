@@ -19,7 +19,7 @@ declare(strict_types=1);
  *
  * Data: outbox-auto-data/ws/peak/posts-nl/<issue>.json (the handed-over words, who approved, the queue of person ids) and
  * <issue>-sent.jsonl (one line per person id: sent or why not; never an address). Nothing sends from this build: see send.php. */
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+if (PHP_SAPI !== 'cli' && !defined('OA_PNL_WEB_READ')) { http_response_code(404); exit; }   /* 16 Dec 2026: api.php includes it, read only, for the Newsletters section (oaPnlIssues); a web request for this file is still 404 */
 require_once __DIR__ . '/lib.php';
 
 const OA_PNL_WS = 'peak';                 /* the Outbox workspace this sender serves */
@@ -150,7 +150,7 @@ function oaPnlFooter(array $W, string $unsub): array {
  * footer and the headers.
  */
 function oaPnlMessage(array $W, array $is, array $person): array {
-    $is = oaPnlClean($is); $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
+    $tv = !empty($is['tv']); $postIn = (string) ($is['post'] ?? ''); $is = oaPnlClean($is); if ($tv) { $is['tv'] = 1; $is['post'] = $postIn; } $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
     $unsub = oaBase() . '/u.php?t=' . oaUnsubToken($W, $pid, $email);
     [$footH, $footT] = oaPnlFooter($W, $unsub);
     $preH = $is['pre'] !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' . oaH($is['pre']) . str_repeat('&#847;&zwnj;&nbsp;', 90) . '</div>' : '';
@@ -185,7 +185,8 @@ function oaPnlMessage(array $W, array $is, array $person): array {
     if (trim((string) $S['replyTo']) !== '') $hdr['Reply-To'] = trim((string) $S['replyTo']);
     $hdr['List-Unsubscribe'] = '<' . $unsub . '>';   /* https one-click only (16 Dec 2026): the From address has no mailbox to read a mailto unsubscribe */
     $hdr['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
-    $post = (string) ($is['post'] ?? ($person['post'] ?? ''));
+    $post = !empty($is['tv']) ? (string) ($is['post'] ?? '') : (string) ($person['post'] ?? '');   /* 16 Dec 2026: issues handed over from now on (tv) name their post in the
+       tracking rows and the header; the first issue (n52b659c72f) keeps exactly the emails it started with (its rows say "newsletter-") */
     $hdr['X-Outbox-Automation'] = $W['id'] . '/posts-newsletter/' . $post;
     return ['subject' => $is['subject'], 'pre' => $is['pre'], 'html' => $doc, 'text' => $text, 'headers' => $hdr, 'unsubUrl' => $unsub, 'notes' => $notes,
         'meta' => ['a' => 'newsletter-' . $post, 's' => '', 'v' => 0, 'p' => $pid]];
@@ -351,6 +352,58 @@ function oaPnlStatus(string $iid): array {
     return ['issue' => $iid, 'sent' => is_array($x['sent'] ?? null) ? array_diff_key($x['sent'], ['queue' => 1]) + ['of' => count((array) ($x['sent']['queue'] ?? []))] : null, 'held' => $x['held'] ?? null];
 }
 
+/* ================================================================ the Newsletters section in Automations (16 Dec 2026, Matthew: "can we add
+ * the newsletter to the automation section so we can view the metrics?"). Counts only, never an address. Per issue: the words' subject, who
+ * approved and when, the list, sent of N and failed (its own sent log), and since it started: hard bounces and complaints that Amazon SES
+ * reported for people in its queue (the suppression list, matched by address hash), unsubscribes from its own link (by person id), Amazon's
+ * soft bounces (its event log; deliveries are not in the feed), and opens and clicks from tracking.php's rows for its sends. Every issue's
+ * real sends go through oaDeliver, which tracks them (pixel, links; never unsubscribe, sign-in, pay, mailto or tel); test copies (oaPnlTest)
+ * go straight to SES, untracked. The first issue's rows are named "newsletter-" (no post id): they are counted for the issue whose sending
+ * window they fall in. */
+function oaPnlIssues(array $W): array {
+    $ws = (string) $W['id']; $out = [];
+    $files = array_filter(glob(oaPnlDir() . '/n*.json') ?: [], fn($f) => preg_match('/\/n[0-9a-f]{10}\.json$/', $f));
+    if (!$files) return [];
+    $F = oaFacts($ws); $em = []; foreach ((array) ($F['people'] ?? []) as $p) { $e = strtolower(trim((string) ($p['email'] ?? ''))); if ($e !== '') $em[(string) $p['id']] = oaEmailHash($e); }
+    $S = oaSup($ws); $sends = oaTrackRows($ws, 'sends.jsonl'); $events = oaTrackRows($ws, 'events.jsonl');
+    $ses = []; foreach (@file(oaData() . '/ses-events.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) { $r = json_decode($l, true); if (is_array($r)) $ses[] = $r; }
+    $P = json_decode((string) @file_get_contents(oaPnlPostsFile()), true);
+    foreach ($files as $f) {
+        $is = json_decode((string) @file_get_contents($f), true); if (!is_array($is)) continue;
+        $sent = (array) ($is['sent'] ?? []); $start = (int) ($sent['start'] ?? $is['at'] ?? 0); $done = !empty($sent['done']); $end = $done ? (int) ($sent['end'] ?? obNow()) : obNow();
+        $q = array_map('strval', (array) ($sent['queue'] ?? [])); $inQ = array_flip($q); $hQ = []; foreach ($q as $pid) if (isset($em[$pid])) $hQ[$em[$pid]] = 1;
+        $ok = 0; $bad = 0; $why = []; $last = 0;
+        foreach (oaPnlSentRows((string) $is['id']) as $r) { $last = max($last, (int) ($r['at'] ?? 0)); if (!empty($r['ok'])) $ok++; else { $bad++; $k = (string) ($r['stage'] ?? 'refused'); $why[$k] = ($why[$k] ?? 0) + 1; } }
+        $win = $end + 7 * OB_DAY;   /* bounces and complaints can come days later */
+        $c = ['bounces' => 0, 'complaints' => 0, 'unsubs' => 0];
+        foreach ($S['emails'] as $h => $x) { $at = (int) ($x['at'] ?? 0); if ($at < $start || $at > $win || !isset($hQ[$h])) continue;
+            $w = (string) ($x['why'] ?? ''); if (str_starts_with($w, 'bounced')) $c['bounces']++; elseif (str_contains($w, 'spam')) $c['complaints']++; }
+        foreach ($S['ids'] as $id => $x) { $at = (int) ($x['at'] ?? 0); if ($at >= $start && $at <= $win && isset($inQ[(string) $id]) && str_starts_with((string) ($x['why'] ?? ''), 'unsubscribed')) $c['unsubs']++; }
+        $soft = []; $hard = []; foreach ($ses as $r) { $at = (int) ($r['at'] ?? 0); if ($at < $start || $at > $win) continue; $k = (string) ($r['kind'] ?? '');
+            if ($k === 'soft bounce') $soft[$at . '|' . ($r['type'] ?? '')] = (string) ($r['type'] ?? ''); elseif (in_array($k, ['bounce', 'complaint'], true) && in_array($ws, (array) ($r['ws'] ?? []), true)) $hard[$k . '|' . $at] = 1; }
+        $softBy = []; foreach ($soft as $t) { $t = preg_replace('/^Transient\//', '', $t) ?: 'other'; $softBy[$t] = ($softBy[$t] ?? 0) + 1; }
+        /* opens and clicks */
+        $a = 'newsletter-' . (string) $is['post']; $T = [];
+        foreach ($sends as $r) { if (($r['t'] ?? '') === 'fail') { unset($T[(string) $r['id']]); continue; } if (($r['t'] ?? '') !== 'send') continue; $at = (int) $r['at'];
+            if ($r['a'] === $a || ($r['a'] === 'newsletter-' && empty($is['tv']) && $at >= $start - 5 && $at <= $end + 5)) $T[(string) $r['id']] = $r; }
+        $tr = null;
+        if ($T) { $tr = ['sent' => count($T), 'opened' => 0, 'opens' => 0, 'clicked' => 0, 'clicks' => 0, 'scans' => 0, 'links' => []]; $o = []; $cl = [];
+            $L = []; foreach ($T as $r) foreach ((array) $r['links'] as $u) $L[$u] ??= ['url' => $u, 'clicks' => 0, 'people' => 0];
+            $seen = [];
+            foreach ($events as $e) { $id = (string) ($e['id'] ?? ''); if (!isset($T[$id])) continue; $t = (string) ($e['t'] ?? '');
+                if ($t === 'open') { $tr['opens']++; $o[$id] = 1; } elseif ($t === 'scan') $tr['scans']++;
+                elseif ($t === 'click') { $tr['clicks']++; $cl[$id] = 1; $u = (string) (((array) $T[$id]['links'])[(int) ($e['n'] ?? -1)] ?? ''); if ($u !== '') { $L[$u]['clicks']++; if (!isset($seen[$id . '|' . $u])) { $seen[$id . '|' . $u] = 1; $L[$u]['people']++; } } } }
+            $tr['opened'] = count($o); $tr['clicked'] = count($cl); usort($L, fn($x, $y) => $y['clicks'] <=> $x['clicks']); $tr['links'] = array_values($L); }
+        $post = is_array($P) ? ($P['posts'][(string) $is['post']] ?? null) : null;
+        $list = (string) ($is['list'] ?? 'everyone');
+        $out[] = ['id' => (string) $is['id'], 'post' => (string) $is['post'], 'subject' => (string) ($is['subject'] ?? ''), 'by' => (string) ($is['approved']['by'] ?? ''), 'approvedAt' => (int) ($is['approved']['at'] ?? 0),
+            'list' => OA_PNL_AUDS[$list] ?? $list, 'n' => count($q), 'ok' => $ok, 'bad' => $bad, 'badWhy' => $why, 'start' => $start, 'done' => $done, 'end' => $done ? (int) ($sent['end'] ?? 0) : 0, 'lastAt' => $last,
+            'held' => $is['held'] ?? null, 'postStatus' => is_array($post) ? (string) ($post['status'] ?? '') : '', 'counts' => $c, 'soft' => $softBy, 'sesHard' => count($hard),
+            'tracking' => $tr, 'tracked' => $tr !== null || $ok === 0];
+    }
+    usort($out, fn($x, $y) => $y['start'] <=> $x['start']);
+    return $out;
+}
 /** the real SES path, checked against Amazon's mailbox simulator only (16 Dec 2026): one email built exactly as a newsletter is (raw MIME,
  *  List-Unsubscribe + One-Click) and handed to SES, whatever the switches say, because the simulator is not a person. Any other address: refused. */
 function oaPnlSimCheck(array $W, string $to): array {
@@ -417,7 +470,7 @@ function oaPostsNl(string $op, array $in): array {
     if (!in_array($by, OA_PNL_APPROVERS, true)) return ['ok' => false, 'error' => 'A Peak newsletter goes only on Matthew\'s or Cammie\'s own approval. Nothing was sent.'];
     if ($bl = oaPnlBlockers($W)) return ['ok' => false, 'error' => 'Peak\'s sender is not on, so nothing was sent: ' . $bl[0]];
     $is = oaPnlClean($in); if ($is['subject'] === '' || $is['body'] === '') return ['ok' => false, 'error' => 'The newsletter needs a subject and a body.'];
-    $cand = $is + ['id' => $iid, 'post' => $post, 'approved' => ['for' => $at, 'by' => $by, 'at' => obNow(), 'fp' => $fp]];
+    $cand = $is + ['id' => $iid, 'post' => $post, 'tv' => 1, 'approved' => ['for' => $at, 'by' => $by, 'at' => obNow(), 'fp' => $fp]];
     if (($why = oaPnlCheck($cand)) !== null) return ['ok' => false, 'error' => 'Posts does not stand behind it: ' . $why . '. Nothing was sent.'];
     $x = oaPnlIssue($iid); $was = 'new';
     if ($x && is_array($x['sent'] ?? null)) {

@@ -118,6 +118,7 @@ try {
     const n1 = JSON.parse(jv(['next']).stdout); ok(n1.id === v.ticket.id && n1.app === 'emails' && n1.mode === 'ask' && n1.in === 'peak', 'jv.php emails next: the oldest, with its mode and company');
     const lk = jv(['look', v.ticket.id]); let LJ = null; try { LJ = JSON.parse(lk.stdout); } catch {}
     ok(lk.status === 0 && LJ && LJ.company === 'peak' && LJ.workspaces.length === 1 && LJ.workspaces[0].id === 'peak' && LJ.workspaces[0].automations.length > 0, 'jv.php emails look: the viewer\'s Peak workspace and its automations' + (lk.status ? ' ' + lk.stdout + lk.stderr : ''));
+    ok(LJ && !/Hot leads|"hot"|peak-mail|asMe/i.test(lk.stdout) && Object.keys(LJ).every((k) => !/send|stream|summary|lists/i.test(k)), 'jv.php emails look (a staff chat): automations only, nothing of Matthew\'s own sends (' + (LJ ? Object.keys(LJ).join() : '') + ')');
     /* the sign-in brief (14 Dec 2026, build jv-chips-brief): read only, from the sign-in's own workspaces; blanks in look for "What blanks still need filling?" */
     ok(LJ && LJ.workspaces[0].automations.every((a) => typeof a.blanks === 'number'), 'jv.php emails look: each automation says how many blanks are left');
     const bv = await call('peak', 'auto/api.php', 'jvbrief', undefined, 'vw'), be = await call('peak', 'auto/api.php', 'jvbrief', undefined, 'ed');
@@ -132,6 +133,31 @@ try {
     const n2 = JSON.parse(jv(['next']).stdout); const t2 = jv(['tool', n2.id, 'save'], '{}');
     ok(n2.id === e.ticket.id && t2.status === 3 && /goes to Matthew/.test(t2.stdout), 'jv.php emails tool (editor, act mode): no act path into Automations yet, REFUSED: it goes to Matthew');
     ok(readFileSync(path.join(PUB, 'outbox-092b0f', 'index.php'), 'utf8').includes('<script src="jv-chat.js"></script>') && existsSync(path.join(PUB, 'emails-edef7a', 'jv-chat.js')) && readFileSync(path.join(PUB, 'outbox-092b0f', 'auto', 'app.js'), 'utf8').includes('JVChat.mount'), 'chat: every Emails app carries the chat (jv-chat.js, jv-lib.php), Outbox and Automations pages load it');
+  }
+  /* 16 Dec 2026 (Matthew: "no one should have access to my own personal automations", "besides you and i"): his own sends (the Hot leads
+     list and every list sent as him) live only behind Outbox's own sign-in. Cammie, Nneka, Tyler, Scott and Brandon, from the Peak home at
+     either level, get no Outbox session: Sending's state (his lists, queue, logs, header stats), the Peak sender's read and every press
+     answer 401/403, the page carries no Sending tab, and a view-as header on Sending is refused. Matthew sees everything; Claude Check
+     reads only (above) */
+  {
+    const PM = O + '/' + APPS.peak.dir + '/peak/api.php?action=';
+    const ck = (who) => Object.entries(jar[who] || {}).map(([k, v]) => k + '=' + v).join('; ');
+    for (const name of ['Cammie', 'Nneka', 'Tyler', 'Scott', 'Brandon']) for (const level of ['full', 'view']) {
+      const who = 'st-' + name + level;
+      const r = await fetch(O + '/' + APPS.peak.dir + '/auto/api.php?action=handoff', { method: 'POST', body: new URLSearchParams({ h: handoff(level, name + ' Staff') }), redirect: 'manual' });
+      for (const c of (r.headers.getSetCookie ? r.headers.getSetCookie() : [])) { const m = /^([a-z]+)=([a-f0-9]+)/.exec(c); if (m) (jar[who] = jar[who] || {})[m[1]] = m[2]; }
+      const inAuto = (await call('peak', 'auto/api.php', 'state', undefined, who, '&w=peak')).ok === true;
+      const st = await call('peak', 'api.php', 'state', undefined, who);
+      const reads = []; for (const a of ['state', 'people&list=hot', 'preview&list=hot']) reads.push((await fetch(PM + a, { headers: { cookie: ck(who) } })).status);
+      const presses = []; for (const [a, b] of [['start', { list: 'hot' }], ['pause', { list: 'hot' }], ['template', { list: 'hot', subject: 's', body: 'b' }], ['settings', { s: { rate: 5 } }]]) presses.push((await fetch(PM + a, { method: 'POST', headers: { cookie: ck(who), 'Content-Type': 'application/json', 'X-PM': '1' }, body: JSON.stringify(b) })).status);
+      const page = await (await fetch(O + '/' + APPS.peak.dir + '/', { headers: { cookie: ck(who) } })).text();
+      ok(r.status === 303 && inAuto && [401, 403].includes(st._status) && !st.streams && !st.summary && reads.every((s) => s === 401 || s === 403) && presses.every((s) => s === 401 || s === 403) && page.includes('data-ob="0"') && /data-r="sending" hidden/.test(page),
+        `${name} (${level}): Automations opens; Matthew's sends do not (Sending state ${st._status}, sender reads ${reads.join('/')}, presses ${presses.join('/')}, no Sending tab)`);
+    }
+    const mv = await fetch(O + '/' + APPS.peak.dir + '/api.php?action=state', { headers: { cookie: ck('peak'), 'X-View-As': 'Cammie' } });
+    ok(mv.status === 409, 'view-as: Sending is refused while viewing as someone else (' + mv.status + ')');
+    const ms = await call('peak', 'api.php', 'state', undefined, 'peak'); const mp = await fetch(PM + 'state', { headers: { cookie: ck('peak') } });
+    ok(ms.ok && ms.streams && ms.summary && mp.status !== 401 && mp.status !== 403, 'Matthew\'s own sign-in still sees Sending and the Peak sender (' + mp.status + ')');
   }
   /* 12 Dec 2026: one Emails page per company (Matthew: "merge the two"): Sending first, the automations tabs beside it where there are
      automations; the old auto/ address forwards to it; each page still shows only its own company */

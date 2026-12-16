@@ -312,6 +312,33 @@ try {
     ok(acli(['audience-pick', 'peak', 'league', 'off']).status === 0, 'the pick can be taken away');
     pv = await call('cammie', 'nlpreview', undefined, '&id=' + NL1); ok(pv.listReady === false, 'then the league list is not ready again');
   }
+  /* ---- the Newsletters section in Automations (16 Dec 2026, Matthew: "can we add the newsletter to the automation section so we can view the metrics?") ---- */
+  {
+    const iss = () => JSON.parse(spawnSync('php', ['-r', 'require $argv[1]; echo json_encode(oaPnlIssues(oaWs("peak")));', join(OB, 'auto', 'posts-nl.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' }).stdout || '[]');
+    let I = iss(); const i1 = I.find((x) => x.post === NP), i2 = I.find((x) => /league/i.test(x.list));
+    ok(I.length === 3 && i1 && i1.ok === 6 && i1.n === 6 && i1.bad === 0 && i1.done && i1.by === 'Matthew Sharpe' && i1.list === 'Everyone on the newsletter list' && i2 && i2.ok === 4 && /league/i.test(i2.list), 'each issue: sent of N, failed, who approved, its list (' + I.map((x) => x.post + ':' + x.ok + '/' + x.n + ':' + x.by + ':' + x.list + ':' + x.done + ':' + x.bad).join(' ') + ')');
+    ok(i1.tracking && i1.tracking.sent === 6 && i1.tracking.opened === 0 && i2.tracking.sent === 4, 'each real send is tracked, counted per issue (its own post id in the tracking rows)');
+    ok(!JSON.stringify(I).includes('@example.com'), 'no address anywhere in the section');
+    /* an open and a click on the first issue's first send */
+    const rows = readFileSync(join(OAD, 'ws', 'peak', 'track', 'sends.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.a === 'newsletter-' + NP);
+    ok(rows.length === 6 && rows.every((r) => r.links.every((u) => !/u\.php|unsubscribe|mailto:|tel:/.test(u))), 'the unsubscribe link, mailto and tel are never wrapped');
+    writeFileSync(join(OAD, 'ws', 'peak', 'track', 'events.jsonl'), JSON.stringify({ t: 'open', id: rows[0].id, at: now }) + '\n' + JSON.stringify({ t: 'open', id: rows[0].id, at: now }) + '\n' + (rows[0].links.length ? JSON.stringify({ t: 'click', id: rows[0].id, n: 0, at: now }) + '\n' : ''), { flag: 'a' });
+    I = iss(); const j1 = I.find((x) => x.post === NP);
+    ok(j1.tracking.opened === 1 && j1.tracking.opens === 2 && j1.tracking.clicked === (rows[0].links.length ? 1 : 0), 'opens counted once per email, every open too; clicks by link');
+    /* an unsubscribe from someone in the queue, after the issue started */
+    { const sf = join(OAD, 'ws', 'peak', 'suppress.json'); const S = JSON.parse(readFileSync(sf, 'utf8')); S.ids['2'] = { why: 'unsubscribed (link)', src: 'unsubscribe link', at: now + 5 }; writeFileSync(sf, JSON.stringify(S)); }
+    I = iss(); ok(I.find((x) => x.post === NP).counts.unsubs === 1, 'unsubscribes since it started, from its own queue');
+    { const sf = join(OAD, 'ws', 'peak', 'suppress.json'); const S = JSON.parse(readFileSync(sf, 'utf8')); delete S.ids['2']; writeFileSync(sf, JSON.stringify(S)); }
+    /* the first live issue's rows were named "newsletter-" (no post id): counted by its sending window; an issue with no rows says not tracked */
+    { const sd = join(OAD, 'ws', 'peak', 'posts-nl'); const f = join(sd, 'n' + NP.slice(1) + '.json'); const x = JSON.parse(readFileSync(f, 'utf8')); delete x.tv; writeFileSync(f, JSON.stringify(x));
+      const tf = join(OAD, 'ws', 'peak', 'track', 'sends.jsonl'); writeFileSync(tf, readFileSync(tf, 'utf8').split('"a":"newsletter-' + NP + '"').join('"a":"newsletter-"'));
+      I = iss(); ok(I.find((x) => x.post === NP).tracking.sent === 6, 'old rows named "newsletter-" are counted for the issue sending then'); }
+    /* a test copy is not tracked */
+    { const before = readFileSync(join(OAD, 'ws', 'peak', 'track', 'sends.jsonl'), 'utf8').split('\n').length;
+      spawnSync('php', [join(OB, 'auto', 'cli.php'), 'nltest', 'peak', NP, 'm@example.com'], { env: { ...process.env, ...oaEnv, OA_SES_KEY: join(T, 'fake-ses-key.json') }, encoding: 'utf8' });
+      ok(readFileSync(join(OAD, 'ws', 'peak', 'track', 'sends.jsonl'), 'utf8').split('\n').length === before, 'test copies are never tracked'); }
+    const web = await fetch(ORIGIN + '/outbox-092b0f/auto/posts-nl.php'); ok(web.status === 404, 'posts-nl.php itself still answers 404 on the web');
+  }
   /* ---- a newsletter every 2 weeks (16 Dec 2026) ---- */
   writeFileSync(join(SITE, INST.peak.data, 'nl-cadence.json'), JSON.stringify({ peak: { on: true, every: 14, anchor: '2026-12-16', time: '10:30', remind: 7, for: 'Cammie' } }));
   const slots = () => Object.values(peakState().posts).filter((x) => x.slot);
@@ -456,7 +483,7 @@ try {
     ok(!errors.length, 'no script errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     ws.close(); chrome.kill(); try { rmSync(prof, { recursive: true, force: true }); } catch {}
   }
-} finally {
+} catch (e) { console.log("EXCEPTION", e); fail++; } finally {
   php.kill();
   console.log(`peak newsletter: ${pass} passed, ${fail} failed`);
   try { rmSync(T, { recursive: true, force: true }); } catch {}

@@ -161,6 +161,19 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
   exact email with "[TEST] " on the subject, only to the workspace's `sending.testTo` allowlist (Matthew's two addresses). Its unsubscribe
   link is a test token (person id `test-...`) that u.php answers without changing anything; nothing tracked; the issue, queue and approval
   are never touched.
+- **Newsletters section in Automations (16 Dec 2026).** Matthew: "can we add the newsletter to the automation section so we can view the
+  metrics?" Peak's Emails app, Automations tab, below the automations list: "Newsletters", one card per Posts issue, newest first
+  (`api.php` action `newsletters`, GET, Peak workspace only; `posts-nl.php` `oaPnlIssues`, which api.php may include read only through
+  `OA_PNL_WEB_READ`; the file itself still answers 404 on the web). Shows: subject, approved by and when, the list, sending/held/finished
+  with a progress bar, Sent of N, Failed (and why), hard bounces and complaints (the suppression list, matched by address hash to the
+  issue's queue, from its start to 7 days after it finished), unsubscribes from its link (by person id), Amazon's soft bounces by kind
+  and its hard notices (the SES feed has bounces and complaints only, no deliveries), opens and clicks (unique and total, scans, clicks by
+  link). Counts only, never an address; the same people who see Automations. Refresh re-reads (else at most every 30 s).
+  Opens and clicks: every real send already goes through `oaDeliver` -> `oaTrackSend` (pixel + wrapped links; unsubscribe, u.php, mailto,
+  tel, pay and sign-in links never wrapped), so the first issue (n52b659c72f) IS tracked. Its rows are named "newsletter-" (the post id
+  was dropped by `oaPnlClean`), counted by its sending window. From now on the handoff marks issues `tv` and their rows carry
+  "newsletter-<post>"; the first issue's emails stay byte for byte as they started. Test copies (`nltest`) go straight to SES, untracked.
+  Sixfold's newsletter is the Sixfold field app's own sender, untouched.
 - Contacts line (Matthew 16 Dec: "add that contacts line to the newsletter"): every Peak newsletter opens with one small centred grey line,
   "Add <From address> to your contacts so you never miss an issue.", after the hidden preheader and outside her HTML (`oaPnlMessage`).
 - Cleared bounces stay cleared: `supclear` keeps the cleared ids in `ws/<id>/sup-cleared.json`, and the roster import skips an old

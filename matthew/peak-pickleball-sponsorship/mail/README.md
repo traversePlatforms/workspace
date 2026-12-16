@@ -32,6 +32,14 @@ prospects and expo-space rental leads. Built on Matthew's ask of 17 Nov ("sendin
 - **The Peak desk (18 Nov):** the sender requires the desk's own code (`public_html/peak-desk-28d38d/api/desk-store.php`):
   - the lists are read through it (the same reading as the desk);
   - after each send `deskEmailed` (ref = the send's own id, `pm-...`); a reply `deskReplied`, a STOP or unsubscribe `deskReplied(stop)` (Not now, back in 90 days, unless a person owns the company: then the owner gets a follow-up today); a bounce `deskBounced`; a booking `deskBooked`. All by "Peak email".
+  - **Matthew's own sends stay his (16 Dec 2026, Matthew: "no one should have access to my own personal automations", "besides you and i").**
+    A send as Matthew (`pmAsMe`: the Hot leads list) goes on the desk card as "Sent to <address> (automatic email)" by "Emailed by Matthew"
+    (`PM_BY_ME`): no subject, no list name. Every other list keeps its subject, by "Peak email". The lists, their words, queue, logs and
+    stats are behind Outbox's own sign-in only (Matthew's code; Claude Check's code reads only); Peak staff come in through the desk
+    handoff, which makes an Automations session only, so Sending, this sender's api.php and the header stats answer 401/403 for them, and
+    view-as on Sending is refused (409). Their J.A.R.V.I.S. chats read Automations only. Tests: `assistant/outbox/tests/company-apps-test.mjs`
+    (Cammie, Nneka, Tyler, Scott, Brandon at both levels), `tests/mail-test.mjs` (the card line). Not changed: a reply to his send shows on
+    the card with its own subject and words ("in Matthew's mailbox"), as since 19 Nov.
   - A desk write that fails never stops or repeats a send. It is logged (`desk` rows) and retried at the start of each hourly run (48 tries, then shown as given up). The page and Outbox say how many are waiting.
   - **Skipped** (a setting, on by default): a company someone owns (any owner but "Peak email"), or one a person touched in the last 14 days, as well as the desk stages beyond To contact (except Emailed / Contacted set by this sender). The counts are on each list ("Skipped on the desk: owned by someone, 3"), and each company is checked again just before its email.
 - **Tour confirmations from the Peak desk (19 Nov 2026; OFF until Matthew approves the wording in the desk, More, Settings):**

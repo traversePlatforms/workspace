@@ -159,6 +159,31 @@ function numsRow() {
     + '<div><span>Sent</span><b>' + nf(0) + '</b><small>nothing sends yet</small></div><div><span>People from ' + esc(V.ws.connector.type) + '</span><b>' + nf(V.facts.people) + '</b><small>' + (V.facts.at ? when(V.facts.at) : 'none yet') + '</small></div>'
     + '<div><span>Never emailed</span><b>' + nf(V.suppressed.ids + V.suppressed.emails) + '</b><small>suppression list</small></div></div>';
 }
+/* Peak's newsletters from Posts (16 Dec 2026, Matthew: "can we add the newsletter to the automation section so we can view the metrics?"):
+   each issue's counts from api.php newsletters (never an address). Read again at most every 30 s, or on Refresh. */
+let PNL = null;
+async function drawPnl(fresh) {
+  const box = () => $('#pnl .bd');
+  if (fresh || !PNL || PNL.ws !== WS || Date.now() - PNL.t > 30000) { try { const r = await api('newsletters', null, {w: WS}); PNL = {ws: WS, t: Date.now(), r} } catch (e) { if (box()) box().innerHTML = '<p class="soft">' + esc(e.message) + '</p>'; return } }
+  const b = box(); if (!b) return; const I2 = PNL.r.issues || [];
+  if (!I2.length) { b.innerHTML = '<p class="soft">No newsletter has gone out from Posts yet.</p>'; return }
+  const pct = (a, n) => n ? ' <small class="soft">' + (100 * a / n).toFixed(1) + '%</small>' : '';
+  const kv = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
+  b.innerHTML = I2.map(x => {
+    const done = x.ok + x.bad, tr = x.tracking;
+    const state = x.done ? 'Finished ' + esc(when(x.end)) : x.held ? 'Held: ' + esc(x.held.why) : 'Sending: ' + nf(done) + ' of ' + nf(x.n) + (x.lastAt ? ' (last one ' + esc(when(x.lastAt)) + ')' : '');
+    const soft = Object.entries(x.soft || {}).map(([k, v]) => nf(v) + ' ' + esc(k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())).join(', ');
+    return '<article class="pnli"><h3>' + esc(x.subject || '(no subject)') + '</h3><p class="meta soft tiny">Approved by <b>' + esc(x.by) + '</b>, ' + esc(when(x.approvedAt)) + ' · ' + esc(x.list) + ' · started ' + esc(when(x.start)) + '</p>'
+      + '<p class="tiny">' + state + '</p>' + (x.done ? '' : '<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + x.n + '" aria-valuenow="' + done + '"><i style="width:' + (x.n ? Math.min(100, 100 * done / x.n) : 0).toFixed(1) + '%"></i></div>')
+      + '<div class="nums pnums">' + kv('Sent', nf(x.ok) + ' <small class="soft">of ' + nf(x.n) + '</small>') + kv('Failed', nf(x.bad)) + kv('Bounced', nf(x.counts.bounces) + pct(x.counts.bounces, x.ok)) + kv('Complaints', nf(x.counts.complaints)) + kv('Unsubscribed', nf(x.counts.unsubs) + pct(x.counts.unsubs, x.ok))
+      + (tr ? kv('Opened', nf(tr.opened) + pct(tr.opened, tr.sent)) + kv('Clicked', nf(tr.clicked) + pct(tr.clicked, tr.sent)) : kv('Opens and clicks', '<small>Not tracked for this issue</small>')) + '</div>'
+      + (Object.keys(x.badWhy || {}).length ? '<p class="soft tiny">Not sent: ' + Object.entries(x.badWhy).map(([k, v]) => nf(v) + ' ' + esc(k)).join(', ') + '</p>' : '')
+      + '<p class="soft tiny">Amazon SES feed since it started: ' + nf(x.sesHard) + ' hard bounce or complaint notice' + (x.sesHard === 1 ? '' : 's') + (soft ? '; soft bounces (not suppressed): ' + soft : '; no soft bounces') + '. Amazon sends us bounces and complaints only, not deliveries.</p>'
+      + (tr && tr.links.length ? '<details><summary class="tiny">Clicks by link (' + nf(tr.clicks) + ' clicks' + (tr.scans ? ', ' + nf(tr.scans) + ' mail-scanner hits not counted' : '') + ')</summary><ul class="tiny">' + tr.links.map(l => '<li>' + nf(l.clicks) + ' clicks, ' + nf(l.people) + ' people · ' + esc(l.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 90)) + '</li>').join('') + '</ul></details>' : '')
+      + (tr ? '<p class="soft tiny">Opens run high on Apple Mail and low where images are blocked; clicks are the number to trust. Unsubscribe, sign-in and pay links are never counted.</p>' : '') + '</article>';
+  }).join('<hr>') + '<div class="btnrow"><button class="btn sm" id="pnlref">Refresh</button><span class="soft tiny">Counts only; addresses are never shown.</span></div>';
+  $('#pnlref').onclick = () => drawPnl(true);
+}
 function drawList() {
   const A = V.automations;
   const R = A.filter(a => (!F.st || statusOf(a) === F.st) && (!F.q || (a.name + ' ' + a.desc).toLowerCase().includes(F.q.toLowerCase())));
@@ -179,7 +204,9 @@ function drawList() {
   h += '</tbody></table></div><ul class="pcards">' + G.map(x => (x.g ? '<li class="pgrp"><b>' + esc(x.g.no + ' ' + x.g.name) + '</b><small>' + esc(x.g.patch) + '. Here: ' + esc(x.g.here) + '.</small></li>' : x.cammie ? '<li class="pgrp"><b>Cammie-blueprint additions</b></li>' : x.ours ? '<li class="pgrp"><b>Added by us (not in Patch)</b></li>' : '') + x.rows.map(card).join('')).join('') + '</ul>'
     + '<p class="listnote">This week: people the rules would match from today to ' + esc(V.today === (A[0] || {week: {}}).week.from ? (A[0] || {week: {}}).week.to : '') + ', on the facts held now. Today and Shadow: who it would have emailed. Sent stays at – because nothing sends.</p>'
     + (can('edit') ? '<div id="newp" class="panel hide" style="margin-top:16px"><div class="hd"><h2>New automation from a template</h2></div><div class="bd"><div class="btnrow">' + V.library.map(t => '<button class="btn" data-tpl="' + esc(t.key) + '">' + esc(t.name) + '</button>').join('') + '</div><p class="hint">It starts as a Draft with the template\'s words. Words in [brackets] are yours to fill.</p></div></div>' : '');
+  if (WS === 'peak') h += '<section class="panel" id="pnl" style="margin-top:16px"><div class="hd"><h2>Newsletters</h2><span class="r soft tiny">From Posts</span></div><div class="bd"><p class="soft tiny">Loading…</p></div></section>';
   $('#view').innerHTML = h;
+  if (WS === 'peak') drawPnl(false);
   $('#fst').onchange = e => { F.st = e.target.value; drawList() };
   if ($('#fgrp')) $('#fgrp').onchange = e => { F.grp = e.target.value; drawList() };
   $('#fq').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; drawList(); const q = $('#fq'); q.focus(); q.setSelectionRange(p, p) };

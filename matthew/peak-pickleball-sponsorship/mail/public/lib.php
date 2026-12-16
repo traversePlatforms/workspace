@@ -527,6 +527,7 @@ function pmTown(string $addr): string { return preg_match('/([A-Z][A-Za-z.\' ]{2
 
 /* ---------------------------------------------------------------- the Peak desk (2026-11-18) */
 const PM_BY = 'Peak email';          /* who the desk shows for everything this sender does */
+const PM_BY_ME = 'Emailed by Matthew';   /* ... and for his own sends (pmAsMe, 16 Dec 2026) */
 const PM_TOUCH_DAYS = 14;            /* a company a person touched within this many days is left alone */
 const PM_DESK_TRIES = 48;            /* a desk write is tried this many hours, then given up (and shown) */
 const PM_SKIP = ['picked' => 'held back on the pick list (picks.json)', 'removed' => 'removed from the desk', 'sponsor' => 'already a Peak sponsor', 'signed' => 'signed or booked', 'stage' => 'someone is working it',
@@ -695,7 +696,10 @@ function pmDeskPush(array $r): array {
         if (!$free) return ['ok' => false, 'final' => false, 'why' => 'the desk was busy'];
         $w = (string) $r['w']; $org = (string) $r['org']; $ref = (string) $r['dref']; $to = (string) ($r['to'] ?? ''); $who = (string) ($r['who'] ?? '') ?: $to;
         $x = match ((string) ($r['t'] ?? '')) {
-            'sent' => deskEmailed($w, $org, $to, (string) ($r['subject'] ?? ''), PM_BY, $ref, (int) ($r['at'] ?? 0)),
+            /* 16 Dec 2026 (Matthew: "no one should have access to my own personal automations"): a send as Matthew (pmAsMe, the Hot leads list)
+               goes on the card as "emailed by Matthew", with no subject and no list name; every other email keeps its subject */
+            'sent' => pmAsMe((string) ($r['l'] ?? '')) ? deskEmailed($w, $org, $to, '', PM_BY_ME, $ref, (int) ($r['at'] ?? 0))
+                : deskEmailed($w, $org, $to, (string) ($r['subject'] ?? ''), PM_BY, $ref, (int) ($r['at'] ?? 0)),
             /* a reply (2026-11-19: with its own words, read from Peak Partnerships, shown on the card for everyone on the desk) */
             'reply' => is_array($r['mail'] ?? null)
                 ? deskReplied($w, $org, $who, '“' . (string) ($r['mail']['subject'] ?? '') . '”' . (($r['mail']['mb'] ?? '') === PM_SHARED ? '' : ' (in Matthew\'s mailbox)'), PM_BY, $ref, !empty($r['stop']), (array) $r['mail'])

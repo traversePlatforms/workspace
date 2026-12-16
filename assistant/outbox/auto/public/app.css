@@ -647,3 +647,8 @@ table.lt tr.grp td,table.t tr.grp td{white-space:normal}
   input:not([type=checkbox]):not([type=radio]),select{min-height:40px}
   nav.tabs a{min-height:44px;display:inline-flex;align-items:center}
 }
+/* Peak's newsletters from Posts (16 Dec 2026) */
+.pnli h3{margin:0 0 2px;font-size:16px}.pnli .meta{margin:0 0 6px}.pnums{margin:10px 0 8px}.pnums>div{padding:8px 18px 8px 0;margin-right:18px}
+.pbar{height:8px;background:var(--line2);border-radius:6px;overflow:hidden;margin:6px 0}.pbar i{display:block;height:100%;background:var(--accent,#2b6cb0)}
+#pnl hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+@media (max-width:600px){.pnums>div{flex:1 1 40%;margin-right:0;border-right:0}}

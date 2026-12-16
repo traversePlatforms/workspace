@@ -799,6 +799,15 @@ try {
     const dk = JSON.parse(spawnSync('php', [path.join(TMP, 'desk-read.php')], { env: { ...process.env, PEAK_DESK_DATA: DK4, PEAK_DESK_STORE: STORE } }).stdout.toString()).sponsor[co[10].id]; ok((dk.touches || []).some(t => t.ref === pr[0].dref && /Re: Partnering/.test(t.note) && t.auto), 'the desk card shows the follow-up (an automatic email, not a person\'s touch)');
     b = JSON.parse(await fphp('$S = pmState(); echo json_encode(["st" => pmStats($S)["followup"], "sp" => pmStats($S)["sponsors"]["sent"], "p" => $S["people"][getenv("P2")]]);', T(2026, 12, 1, 10), { P2 }));
     ok(b.st.sent === 2 && b.st.queued === 0 && b.p.sent === T(2026, 11, 24, 15, 10) && b.p.list === 'sponsors' && b.p.fsent > 0, 'the follow-up has its own send time: the person still counts on the sponsors list (' + JSON.stringify([b.st.sent, b.st.queued]) + ')');
+    /* 16 Dec 2026 (Matthew: "no one should have access to my own personal automations"): a send as Matthew (the Hot leads list) goes on the
+       desk card as "Emailed by Matthew", no subject, no list name; any other list keeps its subject */
+    { const rows = [{ t: 'sent', l: 'hot', to: addr('a'), subject: 'PRIVATE-HOT-SUBJECT', at: T(2026, 12, 1, 9), w: 'sponsor', org: co[10].id, dref: 'pm-hot-priv' },
+        { t: 'sent', l: 'sponsors', to: addr('a'), subject: 'Open sponsor subject', at: T(2026, 12, 1, 9), w: 'sponsor', org: co[10].id, dref: 'pm-sp-open' }];
+      const px = JSON.parse(await fphp('$o = []; foreach (json_decode(getenv("ROWS"), true) as $r) $o[] = pmDeskPush($r); echo json_encode($o);', T(2026, 12, 1, 10), { ROWS: JSON.stringify(rows) }));
+      const tc = JSON.parse(spawnSync('php', [path.join(TMP, 'desk-read.php')], { env: { ...process.env, PEAK_DESK_DATA: DK4, PEAK_DESK_STORE: STORE } }).stdout.toString()).sponsor[co[10].id].touches || [];
+      const th = tc.find(t => t.ref === 'pm-hot-priv'), ts = tc.find(t => t.ref === 'pm-sp-open');
+      ok(px.every(x => x.ok) && th && ts && !JSON.stringify(th).includes('PRIVATE-HOT-SUBJECT') && !/hot/i.test(th.note) && /^Sent to /.test(th.note) && /Matthew/.test(JSON.stringify(th)), 'his own (Hot leads) send: on the desk card as emailed by Matthew, no subject or list name (' + (th && th.note) + ')');
+      ok(ts && /Open sponsor subject/.test(ts.note), 'any other list keeps its subject on the card'); }
     /* nobody twice: another run sends nothing */
     const rl = M.replies.length, sl = M.sent.length; out17 = await fcron(T(2026, 12, 1, 11));
     ok(M.replies.length === rl && M.sent.length === sl && /followup done|nothing to send/.test(out17), 'the next hour sends nothing: everyone has had theirs');

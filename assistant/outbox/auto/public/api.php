@@ -230,6 +230,13 @@ if ($action === 'tracking') {
     foreach (oaBlasts($wid) as $b) $names['blast-' . $b['id']] = 'Newsletter: ' . $b['name'];
     out(['ok' => true, 'stats' => $T, 'names' => $names, 'steps' => $steps]);
 }
+/* Peak's newsletters from Posts (16 Dec 2026, Matthew: "can we add the newsletter to the automation section so we can view the metrics?"): each
+   issue's counts (posts-nl.php oaPnlIssues; never an address). The same people who see Automations see it; it changes nothing. */
+if ($action === 'newsletters') {
+    if ($wid !== 'peak') out(['ok' => true, 'issues' => []]);
+    define('OA_PNL_WEB_READ', 1); require_once __DIR__ . '/posts-nl.php';
+    out(['ok' => true, 'issues' => oaPnlIssues($W), 'now' => $now]);
+}
 if (!$isPost) fail('Unknown action.', 404);
 
 if ($action === 'preview') {
