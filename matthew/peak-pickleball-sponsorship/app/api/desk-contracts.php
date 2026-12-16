@@ -135,26 +135,38 @@ function ctCustom(?array $D): ?array { return dlCustom($D); }
 function ctCu(?array $c): ?array { return is_array($c['custom'] ?? null) ? $c['custom'] : null; }
 /** "sponsorship agreement" or the agreement's own title, for the emails and pages */
 function ctTitleOf(?array $cu): string { return $cu ? (string) $cu['title'] : 'sponsorship agreement'; }
+/** 16 Dec 2026 (a stray line "#peak-desk-data/deals/deals.json" came in with Zenith's text when it was saved): a line that is only a file path
+    ("#peak-desk-data/..." or any line starting with # followed by a path with a slash and .json/.php/.md, or a bare path of that kind) is taken
+    out of an agreement's words on save. Returns [the clean text, the lines taken out]. Words already signed are never changed by this. */
+function ctStripPathLines(string $text): array {
+    $keep = []; $gone = [];
+    foreach (explode("\n", $text) as $ln) {
+        $t = trim($ln);
+        if ($t !== '' && (preg_match('~^#[^\n]*/[^\n]*\.(json|php|md)\b~i', $t) || preg_match('~^[\w.\-]+(?:/[\w.\-]+)+\.(json|php|md)$~i', $t))) { $gone[] = mb_substr($t, 0, 120); continue; }
+        $keep[] = $ln;
+    }
+    return [trim(implode("\n", $keep)), $gone];
+}
 /** php desk.php dealcustom <did> --go "<Matthew's words>" < custom.json: kind, title, party, fee, feeRef, text, src, cs {name, title, email}.
     Only on a proposal that is not signed and has no payment on it; an open link is voided (it showed other words). */
 function ctCustomSet(string $did, array $in, string $me, string $go): array {
     $kind = (string) ($in['kind'] ?? ''); if (!isset(CT_CUSTOM_KINDS[$kind])) return ['error' => 'kind must be one of: ' . implode(', ', array_keys(CT_CUSTOM_KINDS))];
-    $text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? ''))); if ($text === '' || mb_strlen($text) > 80000) return ['error' => 'the text is empty or over 80,000 characters'];
+    $text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? ''))); [$text, $stray] = ctStripPathLines($text); if ($text === '' || mb_strlen($text) > 80000) return ['error' => 'the text is empty or over 80,000 characters'];
     if (preg_match('/\[[^\]\n]{3,}\]/', $text, $m)) return ['error' => 'the text still has ' . $m[0] . ' in it'];
     $title = clean($in['title'] ?? '', 80); $party = clean($in['party'] ?? CT_CUSTOM_KINDS[$kind], 40); $fee = clean($in['fee'] ?? '', 60); $ref = clean($in['feeRef'] ?? '', 40);
     $cs = ['name' => clean($in['cs']['name'] ?? '', 80), 'title' => clean($in['cs']['title'] ?? '', 100), 'email' => strtolower(clean($in['cs']['email'] ?? '', 160))];
     if ($title === '' || $party === '' || $fee === '') return ['error' => 'title, party and fee are needed'];
     if ($cs['name'] === '' || $cs['title'] === '' || !filter_var($cs['email'], FILTER_VALIDATE_EMAIL)) return ['error' => 'cs needs a name, a title and an email (who countersigns for Peak)'];
     if (mb_strlen($go) < 3) return ['error' => 'needs Matthew\'s words: --go "<what he said>"'];
-    return dlLock(function () use ($did, $kind, $text, $title, $party, $fee, $ref, $cs, $in, $me, $go) {
+    return dlLock(function () use ($did, $kind, $text, $title, $party, $fee, $ref, $cs, $in, $me, $go, $stray) {
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.'];
         if (!empty($D['signed'])) return ['error' => 'That proposal is signed.']; if (dlMoneyIn($D)) return ['error' => 'That proposal has a payment or an invoice on it.'];
         $all['deals'][$did]['custom'] = ['kind' => $kind, 'title' => $title, 'party' => $party, 'fee' => $fee, 'feeRef' => $ref, 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16),
             'src' => clean($in['src'] ?? '', 160), 'cs' => $cs, 'by' => $me, 'at' => time(), 'go' => mb_substr($go, 0, 300)];
         $A = ctAll(); $n = ctVoidOpen($A, $did, $me, 'the agreement’s words changed'); if ($n) ctSave($A);
         if (!dlW('deals.json', $all)) return ['error' => 'Not saved.'];
-        dlLog(['t' => 'ct-custom', 'did' => $did, 'kind' => $kind, 'title' => $title, 'th' => substr(hash('sha256', $text), 0, 16), 'cs' => $cs['name'], 'by' => $me, 'go' => mb_substr($go, 0, 300), 'voided' => $n]);
-        return ['ok' => true, 'did' => $did, 'th' => substr(hash('sha256', $text), 0, 16), 'chars' => mb_strlen($text), 'voided' => $n];
+        dlLog(['t' => 'ct-custom', 'did' => $did, 'kind' => $kind, 'title' => $title, 'th' => substr(hash('sha256', $text), 0, 16), 'cs' => $cs['name'], 'by' => $me, 'go' => mb_substr($go, 0, 300), 'voided' => $n] + ($stray ? ['stray' => count($stray)] : []));
+        return ['ok' => true, 'did' => $did, 'th' => substr(hash('sha256', $text), 0, 16), 'chars' => mb_strlen($text), 'voided' => $n] + ($stray ? ['removed' => $stray, 'note' => 'Took out ' . count($stray) . ' line' . (count($stray) === 1 ? '' : 's') . ' that were only a file path: ' . implode(' | ', $stray)] : []);
     });
 }
 /** New words on an OPEN link with an agreement of its own, the SAME link (12 Dec 2026, Matthew: "do not make a new contract ... we should be able
@@ -162,11 +174,11 @@ function ctCustomSet(string $did, array $in, string $me, string $go): array {
     Only while the link is sent and not signed. The words it showed before, their views and when they were replaced stay on the contract (vhist),
     the page says "Updated <date>: <line>", the proposal's own agreement takes the same words (a later send or PDF matches). Nothing is emailed. */
 function ctCustomText(string $cid, array $in, string $me, string $go): array {
-    $text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? ''))); if ($text === '' || mb_strlen($text) > 80000) return ['error' => 'the text is empty or over 80,000 characters'];
+    $text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? ''))); [$text, $stray] = ctStripPathLines($text); if ($text === '' || mb_strlen($text) > 80000) return ['error' => 'the text is empty or over 80,000 characters'];
     if (preg_match('/\[[^\]\n]{3,}\]/', $text, $m)) return ['error' => 'the text still has ' . $m[0] . ' in it'];
     $line = clean($in['line'] ?? '', 200); if ($line === '') return ['error' => 'line is needed: what changed, one line, shown on the page'];
     if (mb_strlen($go) < 3) return ['error' => 'needs Matthew\'s words: --go "<what he said>"'];
-    return dlLock(function () use ($cid, $text, $line, $me, $go) {
+    return dlLock(function () use ($cid, $text, $line, $me, $go, $stray) {
         $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.'];
         if (!ctCu($c)) return ['error' => 'This link carries the sponsorship template, not an agreement of its own: use Change terms.'];
         if (ctState($c) !== 'sent') return ['error' => 'Only a link that is still open (sent, not signed, not expired) can take new words.'];
@@ -179,8 +191,8 @@ function ctCustomText(string $cid, array $in, string $me, string $go): array {
         if (isset($all['deals'][$did]['custom'])) { $all['deals'][$did]['custom']['text'] = $text; $all['deals'][$did]['custom']['th'] = $th; $all['deals'][$did]['custom']['at'] = time(); $all['deals'][$did]['custom']['go'] = $g; }
         if (!ctSave($A)) return ['error' => 'Not saved.'];
         if (isset($all['deals'][$did]['custom']) && !dlW('deals.json', $all)) return ['error' => 'The link has the new words, but the proposal did not save them. Tell Matthew.'];
-        dlLog(['t' => 'ct-custom-text', 'cid' => $cid, 'did' => $did, 'th' => $th, 'line' => $line, 'by' => $me, 'go' => $g]);
-        return ['ok' => true, 'cid' => $cid, 'th' => $th, 'chars' => mb_strlen($text)];
+        dlLog(['t' => 'ct-custom-text', 'cid' => $cid, 'did' => $did, 'th' => $th, 'line' => $line, 'by' => $me, 'go' => $g] + ($stray ? ['stray' => count($stray)] : []));
+        return ['ok' => true, 'cid' => $cid, 'th' => $th, 'chars' => mb_strlen($text)] + ($stray ? ['removed' => $stray, 'note' => 'Took out ' . count($stray) . ' line' . (count($stray) === 1 ? '' : 's') . ' that were only a file path: ' . implode(' | ', $stray)] : []);
     });
 }
 /** the agreement's text as the signing page shows it (11 Dec 2026): a line in capitals is a heading; "1. Machine Placement." (and 6A., 16A.)
