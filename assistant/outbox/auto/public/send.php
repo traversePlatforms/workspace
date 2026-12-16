@@ -139,7 +139,10 @@ function oaSigV4(string $method, string $url, array $headers, string $payload, s
 /** SES v2 SendEmail with the raw MIME message. Returns {method, url, headers, body}: a request, not a send. */
 function oaSesRequest(array $W, string $mime, array $key, string $to, int $ts): array {
     $S = $W['sending']; $region = (string) ($key['region'] !== '' ? $key['region'] : $S['region']); $host = 'email.' . $region . '.amazonaws.com';
-    $body = ['FromEmailAddress' => (string) $S['fromEmail'], 'Destination' => ['ToAddresses' => [$to]], 'Content' => ['Raw' => ['Data' => base64_encode($mime)]]];
+    /* 16 Dec 2026 (Matthew's test copies showed "newsletter@..." with no name): with Raw content SES writes FromEmailAddress over the From
+       header, so it gets the message's own From header exactly, display name and all ("Peak Pickleball" <newsletter@...>) */
+    $hp = strstr($mime, "\r\n\r\n", true); $fromHdr = is_string($hp) && preg_match('/^From: ([^\r\n]+)/m', $hp, $fm) ? trim($fm[1]) : '';
+    $body = ['FromEmailAddress' => $fromHdr !== '' && str_contains($fromHdr, '<' . (string) $S['fromEmail'] . '>') ? $fromHdr : (string) $S['fromEmail'], 'Destination' => ['ToAddresses' => [$to]], 'Content' => ['Raw' => ['Data' => base64_encode($mime)]]];
     $body['ConfigurationSetName'] = (string) $S['configurationSet'] !== '' ? (string) $S['configurationSet'] : OA_SES_CONFIG_SET;   /* bounce + complaint events (3 Dec 2026) */
     $body['EmailTags'] = [['Name' => 'ws', 'Value' => (string) $W['id']]];   /* the event names the workspace it came from */
     $json = (string) json_encode($body, JSON_UNESCAPED_SLASHES); $amz = gmdate('Ymd\THis\Z', $ts); $url = 'https://' . $host . '/v2/email/outbound-emails';

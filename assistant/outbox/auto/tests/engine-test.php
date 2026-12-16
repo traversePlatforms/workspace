@@ -170,7 +170,7 @@ $sig = oaSigV4('GET', 'https://iam.amazonaws.com/?Action=ListUsers&Version=2010-
 t(str_ends_with($sig, 'Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7'), 'Signature Version 4 matches AWS\'s published example');
 $req = oaSesRequest($Won, $mime, ['id' => 'AKIDEXAMPLE', 'secret' => 'not-a-real-secret', 'region' => ''], 'ann@example.com', 1764000000);
 $body = json_decode($req['body'], true);
-t($req['url'] === 'https://email.us-east-1.amazonaws.com/v2/email/outbound-emails' && base64_decode($body['Content']['Raw']['Data']) === $mime && $body['FromEmailAddress'] === 'hello@mail.test.example' && str_starts_with($req['headers']['Authorization'], 'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/'), 'the SES v2 request: raw MIME, the From, signed');
+t($req['url'] === 'https://email.us-east-1.amazonaws.com/v2/email/outbound-emails' && base64_decode($body['Content']['Raw']['Data']) === $mime && preg_match('/^From: (.+)$/m', $mime, $fmm) && $body['FromEmailAddress'] === trim($fmm[1]) && str_ends_with($body['FromEmailAddress'], '<hello@mail.test.example>') && str_starts_with($body['FromEmailAddress'], '"') && str_starts_with($req['headers']['Authorization'], 'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/'), 'the SES v2 request: raw MIME, the From, signed');
 t(!str_contains(json_encode($req), 'not-a-real-secret'), 'the secret is never in the request');
 $g = oaGraphRequest('box@example.com', $mime, 'TOKEN'); t(base64_decode($g['body']) === $mime && str_contains($g['url'], '/users/box%40example.com/sendMail'), 'the Graph request: MIME as base64');
 $gm = oaGmailRequest($mime, 'TOKEN'); t(base64_decode(strtr(json_decode($gm['body'], true)['raw'], '-_', '+/')) === $mime, 'the Gmail request: MIME as base64url');

@@ -324,6 +324,12 @@ try {
     const before = readFileSync(join(OAD, 'ws', 'peak', 'suppress.json'), 'utf8');
     const ur = await fetch(ORIGIN + '/outbox-092b0f/auto/u.php?t=' + encodeURIComponent(tok), { method: 'POST', body: 'List-Unsubscribe=One-Click', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     ok(/This was a test email/.test(await ur.text()) && readFileSync(join(OAD, 'ws', 'peak', 'suppress.json'), 'utf8') === before, 'a test copy\'s unsubscribe link changes nothing'); }
+  /* ---- the From with its name, in the MIME and in what SES is asked (16 Dec 2026: the test copies showed no name) ---- */
+  { const r2 = spawnSync('php', ['-r', "require $argv[1]; require_once $argv[2]; $W = oaWs('peak'); $m = oaPnlMessage($W, ['subject' => 'S', 'pre' => '', 'body' => '# Hi', 'mode' => 'markup', 'post' => 'p0000000000'], ['id' => 'x', 'email' => 'a@example.com']); $mime = oaMime($m); $q = oaSesRequest($W, $mime, ['id' => 'AKIDEXAMPLE', 'secret' => 'not-a-real-secret', 'region' => 'us-east-2'], 'a@example.com', 1764000000); preg_match('/^From: [^\\r\\n]+/m', $mime, $f); echo json_encode(['hdr' => $f[0], 'ses' => json_decode($q['body'], true)['FromEmailAddress']]);", join(OB, 'auto', 'lib.php'), join(OB, 'auto', 'posts-nl.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+    const fr = JSON.parse(r2.stdout || '{}');
+    ok(fr.hdr === 'From: "Peak Pickleball" <newsletter@email.peakpickleball.us>', 'the MIME From header carries the name: ' + fr.hdr);
+    ok(fr.ses === '"Peak Pickleball" <newsletter@email.peakpickleball.us>', 'SES is asked for the same From, name and all (it writes FromEmailAddress over the header): ' + fr.ses);
+    ok(fakes().every((x) => x.headers.From === '"Peak Pickleball" <newsletter@email.peakpickleball.us>'), 'every fake send had the named From'); }
   /* ---- clearing stale bounces (16 Dec 2026, Matthew: "clear the staff bounces"): bounces only; an unsubscribe stays ---- */
   { const php = (code) => spawnSync('php', ['-r', "require $argv[1]; " + code, join(OB, 'auto', 'lib.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
     php("oaSupAdd('peak', [], ['bounced.staff@example.com'], 'bounced (Patch export 1 Dec 2026)', 'Patch'); oaSupAdd('peak', [], ['gone.staff@example.com'], 'unsubscribed in Patch', 'Patch');");
