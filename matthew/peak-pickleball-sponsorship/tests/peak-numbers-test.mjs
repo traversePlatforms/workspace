@@ -54,6 +54,7 @@ const deals = {
   dCS: { did: 'dCS', company: 'Countersign Co', at: now - 8 * day, versions: [ver(1, 1200000, 12, 100000)], pays: [{ amount: 50000, how: 'qbo', at: now - 6 * day }] },
   dOUT: { did: 'dOUT', company: 'Out Co', at: now - 5 * day, versions: [ver(1, 300000, 6, 50000)] },
   dEXP: { did: 'dEXP', company: 'Expired Co', at: now - 50 * day, versions: [ver(1, 150000, 3, 50000)] },
+  dHOLD: { did: 'dHOLD', company: 'Hold Co', at: now - 6 * day, versions: [ver(1, 480000, 12, 40000)] },   /* 16 Dec: its agreement on hold (voided link) */
   dDRAFT: { did: 'dDRAFT', company: 'Draft Co', at: now - 2 * day, versions: [ver(1, 240000, 12, 20000)] },
   dOFF: { did: 'dOFF', company: 'Removed Co', at: now - 3 * day, off: { by: 'Matthew Sharpe', at: now }, versions: [ver(1, 999900, 12, 1000)] },
   dTEST: { did: 'dTEST', company: 'matt test', at: now - 3 * day, versions: [ver(1, 888800, 12, 1000)] },
@@ -75,6 +76,7 @@ const cts = {
   c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'tylersomogye@peakpickleball.us' } }),
   c3old: ct('c3old', 'dOUT', 'Out Co', 'void', now - 5 * day, { void: { why: 'sent again' } }),
   c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
+  c6: ct('c6', 'dHOLD', 'Hold Co', 'void', now - 4 * day, { void: { why: 'put on hold' }, hold: { by: 'Matthew Sharpe', at: now - day, why: 'paused by the owners' } }),
   c4: ct('c4', 'dEXP', 'Expired Co', 'sent', now - 45 * day),
   c5: ct('c5', 'dTEST', 'matt test', 'sent', now - day),
   cZ: ct('c00000000z1', 'dZEN', 'Zenith Fixture Vending', 'signed', now - 4 * day, { signed: { typed: 'Akira Fix', at: now - 4 * day, fields: { legal_name: 'Zenith Fixture Vending LLC', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 3 * day } }),
@@ -173,7 +175,7 @@ try {
   { /* 12 Dec (Matthew: "make all the contracts collapsible ... show the lines ... drafted, sent, signed etc ... include deposit taken"): every
        contract folded, its summary the company, stage and the stage line with dates; Deposit taken only where a payment is recorded */
     const cards = b.match(/<details class="card ct[^"]*" id="ct-[^"]+">[\s\S]*?<\/details>/g) || [];
-    ok(cards.length === 7 && !/<details class="card ct[^>]*\sopen/.test(b) && !/<article class="card(?! sign)/.test(b), 'every contract is a folded card (7), none open to start; the To sign cards stay as they are');
+    ok(cards.length === 8 && !/<details class="card ct[^>]*\sopen/.test(b) && !/<article class="card(?! sign)/.test(b), 'every contract is a folded card (8), none open to start; the To sign cards stay as they are');
     const sum = n => { const c = cards.find(x => x.includes(n)) || ''; return (/<summary>([\s\S]*?)<\/summary>/.exec(c) || [])[1] || ''; };
     const d = t => new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric' });
     ok(sum('Countersign Co').includes('data-step="Signed">Signed <time>' + d(now - 4 * day) + '</time>') && /class="todo" data-step="Countersigned">Countersigned<\/li>/.test(sum('Countersign Co')) && sum('Countersign Co').includes('Deposit taken <time>' + d(now - 6 * day)), 'folded: the stage line with dates (signed), what is still to come faded, Deposit taken where a payment is in');
@@ -182,6 +184,11 @@ try {
     ok(/<h2 id="needs">[\s\S]*<h2 id="signed">[\s\S]*<h2 id="out">[\s\S]*<h2 id="live">/.test(b) && b.includes('id="foldall"'), 'the groups in order (Needs Peak, Signed by both sides, Out for signature, Live) and Open all'); }
   ok(b.includes('$20,400</b><span>Signed value') && b.includes('$4,900</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in (an ACH pull counted once), open, out to sign');
   ok(/class="tot hot"><b>3<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 3');
+  { /* 16 Dec 2026 (Matthew: "Mark toms contract on hold anywhere the contract is"): On hold, a group of its own after Live, counted in no total */
+    const hs = (/<h2 id="hold">[\s\S]*$/.exec(b) || [''])[0], hc = (/<details class="card ct hold" id="ct-dHOLD">[\s\S]*?<\/details>/.exec(b) || [''])[0];
+    ok(/<h2 id="live">[\s\S]*<h2 id="hold">On hold <span class="n">1<\/span>/.test(b) && hs.includes('id="ct-dHOLD"') && !/<h2 id="hold">/.test(b.split('<h2 id="live">')[0]), 'On hold: its own group after Live, Hold Co in it and nowhere else');
+    ok(hc.includes('<span class="stage hold">On hold</span>') && hc.includes('paused by the owners') && hc.includes('Nobody (on hold)') && /stage line|class="sline"/.test(hc) && b.includes('.stage.hold{'), 'the On hold bubble, the reason, waiting on nobody');
+    ok(!/Proposal drafted, not sent[\s\S]{0,40}Hold Co|Hold Co[\s\S]{0,400}Proposal drafted/.test(b.split('<h2 id="hold">')[0]), 'not shown as a drafted proposal needing Peak'); }
   /* switch On (contracts-team.json): Tyler gets Open & sign on his; Matthew still none on Tyler's; Bria still nothing */
   mk(path.join(DESK, 'contracts-team.json'), JSON.stringify({ on: true, by: 'Matthew Sharpe', at: now }));
   { const T2 = await get('peakdesk=' + P.tyler), M2 = await get('peakdesk=' + P.matthew), B2 = await get('peakdesk=' + P.bria);

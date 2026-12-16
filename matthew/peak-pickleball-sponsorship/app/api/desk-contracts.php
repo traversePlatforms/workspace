@@ -616,6 +616,7 @@ function ctSend(array $b, string $me, array $o = []): array {
     $x = ctDealFor((string) ($b['did'] ?? '')); if (isset($x['error'])) return $x; [$D, $ver, $R] = $x;
     if ((int) ($b['v'] ?? 0) !== (int) $ver['v']) return ['error' => 'The proposal changed since this was opened (now version ' . $ver['v'] . '). Look at the new one and send that.', 'code' => 409];
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A, null, cfKind($D, $A)); $cu = ctCustom($D);   /* 13 Dec: the new close sends Scott's full agreement */
+    if (ctDealHeld((string) $D['did'], $A)) return ['error' => 'This proposal’s agreement is on hold. Take it off hold on the card first, then send it again.', 'code' => 409];   /* 16 Dec 2026 */
     if ($cu && !empty($o['auto'])) return ['error' => 'This proposal has an agreement of its own: it is sent by hand.', 'code' => 409];
     $why = ($cu ? '' : ctBlock($tpl, $conf)) ?: ctGate($conf, (string) ($o['gateAs'] ?? $me)); if ($why !== '') return ['error' => $why, 'code' => 409];
     $f = ctFieldsIn($b['fields'] ?? []); $to = $f['email'];
@@ -671,6 +672,38 @@ function ctVoid(array $b, string $me): array {
         dlLog(['t' => 'ct-void', 'cid' => $cid, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true];
     });
 }
+/** On hold (16 Dec 2026, Matthew: "Mark toms contract on hold anywhere the contract is", then "On hold, link stays dead"): a label on a contract
+    that is not signed, shown wherever the contract shows (the card, the Proposals page, the Contracts page). Putting it on hold closes its
+    signing link if it was still open (voided, "put on hold"); taking it off hold only takes the label away: the link stays closed, nothing is
+    sent or opened again, and going ahead means Send to sign again (a new link). While a proposal's agreement is on hold no new link goes out
+    (ctSend refuses, so the automatic agreement and Change terms stop too). On the Contracts page it counts as neither open, out to sign,
+    waiting on Peak nor signed value. Kept on the contract (hold, and holdOff for the times it came off) and in the deals log. */
+function ctHeld(array $c): bool { return !empty($c['hold']) && !in_array((string) ($c['state'] ?? ''), ['signed', 'countersign'], true); }
+function ctDealHeld(string $did, ?array $A = null): ?array {
+    $A = $A ?? ctAll(); $n = null; foreach ($A['c'] as $c) if (($c['did'] ?? '') === $did && empty($c['superseded']) && (!$n || (int) $c['at'] >= (int) $n['at'])) $n = $c;   /* the same second: the later one */
+    return $n && ctHeld($n) ? $n : null;
+}
+function ctHold(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $A = ctAll(); $cid = (string) ($b['cid'] ?? ''); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
+        $on = !empty($b['on']); $go = defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : [];
+        if (in_array((string) $c['state'], ['signed', 'countersign'], true)) return ['error' => 'It is signed: it can’t go on hold.', 'code' => 409];
+        if ($on) {
+            if (!empty($c['hold'])) return ['ok' => true, 'dup' => true];
+            $open = ctState($c) === 'sent';
+            if ($open && defined('DESK_VIA') && empty((dlAll()[(string) $c['did']] ?? [])['off'])) return ['error' => 'Its signing link is still open. Matthew puts a live one on hold on the desk (it closes the link).', 'code' => 409];
+            $why = clean($b['why'] ?? '', 200);
+            $A['c'][$cid]['hold'] = ['by' => $me, 'at' => ctNow(), 'why' => $why] + $go;
+            if ((string) $c['state'] === 'sent') { $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => $me, 'at' => ctNow(), 'why' => 'put on hold' . ($why !== '' ? ': ' . $why : '')] + $go; }
+        } else {
+            if (empty($c['hold'])) return ['ok' => true, 'dup' => true];
+            $A['c'][$cid]['holdOff'][] = (array) $c['hold'] + ['off' => $me, 'offAt' => ctNow()] + ($go ? ['offGo' => $go['go']] : []); unset($A['c'][$cid]['hold']);
+        }
+        if (!ctSave($A)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => $on ? 'ct-hold' : 'ct-unhold', 'cid' => $cid, 'did' => (string) $c['did'], 'by' => $me] + ($on && !empty($open) ? ['closed' => 1] : []) + $go);
+        return ['ok' => true, 'hold' => $on, 'closed' => $on && !empty($open)];
+    });
+}
 /** what the page gets for one contract: no tokens, no file names, no browser string */
 function ctCard(array $c): array {
     $o = ['cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'id' => $c['id'], 'company' => $c['company'], 'tv' => $c['tv'], 'by' => $c['by'], 'at' => $c['at'], 'exp' => $c['exp'], 'to' => $c['to'],
@@ -689,6 +722,7 @@ function ctCard(array $c): array {
     if (!empty($c['updated'])) $o['updated'] = array_intersect_key($c['updated'], ['at' => 1, 'by' => 1, 'v' => 1, 'line' => 1, 'why' => 1, 'mail' => 1, 'go' => 1]);
     if (!empty($c['vhist'])) $o['vhist'] = array_map(fn($h) => ['v' => (int) $h['v'], 'replaced' => (int) $h['replaced'], 'views' => count(array_filter((array) $h['views'], fn($x) => empty($x['bot']) && empty($x['ours']))), 'line' => (string) ($h['line'] ?? '')], (array) $c['vhist']);
     if (!empty($c['superseded'])) $o['superseded'] = $c['superseded'];
+    if (ctHeld($c)) $o['hold'] = array_intersect_key((array) $c['hold'], ['by' => 1, 'at' => 1, 'why' => 1]);   /* 16 Dec 2026: On hold */
     return $o;
 }
 function ctLastSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (empty($v['bot']) && empty($v['ours'])) $t = max($t, (int) $v['at']); return $t; }
@@ -705,7 +739,7 @@ function ctViewsOurs(array $b, string $me): array {
         dlLog(['t' => 'ct-views-ours', 'cid' => $cid, 'n' => $n, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true, 'n' => $n];
     });
 }
-function ctOut(): array { $o = []; foreach (ctAll()['c'] as $c) $o[] = ctCard($c); usort($o, fn($a, $b) => $b['at'] <=> $a['at']); return $o; }
+function ctOut(): array { $o = []; foreach (ctAll()['c'] as $c) $o[] = ctCard($c); $o = array_reverse($o); usort($o, fn($a, $b) => $b['at'] <=> $a['at']); return $o; }   /* 16 Dec: sent the same second, the later one first */
 function ctConfOut(bool $admin, string $me = ''): array {
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
     $full = ctTpl($A, null, 'full'); $sf = cfSf($A);
@@ -1132,7 +1166,7 @@ function ctStream(string $path, string $base): void {
 }
 
 /* ---- the actions (desk.php handleIn sends ct* here; the role checks are here) ---- */
-const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost', 'ctdealpost'];
+const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'cthold', 'ctpost', 'ctdealpost'];   /* cthold: 16 Dec 2026, whoever may void a link */
 const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt', 'ctretpl', 'ctviewsours'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true) && !prMakes($ME, $ROLE)) fail('Contracts are for the sellers and admins.', 403);   /* 8 Dec: and whoever may make proposals */
@@ -1148,10 +1182,10 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
         if ($D0 && !prAll($ME, $ROLE) && !prMakes($ME, $ROLE)) fail(PR_VIEW_ONLY, 403); }   /* 8 Dec .3 later: view only, even one they made before */
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
-        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours', 'ctvoid'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours', 'ctvoid', 'cthold'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     }
     $x = match ($action) {
-        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctviewsours' => ctViewsOurs($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
+        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'cthold' => ctHold($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctviewsours' => ctViewsOurs($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
         'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body), 'ctadopt' => ctAdoptAsk($ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));

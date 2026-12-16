@@ -127,6 +127,7 @@ h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
 .stage.them{color:var(--acc);border-color:var(--acc)}
 .stage.live{color:var(--good);border-color:var(--good)}
 .stage.ach{color:var(--warn);border-color:var(--warn)}
+.stage.hold{color:#b4bcff;background:#2a2f4a;border-color:#2a2f4a}:root[data-theme="light"] .stage.hold{color:#36407f;background:#e8eafb;border-color:#e8eafb}.card.hold{border-left:4px solid #6b74c9}
 .pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .what{margin:6px 0 0;font-size:14.5px}
 .what .val{font-weight:700}
@@ -235,10 +236,11 @@ foreach ($deals as $D) {
     if (!is_array($D) || !empty($D['off']) || empty($D['versions']) || !is_array($D['versions'])) continue;
     $did = (string) ($D['did'] ?? '');
     /* its agreements: the newest one that is not voided or replaced */
-    $c = null; $legal = '';
+    $c = null; $legal = ''; $hc = null;
     foreach ($cts as $x) {
         if (!is_array($x) || (string) ($x['did'] ?? '') !== $did) continue;
         $legal = $legal ?: (string) ($x['signed']['fields']['legal_name'] ?? '');
+        if (empty($x['superseded']) && ($hc === null || (int) ($x['at'] ?? 0) >= (int) ($hc['at'] ?? 0))) $hc = $x;   /* 16 Dec: the newest one, voided or not, for On hold */
         if (in_array((string) ($x['state'] ?? ''), ['void'], true) || !empty($x['superseded'])) continue;
         if ($c === null || (int) $x['at'] > (int) $c['at']) $c = $x;
     }
@@ -286,7 +288,14 @@ foreach ($deals as $D) {
     /* 11 Dec (Matthew: "add that we are also waiting on ach auto pay if they havent connected it yet"): signed both sides, paying over time, bank not connected */
     $auto = is_array($D['ach'] ?? null) && !empty($D['ach']['on']) && empty($D['ach']['stop']);
     $achWait = $peakSigned && $plan !== 'full' && !$auto;
-    if ($cu && $peakSigned) {
+    /* 16 Dec 2026 (Matthew: "Mark toms contract on hold anywhere the contract is", "On hold, link stays dead"): the newest agreement is on hold
+       (desk-contracts.php ctHold) and nothing is signed: its own group, not open, not out to sign, not waiting on Peak, not signed value */
+    $held = is_array($hc) && !empty($hc['hold']) && !in_array((string) ($hc['state'] ?? ''), ['signed', 'countersign'], true) && empty($D['signed']);
+    if ($held) {
+        $hw = trim((string) ($hc['hold']['why'] ?? ''));
+        $label = 'On hold'; $kind = 'hold'; $waiting = 'Nobody (on hold)'; $achWait = false; $st = 'hold';
+        $next = 'On hold since ' . pnDay((int) ($hc['hold']['at'] ?? 0)) . ($hw !== '' ? ': ' . $hw : '') . '. The signing link stays closed; to go ahead, take it off hold on the desk and send the agreement again.';
+    } elseif ($cu && $peakSigned) {
         $A = is_array($D['ach'] ?? null) ? $D['ach'] : []; $achOn = !empty($A['on']) && empty($A['stop']); $stopped = !empty($A['stop']);
         $fee = trim((string) ($cu['fee'] ?? 'fee')) . (trim((string) ($cu['feeRef'] ?? '')) !== '' ? ' (' . trim((string) $cu['feeRef']) . ')' : '');
         $st0 = (string) ($D['opStart']['day'] ?? ''); $seriesOk = !empty($A['series']); $parts = []; $waiting = 'Nobody (autopay)'; $achWait = false;
@@ -327,7 +336,7 @@ foreach ($deals as $D) {
         elseif ($a === 'no') { $label = 'Price declined'; $waiting = 'Peak (the seller)'; $peak = true; $next = 'Change the proposal, then send it to sign.'; }
         else { $label = 'Proposal drafted, not sent'; $waiting = 'Peak (the seller)'; $peak = true; $next = 'Take the deposit and send the agreement to sign.'; }
     }
-    if ($peak) $kind = 'peak';
+    if ($peak && !$held) $kind = 'peak';
 
     $term = $plan === 'full' ? 'paid in full' : ($each ? pnUsd($each) . ($plan === 'quarterly' ? ' a quarter' : ' a month') : '');
     $what = 'Sponsorship' . ($months ? ', ' . $months . ' months' : '') . (!empty($v['start']) ? ' from ' . pnDayS((string) $v['start']) : '');
@@ -340,7 +349,7 @@ foreach ($deals as $D) {
         'value' => $total ? pnUsd($total) . ($term ? ' (' . $term . ')' : '') : '', 'cents' => $total,
         'stage' => $st, 'label' => $label, 'kind' => $kind, 'waiting' => $waiting, 'last' => $last, 'lastWhat' => $lastWhat, 'next' => $next,
         'steps' => $steps, 'peak' => $peak, 'paid' => $paid, 'money' => $depLine, 'live' => $kind === 'live', 'signedBoth' => $peakSigned, 'ach' => $achWait,
-        'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '', 'did' => $did,
+        'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '', 'did' => $did, 'hold' => $held,
         /* 12 Dec: the dates of each step for the stage line on the folded card; Deposit taken only once a payment is recorded */
         'dates' => ['Drafted' => min(array_filter([(int) ($D['at'] ?? 0), (int) ($vs[0]['at'] ?? 0)]) ?: [0]), 'Sent' => $c ? (int) ($c['at'] ?? 0) : 0, 'Signed' => $sAt, 'Countersigned' => $kAt, 'Deposit taken' => $paid > 0 ? ($paidAt ?: $lastPay) : 0],
         /* 11 Dec: the signed PDF (a link to the desk's ccpdf by contract id, never the file name) and who signed for Peak */
@@ -391,12 +400,15 @@ foreach (is_array($extra) ? $extra : [] as $x) {
    finishing: the first payment or the bank for autopay); then Out for signature (waiting on them to sign); then Live with nothing waiting.
    Inside a group the furthest along first, then the oldest first (Live: the newest first). */
 $byStage = fn($a, $b) => [$b['steps'], $a['last']] <=> [$a['steps'], $b['last']];
+$held = array_values(array_filter($rows, fn($r) => !empty($r['hold'])));   /* 16 Dec: On hold, a group of its own, counted nowhere else */
+$rows = array_values(array_filter($rows, fn($r) => empty($r['hold'])));
 $needs = array_values(array_filter($rows, fn($r) => $r['peak']));
 $signedG = array_values(array_filter($rows, fn($r) => !$r['peak'] && $r['signedBoth'] && (!$r['live'] || !empty($r['ach']))));
 $them = array_values(array_filter($rows, fn($r) => !$r['peak'] && !$r['signedBoth'] && !$r['live']));
 $live = array_values(array_filter($rows, fn($r) => !$r['peak'] && $r['live'] && empty($r['ach'])));
 usort($needs, $byStage); usort($signedG, $byStage); usort($them, $byStage);
 usort($live, fn($a, $b) => $b['last'] <=> $a['last']);
+usort($held, fn($a, $b) => $b['last'] <=> $a['last']);
 /* 12 Dec 2026 (Matthew: "lets have a folder section in contract that have complete contracts, do [not] add the not yet signed just completely
    contract that have the company name and when you click it it opens the pdf up"): only agreements final on both sides (state signed, the signed
    PDF on file), from the rows above, so removed, voided, replaced and test ones are already out; never one still out or waiting on Peak. The
@@ -406,7 +418,7 @@ foreach ($completed as &$r) $r['final'] = max((int) ($r['dates']['Signed'] ?? 0)
 usort($completed, fn($a, $b) => $b['final'] <=> $a['final']);
 
 $signedVal = array_sum(array_map(fn($r) => $r['signedBoth'] ? $r['cents'] : 0, $rows));
-$moneyIn = array_sum(array_column($rows, 'paid'));
+$moneyIn = array_sum(array_column($rows, 'paid')) + array_sum(array_column($held, 'paid'));   /* 16 Dec: money that came in on a deal now on hold still came in */
 $open = count($needs) + count($them) + count(array_filter($signedG, fn($r) => !$r['live']));
 $outVal = array_sum(array_map(fn($r) => $r['out'] && !$r['signedBoth'] ? $r['cents'] : 0, $rows));
 
@@ -421,8 +433,8 @@ function pnLine(array $r): string {
     return '<ol class="sline" aria-label="Where it is">' . $o . '</ol>';
 }
 function pnCard(array $r, bool $mayPdf = false): void {
-    $cls = $r['kind'] === 'peak' ? 'peak' : ($r['kind'] === 'live' ? 'live' : 'them'); ?>
-<details class="card ct<?= $r['peak'] ? ' peak' : '' ?>" id="ct-<?= h($r['did']) ?>">
+    $cls = !empty($r['hold']) ? 'hold' : ($r['kind'] === 'peak' ? 'peak' : ($r['kind'] === 'live' ? 'live' : 'them')); ?>
+<details class="card ct<?= !empty($r['hold']) ? ' hold' : ($r['peak'] ? ' peak' : '') ?>" id="ct-<?= h($r['did']) ?>">
   <summary><div class="hd"><div class="co"><?= h($r['company']) ?><?php if ($r['legal'] !== ''): ?><small><?= h($r['legal']) ?></small><?php endif; ?></div><span class="pills"><span class="stage <?= $cls ?>"><?= h($r['label']) ?></span><?php if (!empty($r['ach'])): ?><span class="stage ach">Waiting on ACH autopay</span><?php endif; ?></span><span class="chev" aria-hidden="true"></span></div>
   <?= pnLine($r) ?></summary>
   <p class="what"><?= h($r['what']) ?><?php if ($r['value'] !== ''): ?> · <span class="val"><?= h($r['value']) ?></span><?php endif; ?></p>
@@ -486,6 +498,9 @@ foreach ($toSign as $x): ?>
 <?php if ($them) foreach ($them as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing out with anyone.</p>'; ?>
 <h2 id="live">Live <span class="n"><?= count($live) ?></span></h2>
 <?php if ($live) foreach ($live as $r) pnCard($r, $mayPdf); else echo '<p class="empty">No live contracts yet.</p>'; ?>
+<?php if ($held): /* 16 Dec 2026 */ ?><h2 id="hold">On hold <span class="n"><?= count($held) ?></span></h2>
+<p class="soft small sub">Paused. Their signing links stay closed, and they count in none of the totals above.</p>
+<?php foreach ($held as $r) pnCard($r, $mayPdf); endif; ?>
 <p class="foot">Money in counts payments recorded in the desk and autopay that went through. Signed value is each signed agreement’s full term. Test and removed proposals are left out. Nothing on this page can change anything.</p>
 </main>
 <script>/* 11 Dec: Open & sign asks the desk (ccopen) for this one contract's countersign link; the desk gives it to the countersigner's own sign-in only */

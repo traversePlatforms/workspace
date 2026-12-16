@@ -184,6 +184,7 @@ function acSteps(array $D, array $R, string $did, int $gap, string $kind, string
     }
     /* the agreement: a minute or more after the welcome, never before it */
     if (ctNow() - (int) ($w['at'] ?? 0) < $gap) return 'wait';
+    if (function_exists('ctDealHeld') && ctDealHeld($did)) return acStop($D, 'its agreement is on hold', 'agree');   /* 16 Dec 2026: On hold sends nothing */
     foreach (ctAll()['c'] as $c) if (($c['did'] ?? '') === $did && in_array(ctState($c), ['sent', 'countersign', 'signed'], true)) return acStop($D, 'a contract for this proposal is already ' . (ctState($c) === 'sent' ? 'out to sign' : 'signed'), 'agree');
     if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) return acStop($D, 'the signer’s email is missing or not valid (save it on the proposal: Agreement details)', 'agree');
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A, null, $kind); $v = dlLast($D);

@@ -2759,6 +2759,20 @@ try {
     html = await (await fetch(link3c)).text(); ok(/This link has expired/.test(html) && !/<canvas/.test(html) && (await b('data')).sponsor.contracts.find((c) => c.cid === cid3c).state === 'expired', 'an expired link says so, and the desk shows Link expired');
     r = await b('ctsend', { did: did3, v: 2, fields: P.fields }); const cid3d = r.cid; ok((await b('ctvoid', { cid: cid3d })).ok && (await b('data')).sponsor.contracts.find((c) => c.cid === cid3d).state === 'void', 'Void the link');
     ok((await b('ctvoid', { cid: cid1 }))._status === 409, 'a signed one can’t be voided');
+    { /* 16 Dec 2026 (Matthew: "Mark toms contract on hold anywhere the contract is", "On hold, link stays dead"): On hold and back off it */
+      const CT = (cid) => JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid], cd = async (cid) => (await b('data')).sponsor.contracts.find((c) => c.cid === cid);
+      let z = await b('cthold', { cid: cid3d, on: true, why: 'paused by the owners' }); let cc = await cd(cid3d);
+      ok(z.ok && !z.closed && cc.state === 'void' && cc.hold && cc.hold.why === 'paused by the owners' && cc.hold.by && CT(cid3d).hold.at > 0, 'a voided one goes on hold: the label on the card, still voided');
+      ok((await b('cthold', { cid: cid3d, on: true })).dup === true, 'on hold twice: nothing new');
+      z = await b('ctsend', { did: did3, v: 2, fields: P.fields }); ok(z._status === 409 && /on hold/.test(z.error || ''), 'while it is on hold no new link goes out (Send to sign refused)');
+      ok((await b('cthold', { cid: cid1, on: true }))._status === 409, 'a signed one can’t go on hold');
+      z = await b('cthold', { cid: cid3d, on: false }); cc = await cd(cid3d);
+      ok(z.ok && !cc.hold && cc.state === 'void' && CT(cid3d).holdOff.length === 1 && CT(cid3d).holdOff[0].why === 'paused by the owners', 'off hold: the label goes, the link stays voided, the hold kept in holdOff');
+      r = await b('ctsend', { did: did3, v: 2, fields: P.fields }); const cid3e = r.cid, link3e = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+      z = await b('cthold', { cid: cid3e, on: true }); cc = await cd(cid3e);
+      ok(r.ok && z.ok && z.closed && cc.state === 'void' && cc.hold && /put on hold/.test(cc.void.why), 'an open link put on hold closes at once (voided: put on hold)');
+      html = await (await fetch(link3e)).text(); ok(/withdrawn or replaced/.test(html) && !/<canvas/.test(html), 'its link: nothing to sign');
+      ok((await b('cthold', { cid: cid3e, on: false })).ok && (await cd(cid3e)).state === 'void' && /withdrawn or replaced/.test(await (await fetch(link3e)).text()), 'off hold again: the link stays dead'); }
     /* Peak countersigns (off by default; Brandon decides): the link goes to Brandon */
     ok((await a('ctset', { countersign: true })).ok, 'an admin turns Peak countersigns on');
     const did4 = await mk(C4); P = await b('ctprep', { did: did4 }); r = await b('ctsend', { did: did4, v: 1, fields: { ...P.fields, address: '9 Elm', billing_email: 'ap4@example.com', phone: '7195550104' } }); const cid4 = r.cid;
@@ -6760,6 +6774,7 @@ try {
     ok(GM.sent.length === g0 + 1 && await jsUntil(`!document.querySelector('.sheet.ctsend')`), 'one tap of Send (a double tap too) sends exactly one email');
     const M = mimeParts(GM.sent[GM.sent.length - 1]), LNK = (M.text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
     ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline');return !!l&&l.dataset.ct==='sent'&&/Sent to sign to dana\\./.test(l.textContent)&&/not opened yet/.test(l.textContent)&&!!l.querySelector('[data-act="ctvoid"]')})()`), 'the proposal: Sent to sign to …, not opened yet, works until …, Void the link');
+    ok(await js(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline');return !!l.querySelector('[data-act="cthold"]')&&!l.querySelector('.tag.onhold')&&!l.dataset.hold})()`), 'an open link: Put on hold is there (16 Dec), no On hold bubble yet');
     /* the email as it lands */
     await send('Page.navigate', { url: 'data:text/html;base64,' + Buffer.from('<meta charset="utf-8"><div style="font:13px Arial;color:#555;padding:12px 16px;border-bottom:1px solid #ddd">From: Peak Partnerships &lt;partnerships@peakpickleball.us&gt;<br>To: ' + M.to.replace(/</g, '&lt;') + '<br>Subject: ' + M.subject + '</div><div style="padding:12px 16px">' + M.html.replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, '') + '</div>').toString('base64') }); await sleep(600);
     await shotC('email-to-sign.png');

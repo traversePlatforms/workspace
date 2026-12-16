@@ -233,6 +233,12 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   contract and the email previewed; ONE tap of Send = one desk email (dmSend: Peak Partnerships, the seller's signature and reply address,
   Don't contact and the do-not-email list, no opt-out line, as tour confirmations) with a signed link. Links last 30 days (a setting), can be
   voided, and are voided by sending again or by a new version of the proposal.
+- **On hold** (16 Dec 2026, `cthold`, whoever may void a link): Put on hold / Take off hold on the proposal's contract line, for any agreement
+  not signed. On hold closes an open link at once (voided: put on hold); off hold only removes the label, the link stays closed and going ahead
+  is Send to sign again. While the newest agreement is on hold Send to sign, Change terms and the automatic agreement refuse. The "On hold"
+  bubble shows on the card's contract line, the Proposals page (its own step, last) and the Contracts page (its own group after Live, counted
+  in no total except Money in). Kept on the contract (`hold`; `holdOff` when taken off) and in the deals log. Through `php desk.php as`
+  only as Matthew with his words (`--go`), and never on a link that is still open.
 - **The signing page**: the contract, the company's details to confirm (legal name, billing address, signer and title, billing email, phone,
   an optional logo: png/svg/pdf up to 5 MB, kept 0600), a typed name, a drawn signature, I agree. Kept: name, title, time, IP and device.
   The contract is filled again with what they entered; the signed PDF is made in plain PHP (`ctPdf`, `ctPngDecode`: no tools needed on the
