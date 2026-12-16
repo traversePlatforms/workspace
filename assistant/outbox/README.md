@@ -150,6 +150,10 @@ who=consent, Matthew 2 Dec: newsletters are promotional), less unsubscribes, the
   (`OA_PNL_GAP`). Bounces and complaints: configuration set `traverse-outbox` -> SNS -> `ses-events.php` -> Peak's suppression list
   (checked 16 Dec with the mailbox simulator: bounce and complaint both landed). `php cli.php sescheck peak <x@simulator.amazonses.com>`
   sends one built newsletter to Amazon's mailbox simulator only (refuses any other address).
+  Test copies (Matthew 16 Dec: "Send test emails to me so i can see how it looks"): `php cli.php nltest peak <post> <address>...` sends the
+  exact email with "[TEST] " on the subject, only to the workspace's `sending.testTo` allowlist (Matthew's two addresses). Its unsubscribe
+  link is a test token (person id `test-...`) that u.php answers without changing anything; nothing tracked; the issue, queue and approval
+  are never touched.
 - **Always include (16 Dec 2026).** Matthew: "yes add the staff and the 5 people. They should always recieve a newsletter". The list is
   data, `ws/peak/always-include.json` (`people`: email, name, why, by, at): the @peakpickleball.us staff (not test or shared mailboxes) and
   five named people. Added to the consent audience, deduped by id and address; the suppression list and CourtReserve's unsubscribe still

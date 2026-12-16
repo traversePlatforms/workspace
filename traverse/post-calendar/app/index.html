@@ -398,7 +398,7 @@ main{padding-bottom:96px}
       + (c.li ? ' &middot; LinkedIn: ' + (c.li.state === 'ok' ? esc(c.li.org_name) : c.li.state === 'reconnect' ? 'needs reconnecting' : c.li.state === 'pick' ? 'pick the Page' : 'not connected') : '');
     var h = (home() ? '' : '<button class="backlink" id="toall">&#8249; All clients</button>') + '<section class="band"><h1><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + (c.archived ? ' <span class="pill">archived</span>' : '') + '</h1><div class="where">' + where + '</div>'
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
-      + (c.ads && window.PCAds ? '<div class="acts"><button class="btn small ghost" id="adsbtn">Ads</button>' + (writer() && !c.archived && !VA ? '<button class="btn small ghost" id="newad">+ New ad</button>' : '') + '</div>' : '')   /* 14 Dec 2026: ads, Peak only (ads.js) */
+      + ((c.ads && window.PCAds) || (c.nl && c.nl.tab) ? '<div class="acts">' + (c.nl && c.nl.tab ? '<button class="btn small" id="nltab">Newsletter</button>' : '') + (c.ads && window.PCAds ? '<button class="btn small ghost" id="adsbtn">Ads</button>' + (writer() && !c.archived && !VA ? '<button class="btn small ghost" id="newad">+ New ad</button>' : '') : '') + '</div>' : '')   /* 16 Dec 2026: the Newsletter tab, Peak only */   /* 14 Dec 2026: ads, Peak only (ads.js) */
       + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button><button class="btn small ghost" id="newnl">+ New newsletter</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + (writer() ? '<button class="btn small ghost" id="skipday">Skip a day</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [], rdy = [];
     D.posts.forEach(function (p) {
@@ -467,6 +467,11 @@ main{padding-bottom:96px}
     if ($('toall')) $('toall').onclick = function () { showClient(''); };
     if ($('days')) $('days').onclick = function () { daysForm(c); };
     if ($('adsbtn')) $('adsbtn').onclick = function () { PCAds.openList(adCtx()); };
+    if ($('nltab')) $('nltab').onclick = function () {   /* the next newsletter in line; a writer gets the next 2-week slot made when there is none */
+      var cl = D.client; (writer() && !viewer() && !VA ? api('nlnext', { client: cl }) : api('nlnext', null, '&client=' + encodeURIComponent(cl))).then(function (j) {
+        if (!j.id) { toast('No newsletter coming up yet.'); return; } return (j.made ? load(cl) : Promise.resolve()).then(function () { openPost(j.id); });
+      }).catch(function (e) { toast(e.message); });
+    };
     if ($('newad')) $('newad').onclick = function () { PCAds.newAd(adCtx()); };
     if ($('newp')) $('newp').onclick = function () { newPost('single'); };
     if ($('news')) $('news').onclick = function () { newPost('photoset'); };
@@ -579,6 +584,12 @@ main{padding-bottom:96px}
   function drawNl() {
     var c = cur(), p = W, nl = p.nl || {}, st = statusOf(P), ed = canEdit(P), dis = ed ? '' : ' disabled', admin = approver(), mine = !!(D.me && D.me.nlApprove), conn = !!(c.nl && c.nl.connected);
     var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; Newsletter</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
+    if (c.nl && c.nl.tab) {   /* the Newsletter tab (16 Dec 2026): upcoming and sent, small */
+      var nls = D.posts.filter(function (q) { return isNl(q) && q.client === c.id && q.status !== 'removed'; }), up2 = nls.filter(function (q) { return ['draft', 'changes', 'approved', 'publishing'].indexOf(q.status) >= 0 && (q.at || q.sendNow || (q.nl && (q.nl.subject || q.nl.body))); }), sent2 = nls.filter(function (q) { return q.status === 'published'; });
+      up2.sort(function (a, b) { var ka = a.sendNow && !a.at ? 0 : a.at || 9e12, kb = b.sendNow && !b.at ? 0 : b.at || 9e12; return ka - kb; }); sent2.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      var li = function (q) { return '<li' + (q.id === P.id ? ' style="font-weight:700"' : '') + '><a href="#" data-nlgo="' + esc(q.id) + '">' + esc((q.nl && q.nl.subject) || '(no subject yet)') + '</a> <small>' + esc(q.sendNow && !q.at ? 'sends when approved' : q.at ? when(q.at) : 'no date') + ' &middot; ' + esc(D.statuses[statusOf(q)] || q.status) + '</small></li>'; };
+      h += '<div class="box nltabs"><h3>Newsletters</h3><b style="font-size:13px">Coming up</b><ul class="log">' + (up2.length ? up2.slice(0, 6).map(li).join('') : '<li class="empty">None yet</li>') + '</ul>' + (sent2.length ? '<b style="font-size:13px">Sent</b><ul class="log">' + sent2.slice(0, 6).map(li).join('') + '</ul>' : '') + '</div>';
+    }
     if (!conn) h += '<div class="bad"><b>No newsletter sender connected</b> for ' + esc(c.name) + '. A newsletter can be written here but not approved or sent.</div>';
     if (P.notice && P.notice.text) h += '<div class="req" id="notice"><p>' + esc(P.notice.text) + '</p><small>' + esc(when(P.notice.at)) + '</small></div>';
     var orq = P.openRequest;
@@ -741,6 +752,7 @@ main{padding-bottom:96px}
   function wire() {
     var s = $('sheet');
     $('back').onclick = closeSheet;
+    s.querySelectorAll('[data-nlgo]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var id = a.getAttribute('data-nlgo'); if (id === P.id) return; if (dirty && !confirm('Leave without saving your changes?')) return; dirty = false; openPost(id); }; });   /* the Newsletter tab's list */
     toolsWire();   /* Keep on its date, Skip this day, Remove (2026-12-12) */
     s.querySelectorAll('input,textarea').forEach(function (el) { if (el.id === 'rq' || el.id === 'pkeep' || el.type === 'file') return; el.addEventListener('input', function () { readFields(); igCount(); mark(); }); });
     s.querySelectorAll('[data-type]').forEach(function (b) { b.onclick = function () { readFields(); W.type = b.getAttribute('data-type'); if (W.type === 'single' && W.images.length > 1) W.images = W.images.slice(0, 1); dirty = true; drawPost(); }; });

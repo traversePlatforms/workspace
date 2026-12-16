@@ -14,6 +14,8 @@ $page = function (string $title, string $body) use ($W): never {
     exit;
 };
 if (!$W) { http_response_code(404); $page('This link has expired', '<p>We could not read this unsubscribe link. Reply to the email and ask to be taken off the list, and we will do it by hand.</p>'); }
+/* a test email's link (16 Dec 2026, posts-nl.php oaPnlTest): answered, nothing changed */
+if (str_starts_with((string) $x[1], 'test-')) $page('This was a test email', '<p>This unsubscribe link came in a test copy, so nothing was changed. The real newsletter has its own link.</p>');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $mark = ['why' => 'unsubscribed (link)', 'src' => 'unsubscribe link', 'at' => obNow()];
     $new = oaSupEdit((string) $W['id'], function (array &$S) use ($x, $mark): int {

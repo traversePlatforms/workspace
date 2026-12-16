@@ -149,9 +149,12 @@ if ($cmd === 'role') {
 }
 /* 16 Dec 2026: Peak's newsletters from Posts. `sescheck <ws> <x@simulator.amazonses.com>`: the real SES path, to Amazon's mailbox simulator only.
    `nlswitch <ws> on "who, when, his words" | off | status`: the newsletter switch only (the automations' switch and Live are untouched). */
-if ($cmd === 'sescheck' || $cmd === 'nlswitch') {
+if ($cmd === 'sescheck' || $cmd === 'nlswitch' || $cmd === 'nltest') {
     require_once __DIR__ . '/posts-nl.php';
     $W = oaWs((string) ($argv[2] ?? '')); if (!$W) { fwrite(STDERR, "no such workspace\n"); exit(2); }
+    /* `nltest <ws> <post> <address>...`: a [TEST] copy of a Posts newsletter to the workspace's test allowlist only (oaPnlTest) */
+    if ($cmd === 'nltest') { $R = oaPnlTest($W, (string) ($argv[3] ?? ''), array_slice($argv, 4)); $bad = 0;
+        foreach ($R as $r) { echo $r['to'], ': ', $r['ok'] ? 'accepted by Amazon SES, MessageId ' . $r['id'] : 'NOT sent: ' . $r['error'], "\n"; if (!$r['ok']) $bad++; } exit($bad ? 1 : 0); }
     if ($cmd === 'sescheck') { $r = oaPnlSimCheck($W, (string) ($argv[3] ?? '')); echo !empty($r['ok']) ? 'accepted by Amazon SES (message id kept by Amazon), ' . $r['bytes'] . ' bytes, headers: ' . implode(', ', $r['headers']) : 'refused: ' . $r['error'], "\n"; exit(!empty($r['ok']) ? 0 : 1); }
     $op = (string) ($argv[3] ?? 'status'); $S = $W['sending'];
     if ($op === 'status') { echo 'newsletter sending: ', !empty($S['nlOn']) ? 'ON' : 'off', (string) ($S['nlOnBy'] ?? '') !== '' ? ' (' . $S['nlOnBy'] . ')' : '', '; automations sending: ', !empty($S['on']) ? 'ON' : 'off', '; code switch: ', OA_SENDING_IN_BUILD ? 'on' : 'off', "\n"; exit(0); }

@@ -273,6 +273,21 @@ if ($action === 'nlimages') {
     $S = pcState(); $L = array_reverse(pcNlLib());
     out(['ok' => true, 'images' => array_map(fn($im) => array_intersect_key($im, array_flip(['id', 'url', 'name', 'aka', 'w', 'h', 'bytes', 'by', 'at'])) + ['uses' => pcNlLibUses($S, $im)], $L)]);
 }
+/* the Newsletter tab (16 Dec 2026): the next newsletter in line (pcNlNextId). GET: anyone who sees the client; POST (a writer): when there is
+   none, the next every-2-weeks slot is made (nl-cadence.json), so the tab always opens one to build out */
+if ($action === 'nlnext') {
+    $cid = (string) ($_GET['client'] ?? ($body['client'] ?? '')); if ($cid === '' || ($SCOPE !== null && !in_array($cid, $SCOPE, true)) || !pcMine($cid)) fail('No such client.', 404);
+    if (!(pcNlSender($cid)['tab'] ?? false)) fail('No Newsletter tab here.', 404);
+    $id = pcNlNextId(pcState(), $cid); $made = false;
+    if ($id === null && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        needWriter(); $C = pcNlCadenceCfg()[$cid] ?? null;
+        if ($C && $C['on']) $id = pcMutate(function (array &$S) use ($cid, $C, $ME, &$made) {
+            $x = pcNlNextId($S, $cid); if ($x !== null) return $x; $now = pcNow(); $last = pcNlLatest($S, $cid);
+            $at = pcNlGrid($C, max($now, $last), 1)[0] ?? null; if (!$at) return null; $made = true; return pcNlMakeSlot($S, $cid, $C, $at, $now, $ME);
+        });
+    }
+    out(['ok' => true, 'id' => $id, 'made' => $made]);
+}
 /* From Drive (16 Dec 2026): Peak's Drive pictures, as the cloud computer's read-only copy has them (newsletter.php). Matthew and Cammie only
    (the newsletter approvers, never view-as or a handoff look). nldrive lists a folder; nldrivethumb sends one thumbnail. */
 if ($action === 'nldrive' || $action === 'nldrivethumb') {

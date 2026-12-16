@@ -24,7 +24,7 @@ function pcNlSender(string $client): ?array {
     $s = PC_INSTANCES[$client]['newsletter'] ?? null; if (!is_array($s) || (string) ($s['api'] ?? '') === '') return null;
     $api = PC_SITE . '/' . ltrim((string) $s['api'], '/');
     return is_file($api) ? ['api' => $api, 'label' => (string) ($s['label'] ?? 'newsletter sender'), 'html' => !empty($s['html']),
-        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? ''), 'drive' => (string) ($s['drive'] ?? '')] : null;
+        'approvers' => array_values(array_map('strval', (array) ($s['approvers'] ?? []))), 'list' => (string) ($s['list'] ?? ''), 'drive' => (string) ($s['drive'] ?? ''), 'tab' => !empty($s['tab'])] : null;
 }
 /** may this sender take pasted HTML (16 Dec 2026: Peak's does; Sixfold's field app does not, so its calendar never offers it) */
 function pcNlHtmlOk(string $client): bool { return !empty(pcNlSender($client)['html']); }
@@ -82,7 +82,7 @@ function pcNlProblems(array $S, array $p): array {
     return $why;
 }
 /** the sender as the page shows it for a client (connected or not; nothing secret) */
-function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers'], 'drive' => pcNlDriveDir($client) !== null] : ['connected' => false]; }
+function pcNlView(string $client): array { $s = pcNlSender($client); return $s ? ['connected' => true, 'label' => $s['label'], 'html' => $s['html'], 'list' => $s['list'], 'approvers' => $s['approvers'], 'drive' => pcNlDriveDir($client) !== null, 'tab' => $s['tab']] : ['connected' => false]; }
 const PC_NL_HTML_MAX = 100000;   /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
 
 /* ---- the newsletter image library (16 Dec 2026, Matthew: "She also said she has to host her images on a hosting site typically. Is there a way
@@ -243,12 +243,7 @@ function pcNlCadence(int $now, ?callable $say = null): void {
             $last = pcNlLatest($S, $cid);
             if ($last <= $now) {
                 $at = pcNlGrid($c, $now, 1)[0] ?? null;
-                if ($at) {
-                    $p = pcNewPost($cid, ['type' => 'newsletter', 'targets' => ['email'], 'at' => $at, 'nl' => ['subject' => '', 'pre' => '', 'body' => '', 'list' => 'everyone', 'mode' => 'html'],
-                        'slot' => ['every' => $c['every'], 'made' => $now]], 'Posts (every ' . $c['every'] . ' days)');
-                    pcLog($p, 'Posts', 'Newsletter slot made as a draft for ' . pcWall($at) . ' (a newsletter every ' . $c['every'] . ' days). Paste its HTML, preview and approve; it is not sent until approved.');
-                    $S['posts'][$p['id']] = $p; if ($say) $say('newsletter slot ' . $p['id'] . ' ' . $cid . ' for ' . pcWall($at));
-                }
+                if ($at) { $id = pcNlMakeSlot($S, $cid, $c, $at, $now, 'Posts'); if ($say) $say('newsletter slot ' . $id . ' ' . $cid . ' for ' . pcWall($at)); }
             }
             foreach ($S['posts'] as $id => &$p) {
                 if ($p['client'] !== $cid || !pcIsNl($p) || empty($p['slot']) || empty($p['at'])) continue;
@@ -295,3 +290,24 @@ function pcNlDriveList(string $dir, string $path): array {
     return ['at' => $I['at'], 'path' => $path, 'folders' => array_map(fn($k, $n) => ['name' => (string) $k, 'n' => $n], array_keys($sub), $sub), 'files' => array_map(fn($x) => array_diff_key($x, ['ext' => 1]), $files)];
 }
 function pcNlDriveFind(string $dir, string $id): ?array { foreach (pcNlDriveIndex($dir)['photos'] as $x) if ($x['id'] === $id) return $x; return null; }
+/** an empty Paste HTML newsletter draft on a slot date (the every-2-weeks pass, or the Newsletter tab when there is none). Returns its id. */
+function pcNlMakeSlot(array &$S, string $cid, array $c, int $at, int $now, string $by): string {
+    $p = pcNewPost($cid, ['type' => 'newsletter', 'targets' => ['email'], 'at' => $at, 'nl' => ['subject' => '', 'pre' => '', 'body' => '', 'list' => 'everyone', 'mode' => 'html'],
+        'slot' => ['every' => $c['every'], 'made' => $now]], $by === 'Posts' ? 'Posts (every ' . $c['every'] . ' days)' : $by);
+    pcLog($p, $by, 'Newsletter slot made as a draft for ' . pcWall($at) . ' (a newsletter every ' . $c['every'] . ' days). Paste its HTML, preview and approve; it is not sent until approved.');
+    $S['posts'][$p['id']] = $p; return (string) $p['id'];
+}
+/* ================================================================ the Newsletter tab (16 Dec 2026, Matthew: "lets just make a newsletter tab up top like we
+   have the ads and stuff. And that will just automatically go to the next newsletter in line to build out"). The next in line: the
+   earliest newsletter not sent yet: one that sends when approved first, then by date; an undated draft only if it has words. */
+function pcNlNextId(array $S, string $cid): ?string {
+    $best = null; $bk = null;
+    foreach ($S['posts'] as $p) {
+        if (!pcIsNl($p) || $p['client'] !== $cid || !in_array($p['status'], ['draft', 'changes', 'approved', 'publishing'], true)) continue;
+        $sn = !empty($p['sendNow']) && empty($p['at']); $words = trim((string) ($p['nl']['subject'] ?? '')) !== '' || trim((string) ($p['nl']['body'] ?? '')) !== '';
+        if (!$sn && empty($p['at']) && !$words) continue;
+        $k = [$sn ? 0 : (!empty($p['at']) ? 1 : 2), (int) ($p['at'] ?? 0), (int) ($p['created']['at'] ?? 0)];
+        if ($bk === null || $k < $bk) { $bk = $k; $best = (string) $p['id']; }
+    }
+    return $best;
+}

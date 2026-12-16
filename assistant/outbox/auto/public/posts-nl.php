@@ -298,6 +298,31 @@ function oaPnlSimCheck(array $W, string $to): array {
     oaLog((string) $W['id'], ['by' => 'command line', 'what' => 'SES path check to the mailbox simulator: ' . (!empty($r['ok']) ? 'accepted by Amazon' : 'refused')]);
     return $r + ['headers' => array_keys($m['headers']), 'bytes' => strlen($mime)];
 }
+/** a TEST of a Posts newsletter (16 Dec 2026, Matthew: "Send test emails to me so i can see how it looks"): the exact email as it would go
+ *  (From, Reply-To, headers, the sanitised HTML, the footer) through the real SES path, subject "[TEST] ...", to addresses on the workspace's
+ *  test allowlist only (sending.testTo: Matthew's own). Its unsubscribe link is a test token that u.php answers without changing anything.
+ *  It never starts, queues, approves or marks the issue; nothing is tracked. Returns one row per address: {to, ok, id|error}. */
+function oaPnlTest(array $W, string $post, array $to): array {
+    if (!preg_match('/^p[0-9a-f]{10}$/D', $post)) return [['to' => '', 'ok' => false, 'error' => 'No such post.']];
+    $S = json_decode((string) @file_get_contents(oaPnlPostsFile()), true); $p = is_array($S) ? ($S['posts'][$post] ?? null) : null;
+    if (!is_array($p) || ($p['client'] ?? '') !== OA_PNL_CLIENT || ($p['type'] ?? '') !== 'newsletter') return [['to' => '', 'ok' => false, 'error' => 'Not a Peak newsletter.']];
+    if (($W['sending']['adapter'] ?? '') !== 'ses') return [['to' => '', 'ok' => false, 'error' => 'This workspace does not send through Amazon SES.']];
+    if ($bl = oaAdapterBlockers($W, 'ses', 'opted-in')) return [['to' => '', 'ok' => false, 'error' => $bl[0]]];
+    $allow = array_map(fn($x) => strtolower(trim((string) $x)), (array) ($W['sending']['testTo'] ?? []));
+    $is = oaPnlClean((array) ($p['nl'] ?? [])); if ($is['subject'] === '' || $is['body'] === '') return [['to' => '', 'ok' => false, 'error' => 'The newsletter needs a subject and a body.']];
+    $is['subject'] = mb_substr('[TEST] ' . $is['subject'], 0, 160); $is['post'] = $post;
+    $out = [];
+    foreach ($to as $a) {
+        $a = trim((string) $a);
+        if (!in_array(strtolower($a), $allow, true)) { $out[] = ['to' => $a, 'ok' => false, 'error' => 'not on the test allowlist (sending.testTo)']; continue; }
+        $m = oaPnlMessage($W, $is, ['id' => 'test-nl', 'email' => 'test-send@invalid']);   /* the unsubscribe token is the test one */
+        $m['headers']['To'] = $a; $m['headers']['Subject'] = $is['subject']; $m['headers']['X-Outbox-Automation'] .= ' (test)';
+        $r = oaSesSend($W, oaMime($m), $a);
+        $out[] = ['to' => $a, 'ok' => !empty($r['ok']), 'id' => (string) ($r['id'] ?? ''), 'error' => (string) ($r['error'] ?? '')];
+    }
+    oaLog((string) $W['id'], ['by' => 'command line', 'what' => 'TEST of newsletter ' . $post . ': ' . count(array_filter($out, fn($x) => $x['ok'])) . ' accepted by Amazon SES, to the test allowlist only; the issue is untouched']);
+    return $out;
+}
 /** the newsletter switch (Posts newsletters only; never the automations' switch). On needs a ready sender and a who-and-why. */
 function oaPnlSwitch(array $W, bool $on, string $who): array {
     if ($on) { if ($bl = oaAdapterBlockers($W, (string) $W['sending']['adapter'], 'opted-in')) return ['ok' => false, 'error' => 'Not ready: ' . $bl[0]]; if (trim($who) === '') return ['ok' => false, 'error' => 'Say who and why.']; }

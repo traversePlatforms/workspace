@@ -243,6 +243,11 @@ needs to go off line for that." And: "let cammie approve peak newsletters hersel
   `design-drive-sync.sh`; instances.php `'drive' => 'peak-design-drive'`). Folder browser + thumbnails (`nldrive`, `nldrivethumb`); Add
   (`nldriveadd`) copies the picture into the library through `pcNlStoreImage`. JPEG, PNG, WebP and HEIC originals only (the studio's drawn
   PDF/SVG artwork is left out here). Posts never reaches Google; nothing in the Drive is ever changed. Test: `PC_NL_DRIVE_DIR`.
+- **Newsletter tab** (Matthew: "lets just make a newsletter tab up top like we have the ads and stuff. And that will just automatically go
+  to the next newsletter in line to build out"): Peak only (instances.php `'tab' => true`), in the client header beside Ads. It opens the
+  next newsletter in line (`nlnext`, `pcNlNextId`: send-when-approved first, then the earliest date; an undated draft only if it has
+  words). A writer with none in line gets the next 2-week slot made (`pcNlMakeSlot`); a viewer only opens. The newsletter view lists the
+  coming and sent newsletters.
 - **Ready to send** (Matthew: "move it to the top of all the posts please"): the client page opens with newsletters waiting for approval
   (send when approved, or written and in draft), above Needs attention and Coming up, each once.
 - Picture names: her page may say `.jpg` where the file is `.png`; the library matches the same name in another format when exactly one

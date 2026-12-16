@@ -297,6 +297,17 @@ try {
     run(S1.at + 120); ok(slots().length === 2, 'a removed slot is not made again before its date'); }
   ok(/peak: on, every 14 days from 2026-12-16 10:30, reminder 7 days ahead for Cammie; next: (Wed [^,]+, ){2}Wed /.test(rcli('cadence').stdout), 'runner.php cadence lists the next 3 dates');
   ok(fakes().length === 12, 'the slots sent nothing');
+  /* ---- the Newsletter tab (16 Dec 2026): the next in line; none: the next 2-week slot is made ---- */
+  { let nx = await call('cammie', 'nlnext', undefined, '&client=peak'); const st = peakState(); const un = Object.values(st.posts).filter((x) => x.type === 'newsletter' && ['draft', 'changes', 'approved', 'publishing'].includes(x.status) && (x.at || x.sendNow || x.nl.subject || x.nl.body));
+    const want = un.sort((a, b) => (a.sendNow && !a.at ? 0 : a.at || 9e12) - (b.sendNow && !b.at ? 0 : b.at || 9e12))[0];
+    ok(nx.ok && want && nx.id === want.id, 'nlnext: the earliest newsletter not sent yet');
+    ok((await call('tyler', 'nlnext', undefined, '&client=peak')).id === nx.id, 'a viewer sees the same next one (read only)');
+    ok((await call('ms', 'nlnext', undefined, '&client=sixfold', 'sixfold'))._status === 404, 'Sixfold has no Newsletter tab');
+    const s2 = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); for (const q of Object.values(s2.posts)) if (q.type === 'newsletter' && ['draft', 'changes', 'approved'].includes(q.status)) q.status = 'removed'; writeFileSync(PEAKSTATE, JSON.stringify(s2));
+    ok((await call('tyler', 'nlnext', { client: 'peak' }))._status === 403 && (await call('tyler', 'nlnext', undefined, '&client=peak')).id === null, 'none: a viewer cannot make one');
+    nx = await call('cammie', 'nlnext', { client: 'peak' }); const q = peakState().posts[nx.id];
+    ok(nx.made && q && q.slot && q.status === 'draft' && q.nl.mode === 'html' && wd(q.at) === 'Wed 10:30 AM', 'none: Cammie\'s tab makes the next 2-week slot (' + (q ? wd(q.at) : '-') + ')');
+    ok((await call('cammie', 'nlnext', { client: 'peak' })).id === nx.id, 'and opens that one next time (not a second)'); }
   /* ---- the same name in another format (her page says .jpg, the file is .png) ---- */
   r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NX = r.id;
   await up('cammie', 'logo-stem.png', png(30, 30, 7));
@@ -305,6 +316,14 @@ try {
   await up('cammie', 'two-stem.png', png(31, 31, 8)); await up('cammie', 'two-stem.gif.png', png(32, 32, 9)); await up('cammie', 'two-stem.jpeg', jpegWithGps());
   r = await call('cammie', 'edit', { id: NX, body: '<p><img src="assets/two-stem.jpg"></p>' });
   ok(/assets\/two-stem\.jpg/.test(r.post.nl.body), 'two pictures with that name: no guess');
+  /* ---- a TEST copy (16 Dec 2026): allowlist only; its unsubscribe link changes nothing (no network here: only refusals are tried) ---- */
+  { setWs((W) => { W.sending.testTo = ['me@example.com']; }); writeFileSync(join(T, 'fake-ses-key.json'), JSON.stringify({ accessKeyId: 'AKIAFAKEFORTESTS', secretAccessKey: 'not-a-real-secret', region: 'us-east-2' }));
+    const nt = spawnSync('php', [join(OB, 'auto', 'cli.php'), 'nltest', 'peak', NP, 'other@example.com'], { env: { ...process.env, ...oaEnv, OA_SES_KEY: join(T, 'fake-ses-key.json') }, encoding: 'utf8' });
+    ok(nt.status === 1 && /other@example\.com: NOT sent: not on the test allowlist/.test(nt.stdout), 'nltest refuses an address not on the test allowlist');
+    const tok = spawnSync('php', ['-r', "require $argv[1]; echo oaUnsubToken(oaWs('peak'), 'test-nl', 'test-send@invalid');", join(OB, 'auto', 'lib.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' }).stdout;
+    const before = readFileSync(join(OAD, 'ws', 'peak', 'suppress.json'), 'utf8');
+    const ur = await fetch(ORIGIN + '/outbox-092b0f/auto/u.php?t=' + encodeURIComponent(tok), { method: 'POST', body: 'List-Unsubscribe=One-Click', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    ok(/This was a test email/.test(await ur.text()) && readFileSync(join(OAD, 'ws', 'peak', 'suppress.json'), 'utf8') === before, 'a test copy\'s unsubscribe link changes nothing'); }
   /* ---- clearing stale bounces (16 Dec 2026, Matthew: "clear the staff bounces"): bounces only; an unsubscribe stays ---- */
   { const php = (code) => spawnSync('php', ['-r', "require $argv[1]; " + code, join(OB, 'auto', 'lib.php')], { env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
     php("oaSupAdd('peak', [], ['bounced.staff@example.com'], 'bounced (Patch export 1 Dec 2026)', 'Patch'); oaSupAdd('peak', [], ['gone.staff@example.com'], 'unsubscribed in Patch', 'Patch');");
@@ -362,9 +381,11 @@ try {
       await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: tag === 'phone' ? 2 : 1, mobile: tag === 'phone' });
       await send('Network.setCookie', { name: 'postcal', value: jar.cammie, url: ORIGIN + '/' });
       await send('Page.navigate', { url: ORIGIN + '/' + INST.peak.public + '/?client=peak' }); await sleep(1800);
+      ok(await js(`!!document.getElementById('nltab')`), tag + ': the Newsletter tab is in the header');
       ok(await js(`(function(){var h=[].map.call(document.querySelectorAll('h2'),function(x){return x.textContent});var ri=h.indexOf('Ready to send'),ci=h.indexOf('Coming up');var n=[].filter.call(document.querySelectorAll('.card'),function(c){return /Holiday Cheer/.test(c.textContent)&&/Draft/.test(c.textContent)}).length;return ri>=0&&ri<ci&&n===1})()`), tag + ': newsletters waiting for approval sit at the top (Ready to send), each once');
       await js(`(function(){var c=[].find.call(document.querySelectorAll('.card'),function(c){return /Holiday Cheer/.test(c.textContent)&&/Draft/.test(c.textContent)});if(c)c.click()})()`); await sleep(2800);
       ok(await js(`!!document.querySelector('[data-nlmode="html"][aria-pressed="true"]') && !!document.querySelector('[data-nlmode="markup"]')`), tag + ': the editor offers Write it here / Paste HTML, Paste HTML chosen');
+      ok(await js(`!!document.querySelector('.nltabs') && /Coming up/.test(document.querySelector('.nltabs').textContent) && document.querySelectorAll('.nltabs [data-nlgo]').length >= 1`), tag + ': the newsletter shows the Newsletters list (coming up, sent)');
       ok(await js(`/1 picture still needs uploading/.test(document.getElementById('nlpics').textContent) && /sponsor-new\\.jpg/.test(document.getElementById('nlpics').textContent)`), tag + ': the Pictures box lists the one still to upload');
       ok(await js(`document.querySelectorAll('#nlpics .nlpic').length >= 3 && !!document.getElementById('nlpicadd')`), tag + ': the library shows with thumbnails and Add pictures');
       await js(`document.getElementById('nldrivebtn').click()`); await sleep(1200);
