@@ -351,7 +351,7 @@ try {
   D = await b('data'); ok(spn.ok && find('sponsor', spn.id).stage === 'signed' && find('sponsor', spn.id).list === 'added' && find('sponsor', spn.id).owner === 'Test Seller', 'a new sponsor in one step: Signed, Added on the desk, owned by whoever added it');
   ok((await b('add', { world: 'sponsor', name: K.name })).error === 'That company is already on the list.', 'a company already on the list is not added twice');
   /* remove, bring back */
-  ok((await b('del', { world: 'sponsor', id: spn.id })).ok && (await b('touch', { world: 'sponsor', id: spn.id, m: 'call', out: 'talked' }))._status === 409, 'a removed company takes no touch');
+  ok((await b('del', { why: 'test removal', world: 'sponsor', id: spn.id })).ok && (await b('touch', { world: 'sponsor', id: spn.id, m: 'call', out: 'talked' }))._status === 409, 'a removed company takes no touch');
   D = await b('data'); ok(!find('sponsor', spn.id) && D.sponsor.removed.some((r) => r.id === spn.id), 'removed: off the lists, under Removed');
   ok((await b('back', { world: 'sponsor', id: spn.id })).ok && (await b('data')).sponsor.recs.find((r) => r.id === spn.id).stage === 'signed', 'brought back, still Signed');
   /* the old action names still work (a page left open from before) */
@@ -380,9 +380,9 @@ try {
   const xn = await b('add', { world: 'expo', name: 'Test Expo Promoter', cat: 'Home & garden shows', pri: 1, site: 'example.com', cname: 'Sam Show', email: 'sam@example.com' });
   D = await b('data'); const xadd = find('expo', xn.id);
   ok(xn.ok && /^x[0-9a-f]{9}$/.test(xn.id) && xadd.site === 'https://example.com' && xadd.people.some((p) => p.email === 'sam@example.com' && p.added) && xadd.owner === 'Test Seller', 'an expo lead added by hand: its contact, its website, owned by whoever added it');
-  ok((await b('xdel', { id: xn.id })).ok && (await b('touch', { world: 'expo', id: xn.id, m: 'call', out: 'talked' })).error === 'That lead was removed. Bring it back first.' && (await b('xback', { id: xn.id })).ok, 'old expo Remove and Bring back still work; a removed lead takes no touch');
+  ok((await b('xdel', { why: 'test removal', id: xn.id })).ok && (await b('touch', { world: 'expo', id: xn.id, m: 'call', out: 'talked' })).error === 'That lead was removed. Bring it back first.' && (await b('xback', { id: xn.id })).ok, 'old expo Remove and Bring back still work; a removed lead takes no touch');
   ok((await b('xstage', { id: XB.id, stage: 'visit' })).ok && (await b('data')).expo.recs.find((r) => r.id === XB.id).stage === 'tour', 'old page: Site visit booked → Tour booked');
-  ok((await b('del', { world: 'expo', id: xn.id })).ok, 'removed again (for the screens)');
+  ok((await b('del', { why: 'test removal', world: 'expo', id: xn.id })).ok, 'removed again (for the screens)');
   await b('contact', { world: 'sponsor', id: K.id, name: 'Pat Test', role: 'Marketing', email: 'pat@example.com' });
   ok((await b('contact', { world: 'sponsor', id: K.id, name: 'Pat Test', email: 'not-an-email' })).error === 'That email does not look right.', 'a bad email is refused');
   await b('note', { world: 'sponsor', id: K.id, note: '<img src=x onerror=alert(1)> called the front desk' });
@@ -404,7 +404,7 @@ try {
     await c2('touch', { world: 'sponsor', id: RX.id, m: 'call', out: 'talked' }); await c2('stage', { world: 'sponsor', id: RX.id, stage: 'proposal' });
     const P1 = (await c2('data')).sponsor.week['Second Seller'] || {};
     ok((P1.proposals || 0) === (P0.proposals || 0) + 1 && P1.calls === (P0.calls || 0) + 1, 'a proposal counts (' + (P1.proposals || 0) + ')');
-    await c2('del', { world: 'sponsor', id: RX.id }); const P2 = (await c2('data')).sponsor.week['Second Seller'] || {}, T2 = (await c2('data')).sponsor.team['Second Seller'] || {};
+    await c2('del', { why: 'test removal', world: 'sponsor', id: RX.id }); const P2 = (await c2('data')).sponsor.week['Second Seller'] || {}, T2 = (await c2('data')).sponsor.team['Second Seller'] || {};
     ok((P2.proposals || 0) === (P0.proposals || 0) && P2.calls === P1.calls && (T2.proposals || 0) <= (P1.proposals || 0) - 1 + ((T2.proposals || 0) - (P2.proposals || 0)), 'its company removed: the proposal no longer counts (week and all-time); the call still does');
     const BK = await c2('back', { world: 'sponsor', id: RX.id }), P3 = (await c2('data')).sponsor.week['Second Seller'] || {};
     ok(BK.ok && (P3.proposals || 0) === (P1.proposals || 0), 'put back, it counts again (nothing was deleted)');
@@ -577,7 +577,7 @@ try {
   const kb = await b('add', { world: 'sponsor', name: 'Totally Different Clinic', phone: DUP.phone, keep: 1 });
   D = await b('data');
   ok(kb.ok && find('sponsor', kb.id) && find('sponsor', kb.id).name === 'Totally Different Clinic', 'Keep both: added anyway');
-  await b('del', { world: 'sponsor', id: kb.id }); await b('del', { world: 'sponsor', id: fbp.id });   /* off the desk again, so the screens below see the same lists */
+  await b('del', { why: 'test removal', world: 'sponsor', id: kb.id }); await b('del', { why: 'test removal', world: 'sponsor', id: fbp.id });   /* off the desk again, so the screens below see the same lists */
   const mg = await b('add', { world: 'sponsor', name: DUP.name + ' Inc', phone: '719-555-0142', site: 'example.org', why: 'met them at the expo', merge: DUP.id });
   D = await b('data'); const dupR = find('sponsor', DUP.id);
   ok(mg.ok && mg.merged && mg.id === DUP.id && dupR.people.some((p) => p.phone === '719-555-0142') && dupR.notes.some((n) => /merged into this one: met them at the expo/.test(n.note)) && !D.sponsor.recs.some((r) => r.name === DUP.name + ' Inc'), 'Merge: the new phone and the note go onto the one already there; nothing new is made');
@@ -656,7 +656,8 @@ try {
   ed = await c2('contactedit', cBody('e:casey@example.com', { name: 'Casey Correct', email: 'casey.c@example.com', role: 'Owner' }));
   D = await b('data'); const E1r = find('sponsor', E1.id);
   ok(ed.ok && E1r.touches.length === t0 && E1r.stage === st0 && st0 === 'emailed' && ['sent', 'replied', 'bounced'].every((o) => E1r.touches.some((t) => t.m === 'email' && t.out === o && t.auto)), 'the email sender’s marks (sent, replied, bounced) and the stage stay on the card after the edit');
-  im = imp(); ok(im.err === '' && im.to.includes('casey.c@example.com') && !im.to.includes('casey@exmaple.com') && !im.to.includes('casey@example.com'), 'the email sender’s own import (read only) has the corrected address and neither old one');
+  /* 16 Dec 2026: the sender's reply mark above means they answered, so the company is off every automatic list altogether */
+  im = imp(); ok(im.err === '' && !im.to.includes('casey.c@example.com') && !im.to.includes('casey@exmaple.com') && !im.to.includes('casey@example.com'), 'the email sender’s own import (read only) has neither old address, and (16 Dec: they replied) not the company at all');
   const ck = 'e:casey.c@example.com';
   ok((await b('dnc', { world: 'sponsor', id: E1.id, key: ck, on: true, why: 'Asked not to be contacted' })).ok, 'then marked Don’t contact');
   ed = await c2('contactedit', cBody(ck, { name: 'Casey Correct-Name', role: 'Co-owner', email: 'other@example.com', phone: '719-555-0199' }));
@@ -725,7 +726,7 @@ try {
     await b('contact', { world: 'sponsor', id: R1.id, name: 'Nico Nameonly' });
     D = await b('data'); const pk = find('sponsor', R1.id).people.filter((p) => p.key && !p.dnc).map((p) => p.key);
     const before = lines('events.log').length;
-    const rd = await b('del', { world: 'sponsor', id: R1.id, dnc: true });
+    const rd = await b('del', { why: 'test removal', world: 'sponsor', id: R1.id, dnc: true });
     const rows = lines('events.log').slice(before).map((l) => JSON.parse(l));
     ok(rd.ok && rd.dnc === pk.length && pk.length >= 2 && rows.length === pk.length + 1 && rows.slice(0, -1).every((r) => r.t === 'dnc' && r.on === true && r.why === 'Removed with the company' && r.by === 'Test Seller') && rows[rows.length - 1].t === 'leaddel',
       'Remove a company with the tick: one Don’t contact row per person on the card, then the Remove, in one save');
@@ -738,12 +739,24 @@ try {
     /* the same address on another card (Keep both): the blasts hold it there too */
     ok((await b('contact', { world: 'sponsor', id: R3.id, name: 'Rae Elsewhere', email: 'rae@removed.example', keep: 1 })).ok, 'the same address added on another company (Keep both)');
     ih = imh(); ok(ih['rae@removed.example'] === 'marked Don\'t contact on the desk', 'the blasts hold it on the other card too: "marked Don’t contact on the desk"');
-    ok(skipNow('rae@removed.example', R3.id) === 'marked Don\'t contact on the desk' && skipNow('someone.else@example.com', R3.id) === '', 'and the check just before each email says the same (pmSkipNow); anyone else goes');
+    ok(skipNow('rae@removed.example', R3.id) === 'marked Don\'t contact on the desk' && skipNow('someone.else@elsewhere-test.com', R3.id) === '', 'and the check just before each email says the same (pmSkipNow); anyone else goes');
     await b('contactdel', { world: 'sponsor', id: R3.id, key: 'e:rae@removed.example', n: 0, dnc: false });
     ok((await b('dnc', { world: 'sponsor', id: R1.id, key: 'e:rae@removed.example', on: false })).ok && !rawOf('sponsor', R1.id).no.includes('rae@removed.example'), 'Allow contact again on purpose takes it off');
     /* without the tick: only the Remove */
-    const b2 = lines('events.log').length; const rd2 = await b('del', { world: 'sponsor', id: R2.id, dnc: false });
+    const b2 = lines('events.log').length; const rd2 = await b('del', { why: 'test removal', world: 'sponsor', id: R2.id, dnc: false });
     ok(rd2.ok && rd2.dnc === 0 && lines('events.log').length === b2 + 1 && JSON.parse(lines('events.log').pop()).t === 'leaddel', 'untick it: only the Remove is written');
+    /* 16 Dec 2026 (Matthew: "When you remove a company from the deck you need a spot to add why") */
+    { const RW = (await b('data')).sponsor.recs.find((r) => !r.off && r.id !== R1.id && r.id !== R2.id);
+      const n0 = await b('del', { world: 'sponsor', id: RW.id }), n1 = await b('del', { world: 'sponsor', id: RW.id, why: ' ' });
+      ok(n0._status === 400 && n1._status === 400 && /Say why/.test(n0.error) && !(await b('data')).sponsor.removed.some((x) => x.id === RW.id), 'Remove with no reason is refused (nothing written)');
+      ok((await b('del', { world: 'sponsor', id: RW.id, why: 'Not looking to sponsor anyone at this time' })).ok, 'Remove with a reason');
+      const lr = JSON.parse(lines('events.log').pop()), xr = (await b('data')).sponsor.removed.find((x) => x.id === RW.id);
+      ok(lr.t === 'leaddel' && lr.why === 'Not looking to sponsor anyone at this time' && xr && xr.why === lr.why, 'the reason is on the removal row and on the Removed list');
+      ok((await b('del', { world: 'sponsor', id: RW.id, why: 'Again' }))._status === 409, 'a removed company is not removed twice');
+      ok((await b('del', { world: 'sponsor', id: RW.id, why: 'Said no on the phone', addwhy: true })).ok && JSON.parse(lines('events.log').pop()).addwhy === 1 && (await b('data')).sponsor.removed.find((x) => x.id === RW.id).why === 'Said no on the phone', 'addwhy: an earlier removal gets its reason as a new row');
+      ok((await b('back', { world: 'sponsor', id: RW.id })).ok, 'brought back');
+      const RB = (await b('data')).sponsor.recs.find((r) => r.id === RW.id), hb = (RB.rmh || []).slice(-3);
+      ok(hb.map((h) => h.rm).join() === 'off,why,back' && hb[0].why === 'Not looking to sponsor anyone at this time' && !(RB.hist || []).some((h) => h.rm), 'its history: removed (with why), the reason added, brought back (beside the stage moves, not in them) ' + JSON.stringify(hb)); }
     await b('back', { world: 'sponsor', id: R2.id });
     /* a person, with the tick */
     await b('contact', { world: 'sponsor', id: R2.id, name: 'Dana Drop', role: 'Manager', email: 'dana@drop.example', phone: '719-555-0142', keep: 1 });
@@ -769,11 +782,11 @@ try {
     /* expo, and the expo-only account */
     const XR = D.expo.recs.find((r) => !r.off && r.people.some((p) => p.key && !p.dnc) && r.name !== 'Tri-Lakes Chamber of Commerce' && !r.people.some((p) => /fixed/.test(p.email || '')));
     const xk = XR.people.filter((p) => p.key && !p.dnc).map((p) => p.key);
-    const xd = await ex('del', { world: 'expo', id: XR.id, dnc: true }); const xrw = rawOf('expo', XR.id);
+    const xd = await ex('del', { why: 'test removal', world: 'expo', id: XR.id, dnc: true }); const xrw = rawOf('expo', XR.id);
     ok(xd.ok && xd.dnc === new Set(xk).size && xk.every((k) => xrw.R.dnc[k]) && lines('expo-events.log').slice(-1 - xd.dnc).every((l) => /"t":"x(dnc|del)"/.test(l)), 'expo: the expo-only account’s Remove marks everyone too (xdnc rows, then xdel)');
     ok((await ex('back', { world: 'expo', id: XR.id })).ok && xk.every((k) => rawOf('expo', XR.id).R.dnc[k]), 'expo: Bring back keeps the marks');
     for (const k of new Set(xk)) await b('dnc', { world: 'expo', id: XR.id, key: k, on: false });   /* as it was, for the screens below */
-    ok((await cc('del', { world: 'sponsor', id: R3.id, dnc: true }))._status === 403, 'Claude Check: refused');
+    ok((await cc('del', { why: 'test removal', world: 'sponsor', id: R3.id, dnc: true }))._status === 403, 'Claude Check: refused');
     const s1 = JSON.stringify([rawOf('sponsor', R1.id).R.dnc, rawOf('sponsor', R2.id).R.dnc, rawOf('sponsor', R2.id).no]); php(['rebuild']);
     ok(JSON.stringify([rawOf('sponsor', R1.id).R.dnc, rawOf('sponsor', R2.id).R.dnc, rawOf('sponsor', R2.id).no]) === s1, 'php desk.php rebuild gives the same marks');
     D = await b('data');
@@ -1876,6 +1889,79 @@ try {
           ok(MT.split('\n').some((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d \| old@oldroutetest\.com \| Sponsorship \| claimed: Test Seller \| replied: nobody$/.test(l)) && !/ZZOLD|ZZJAMES|AAMk/.test(MT), 'its lines: date, from, subject, who claimed and replied; never their words');
           ok((await b('inboxdone', { iid: OLD, on: true })).ok && (await b('inboxdone', { iid: GM2, on: true })).ok, 'Done on the two left in the Inbox (this check tidies up)');
         }
+
+        /* ---- replies to Matthew's email become his (16 Dec 2026, Matthew: "Make sure that any company that responds to my email gets moved off
+           the to contact list and becomes one of my leads"; "automatic replies should still come to my lead section"). The sender's own
+           door (deskReplied / deskAutoReplied, by "Peak email") with the email as it reads it. ---- */
+        {
+          const HB = 'matthewsharpe@peakpickleball.us', C1 = LOC[13], C2 = LOC[14], C3 = LOC[15], C4 = LOC[16], C5 = LOC[17], C6 = LOC[18];
+          const ts = Math.floor(Date.now() / 1000);
+          pmlog([C1, C2, C3, C4, C5, C6].map((C, i) => ({ t: 'sent', l: 'hot', to: 'info@ro' + i + 'test.com', from: HB, subject: 'Partnering with Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-ro' + i, at: ts - 4000, w: 'sponsor', org: C.id, dref: 'pm-ro' + i })));
+          inject('commit("sponsor", [rowOwner("sponsor", getenv("ID"), "Test Seller", "Test Seller", time())]); echo "ok";', { ID: C2.id });
+          for (const [C, i] of [[C1, 0], [C2, 1], [C3, 2], [C4, 3], [C5, 4], [C6, 5]]) inject('commit("sponsor", [["t" => "contact", "id" => getenv("ID"), "contact" => ["name" => "Info", "email" => getenv("E")], "by" => "Test Seller", "at" => time()]]); echo "ok";', { ID: C.id, E: 'info@ro' + i + 'test.com' });
+          const rep = (w, id, from, mail, ref, auto = false) => JSON.parse(injL((auto ? 'echo json_encode(deskAutoReplied(getenv("W"), getenv("ID"), getenv("F"), json_decode(getenv("M"), true), "Peak email", getenv("R")));'
+            : 'echo json_encode(deskReplied(getenv("W"), getenv("ID"), getenv("F"), "x", "Peak email", getenv("R"), false, json_decode(getenv("M"), true)));'), { W: w, ID: id, F: from, M: JSON.stringify(mail), R: ref }));
+          const q0 = queue().length;
+          /* 1. Denver Pops: a real reply read from Matthew's own mailbox (it never reaches the desk's Inbox) */
+          ok(rep('sponsor', C1.id, 'Info', { from: 'info@ro0test.com', name: 'Ro Zero', subject: 'Re: Partnering with Peak Pickleball', at: ts - 100, text: 'ZZRO0 We are not pursuing sponsorships right now.', mid: 'AAMkRO0', mb: HB, imid: '<ro0@ro0test.com>', mine: 1 }, 'reply:ro0').ok, 'a reply from Matthew’s own mailbox goes on the card');
+          let c1 = cardOf(await mm('data'), C1.id), c1b = cardOf(await b('data'), C1.id);
+          ok(c1.owner === 'Matthew Sharpe' && c1.touches.some((t) => t.out === 'replied' && t.mail && t.mail.his === 1), 'it makes the company Matthew’s (it was nobody’s): Denver Pops’ case');
+          ok(!JSON.stringify(c1b).includes('ZZRO0') && c1b.touches.some((t) => t.priv && /Matthew is handling it/.test(t.note)) && !(c1b.next && /answer them/.test(c1b.next.what || '')), 'the others see a plain line, not the words, and no “answer them” follow-up');
+          ok(queue().slice(q0).some((x) => x.who === 'Matthew Sharpe' && /replied to your automatic email/.test(x.text)) && !queue().slice(q0).some((x) => x.who !== 'Matthew Sharpe' && /Ro|replied/.test(x.text || '')), 'Matthew alone is alerted');
+          /* 2. a seller who already took it keeps it; Matthew is told */
+          const q1 = queue().length;
+          rep('sponsor', C2.id, 'Info', { from: 'info@ro1test.com', subject: 'Re: Partnering with Peak Pickleball', at: ts - 90, text: 'Sure, call me.', mid: 'AAMkRO1', mb: HB, imid: '<ro1@ro1test.com>', mine: 1 }, 'reply:ro1');
+          ok(cardOf(await mm('data'), C2.id).owner === 'Test Seller' && queue().slice(q1).some((x) => x.who === 'Matthew Sharpe' && /Test Seller owns the card/.test(x.text)), 'a seller’s card stays the seller’s; Matthew is alerted that they own it');
+          /* 3. automatic replies count too (Matthew's second word): a receipt, an out of office with a date, a dead mailbox */
+          const back = new Date((ts + 6 * 86400) * 1000), MON = back.toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'long' }), BDAY = back.toLocaleDateString('en-US', { timeZone: 'America/Denver', day: 'numeric' });
+          const r3 = rep('sponsor', C3.id, 'Healthcare.Orders', { from: 'info@ro2test.com', name: 'Healthcare.Orders (Functional Account)', subject: 'THANK YOU FOR YOUR EMAIL - Philips Healthcare', at: ts - 80, text: 'This is a confirmation that we have received your inquiry and will begin to process your request within the next business day.', mid: 'AAMkRO2', mb: HB, imid: '<ro2@ro2test.com>', mine: 1 }, 'reply:ro2');
+          let c3 = cardOf(await mm('data'), C3.id), t3 = c3.touches.find((t) => t.ref === 'reply:ro2');
+          ok(r3.ok && t3 && t3.out === 'auto' && c3.owner === 'Matthew Sharpe' && !c3.touches.some((t) => t.out === 'replied'), 'a “we received your inquiry” that came in as a reply is put on the card as an automatic reply, and the company is Matthew’s');
+          ok(c3.next && /no date given: email them again/.test(c3.next.what) && c3.next.date === new Date((ts + 7 * 86400) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }), 'no date in it: his next step is to email them again in 7 days');
+          rep('sponsor', C4.id, 'Info', { from: 'info@ro3test.com', subject: 'Automatic reply: Partnering with Peak Pickleball', at: ts - 70, text: 'I am out of the office until ' + MON + ' ' + BDAY + ' with limited access to email.', mid: 'AAMkRO3', mb: HB, imid: '<ro3@ro3test.com>' }, 'auto:ro3', true);
+          let c4 = cardOf(await mm('data'), C4.id); const exp = JSON.parse(inject('echo json_encode(deskNextWorkday(date("Y-m-d", (int) getenv("B"))));', { B: String(ts + 6 * 86400) }));
+          ok(c4.owner === 'Matthew Sharpe' && c4.next && c4.next.date === exp && /^Back in office .*: email them again$/.test(c4.next.what), 'an out of office with its date: Matthew’s, next step the first working day after they are back (' + (c4.next && c4.next.date) + ')');
+          rep('sponsor', C5.id, 'Info', { from: 'info@ro4test.com', subject: 'Attention: Mailbox no longer monitored Re: Partnering with Peak Pickleball', at: ts - 60, text: 'This mailbox is no longer monitored. Please direct all emails to someone@else.com', mid: 'AAMkRO4', mb: HB, imid: '<ro4@ro4test.com>', mine: 1 }, 'reply:ro4');
+          let c5 = cardOf(await mm('data'), C5.id);
+          ok(c5.owner === 'Matthew Sharpe' && c5.touches.some((t) => t.out === 'auto') && c5.next && /find another contact/.test(c5.next.what), 'a dead mailbox: automatic, Matthew’s, next step: find another contact');
+          ok(!JSON.stringify(cardOf(await b('data'), C4.id)).includes('limited access') && cardOf(await b('data'), C4.id).touches.some((t) => t.priv && t.out === 'auto'), 'the others see that an automatic reply came, not its words');
+          /* 4. a bounce is not an answer */
+          inject('echo json_encode(deskBounced("sponsor", getenv("ID"), "info@ro5test.com", "", "Peak email", "bounce:ro5"));', { ID: C6.id });
+          let c6 = cardOf(await mm('data'), C6.id); ok(!c6.owner && c6.touches.some((t) => t.out === 'bounced'), 'a bounce: nobody’s, as before');
+          /* 5. off every automatic list: the sender's company skip, by domain too (another card on that domain), never a gmail.com */
+          const sk = JSON.parse(injL('$S = recs("sponsor"); echo json_encode([pmCompanySkip("sponsor", $S[getenv("A")], ["deskSkip" => false], time()), pmCompanySkip("sponsor", $S[getenv("B")], ["deskSkip" => false], time()), pmCompanySkip("sponsor", $S[getenv("C")], ["deskSkip" => false], time()), pmCompanySkip("sponsor", $S[getenv("D")], ["deskSkip" => false], time()), pmRepliedDomain("events@ro0test.com", recs("sponsor"), recs("expo")), pmRepliedDomain("someone@gmail.com", recs("sponsor"), recs("expo")), pmRepliedDomain("x@ro5test.com", recs("sponsor"), recs("expo"))]);',
+            { A: C1.id, B: C3.id, C: C4.id, D: C6.id }));
+          ok(sk[0] === 'replied' && sk[1] === 'replied' && sk[2] === 'replied' && sk[3] !== 'replied', 'the sender leaves out a company that replied or auto-replied, not one that bounced: ' + JSON.stringify(sk.slice(0, 4)));
+          ok(/someone at ro0test\.com already answered/.test(sk[4]) && sk[5] === '' && sk[6] === '', 'and anyone else on that company’s domain; never by gmail.com; not after a bounce');
+          /* 6. off the outreach accounts' list */
+          const ol = injL('require getenv("OT"); echo otLockWhy("sponsor", recs("sponsor")[getenv("A")], "Claire Test", []), "|", otLockWhy("sponsor", recs("sponsor")[getenv("D")], "Claire Test", []);', { A: C3.id, D: C6.id, OT: join(WEB, 'api/desk-outreach.php') });
+          ok(/^This one is past first contact/.test(ol) && ol.endsWith('|'), 'the outreach accounts (Claire, Bria) see it as past first contact; the bounced one stays open to them: ' + ol);
+          /* 7. a seller's own desk email: their reply from Peak Partnerships' Junk stays the seller's */
+          pmlog([{ t: 'deskmail', ref: 'dmro0000007', to: 'pat@ro6test.com', from: MB, w: 'sponsor', org: C6.id, by: 'Test Seller', subject: 'Hi', ok: true, at: ts - 3000 }]);
+          rep('sponsor', C6.id, 'Pat', { from: 'pat@ro6test.com', subject: 'Re: Hi', at: ts - 50, text: 'Yes please', mid: 'AAMkRO6', mb: MB, imid: '<ro6@ro6test.com>' }, 'reply:ro6');
+          ok(cardOf(await mm('data'), C6.id).owner !== 'Matthew Sharpe', 'a reply to a seller’s own email is never Matthew’s');
+          /* 8. an auto-reply in Peak Partnerships' Inbox to his blast: in My leads, not under Other */
+          const AR = inL({ from: 'info@ro4test.com', name: 'Info', subject: 'Automatic reply: Partnering with Peak Pickleball', at: ts - 40, text: 'Out of office', mid: 'AAMkRO8', mb: MB, imid: '<ro8@ro4test.com>', cat: 'other', why: 'auto-reply', auto: true, w: 'sponsor', id: C5.id });
+          ok(ids(await mm('myleads')).includes(AR) && !ids(await b('inbox&f=other')).includes(AR), 'an automatic reply to his email in the shared Inbox goes to My leads (his), not Other');
+          /* 9. the auto-reply test, on the emails that came in 16 Dec and real answers */
+          const AT = JSON.parse(inject('echo json_encode(array_map(fn($m) => deskAutoMail($m), json_decode(getenv("T"), true)));', { T: JSON.stringify([
+            { subject: 'THANK YOU FOR YOUR EMAIL - Philips Healthcare', text: 'This is a confirmation that we have received your inquiry.' },
+            { subject: 'Automatic reply: Partnering with Peak Pickleball', text: 'Thank you for contacting Independent Bank. We have received your email and will respond in 1-3 business days.' },
+            { subject: 'Re: Partnering with Peak Pickleball', text: 'Thank you for reaching out to Colorado Barricade. Your message has been received and someone will be in touch with you.' },
+            { subject: 'Attention: Mailbox no longer monitored Re: Partnering with Peak Pickleball', text: 'This mailbox is no longer monitored.' },
+            { subject: 'Mash Mechanix Brewing Co inquiry', text: 'Thank you for your inquiry, we will try and respond within 24hrs.  Cheers!' },
+            { subject: 'Re: Partnering with Peak Pickleball', text: 'Thank you for contacting Computershare. Your request has been received and a ticket #CS-48213 has been created.' },
+            { subject: '[Ticket #88812] Partnering with Peak Pickleball', text: 'Hello' },
+            { from: 'employers-noreply@indeed.com', subject: 'Ready to post your first job?', text: 'x' },
+            { subject: 'Re: Partnering with Peak Pickleball', text: 'Hi Mathew,\n\nThank you for reaching out, but we are not interested at this time.\n\nThanks,\nJanelle' },
+            { subject: 'Re: Partnering with Peak Pickleball', text: 'Thank you for reaching out. Right now, my client schedule is fairly packed for next week.' },
+            { subject: 'Re: Partnering with Peak Pickleball', text: 'Hello,\n\nThank you so much for reaching out!  I have attached a form for you to complete.' },
+            { subject: 'Re: Hosting your next event at Peak Pickleball', text: 'Hi, and thanks for reaching out.  We actually may be looking for venues in CO Springs for 2027.' },
+            { subject: 'Overdrive Raceway', text: 'ZZJAMES let us talk' } ]) }));
+          ok(JSON.stringify(AT) === JSON.stringify([true, true, true, true, true, true, true, true, false, false, false, false, false]), 'automatic: Philips, Independent Bank, Colorado Barricade, SoCo Smiles, Mash Mechanix, a ticket system, a no-reply sender; real answers are not: ' + JSON.stringify(AT));
+          const BD = JSON.parse(inject('$a = strtotime("2026-12-16 10:00"); echo json_encode([deskBackDate("I am out of the office until Monday, December 21", $a), deskBackDate("out of the office through 12/28", $a), deskBackDate("out of the office on business travel through 10/29", $a), deskBackDate("returning January 4, 2027", $a), deskBackDate("Out of office until Friday", $a), deskNextWorkday("2026-12-18"), deskAutoKind(["text" => "I am currently out of the office traveling"]), deskAutoKind(["text" => "This mailbox is no longer monitored"]), deskAutoKind(["text" => "We have received your email"])]);'));
+          ok(JSON.stringify(BD) === JSON.stringify(['2026-12-21', '2026-12-28', null, '2027-01-04', '2026-12-18', '2026-12-21', 'ooo', 'dead', 'receipt']), 'out-of-office dates: month names, 12/28, a stale one is no date, next year, a weekday; Friday’s next working day is Monday; the three kinds ' + JSON.stringify(BD));
+        }
         /* the expo-only Inbox (2026-12-04, Matthew: "yes build her an expo only inbox", Nneka) */
         const XE = inIn({ from: 'sam@expoinbox.com', name: 'Sam Expo', subject: 'Booth for the expo', at: now - 90, text: 'What size is a booth?', mid: 'AAMkInboxX1', mb: MB, imid: '<x1@expoinbox.com>', w: 'expo', id: XA.id });
         const XI = await ex('inbox&f=all'), XD = await ex('data');
@@ -2566,7 +2652,7 @@ try {
     r = await a('qboconnect', {}); const st2 = await fetch(r.link.replace('https://traverseplatforms.com/peak-desk-28d38d/', ORIGIN + '/'), { redirect: 'manual' }); await cb({ code: 'CODE-OK', state: new URL(st2.headers.get('location')).searchParams.get('state'), realmId: '4620816365' });
     ok((await b('data')).dealConf.qbo.on, 'connected again for the screens');
     /* the test's signed companies off the desk again, so the P&L and Signed checks below count only their own */
-    ok((await a('del', { id: K1.id })).ok && (await a('del', { id: K2.id })).ok && (await a('del', { id: K3.id })).ok, 'the test’s signed companies removed again (the checks after count their own)');
+    ok((await a('del', { why: 'test removal', id: K1.id })).ok && (await a('del', { why: 'test removal', id: K2.id })).ok && (await a('del', { why: 'test removal', id: K3.id })).ok, 'the test’s signed companies removed again (the checks after count their own)');
   }
   /* ---- contracts (2026-11-30 night, desk-contracts.php): the agreement template and its fields, Send to sign (one tap, one email), the
      public signing page (details, signature, IP and device, the logo's limits, expired and voided links), the signed PDF, the signed copy and
@@ -3138,7 +3224,7 @@ try {
     /* nothing of Matthew's commission */
     ok(!/"rate"|commission|mybook|onSigned|onPaid/i.test(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')) && !/mybook|onSigned|commission/.test(JSON.stringify((await b('data')).sponsor.contracts)), 'nothing about Matthew’s commission in the contracts');
     globalThis.__CT = { C3, did3 };
-    for (const C of [C1, C2, C4]) await a('del', { id: C.id });
+    for (const C of [C1, C2, C4]) await a('del', { why: 'test removal', id: C.id });
   }
   /* ---- the close order (2026-12-01, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then
      send contract once it's done. This is how a close needs to happen.") and the contact and owner on Add a company ("Contact name. Owner.") ---- */
@@ -3222,7 +3308,7 @@ try {
     /* Matthew's commission: unchanged (it counts signed deals) */
     const BK = (await mm('mybook')).mybook; ok(!BK.deals.some((x) => x.did === didP || x.did === didQ), 'Matthew’s book is unchanged: a paid proposal not signed yet is not in it');
     globalThis.__CO = { bakery: bakery.id, didP };
-    for (const id of [garage, plain]) await a('del', { id });   /* desk emails stay on, as the contracts left them (the screens after use them) */
+    for (const id of [garage, plain]) await a('del', { why: 'test removal', id });   /* desk emails stay on, as the contracts left them (the screens after use them) */
   }
   /* ---- Close this sponsor (2026-12-03, Matthew: "take a deposit -> welcome email goes out -> agreement sent to sign -> once signed, invoice the
      remainder of the first month"): the deposit (half the first month by default, editable), the welcome email (Blake's, one tap after a
@@ -3369,7 +3455,7 @@ try {
         ok(z.code === 0 && CX.state === 'void' && CX.void.go === 'void the matt house link' && CX.void.via === 'J.A.R.V.I.S.' && GM.sent.length === g0, 'with his words: the removed proposal’s link is voided, his words kept, no email'); }
       await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
-    await a('del', { id: co });
+    await a('del', { why: 'test removal', id: co });
   }
   /* ---- The welcome and agreement by themselves after the deposit (2026-12-08, Matthew: "build the automatic welcome and agreement after
      deposit"; desk-auto.php), and J.A.R.V.I.S.'s message to Matthew for a deposit and a signature ("Allow jarvis to send me messages to my
@@ -3454,7 +3540,7 @@ try {
       z = await asM('dealauto', { did: d2, on: true }, ['--go', 'build the automatic welcome and agreement after deposit']); ok(z.code === 0 && raw()[d2].auto.on && raw()[d2].auto.go.words === 'build the automatic welcome and agreement after deposit', 'with his words: on, his words kept');
       await b('dealauto', { did: d2, on: false }); }
     for (const dd of [d1, dOld, d2, d3, d4]) await a('dealdel', { did: dd }).catch(() => {});
-    await a('del', { id: co }); await a('del', { id: co3 });
+    await a('del', { why: 'test removal', id: co }); await a('del', { why: 'test removal', id: co3 });
   }
   /* ---- The new close (13 Dec 2026, Matthew: "give tour - make proposal - Brandon goes over the final version of the contract with them in
      person ... 3 bubbles that says, take deposit, go over full contract, sign simplified version. and each button also needs a skip option.
@@ -3604,7 +3690,7 @@ try {
     ok(JSON.stringify(CJ().c[cOut]) === cOut0 && CJ().c[cOut].tv === tv0, 'the Classic agreement out before all this is still exactly as it went');
     await a('ctset', { flow: 'new' });
     for (const dd of [dOut, d1, d2, d3, d4, d5]) await a('dealdel', { did: dd }).catch(() => {});
-    await a('ctset', { flow: 'classic' }); await a('del', { id: co });
+    await a('ctset', { flow: 'classic' }); await a('del', { why: 'test removal', id: co });
   } catch (e) { failN++; console.log('  FAIL the new close threw: ' + e.stack); }
   /* ---- Who makes proposals, who sees them, who changes them (2026-12-08 .3, Matthew: a setting per person; Nneka makes them; a proposal
      someone else made is read only; Matthew and Brandon see all). Enforced on the server, not only by hiding buttons. ---- */
@@ -3622,14 +3708,14 @@ try {
        tour giver on the expo account makes no sponsor proposal (her quotes: the Golf courses section) */
     ok((await HOS('data')).me.propMake === true && (await NKS('data')).me.propMake === false && !(await NKS('data')).propSide && (await BRL('data')).me.propMake === false, 'the tour givers make them (Host Hana); Nneka, the expo host, makes no sponsor proposal any more (9 Dec); Bria Like still does not');
     { const opn = await a('add', { world: 'sponsor', name: 'Open Court Cafe', kind: 'Cafe' }); await a('owner', { world: 'sponsor', id: opn.id, owner: '' });
-      const rB = await BRL('dealsave', { id: opn.id, ...lineOf }); await a('del', { id: opn.id }); ok(rB._status === 403 && /view only for you/.test(rB.error), 'a seller who makes none: Make a proposal refused on the server (“' + rB.error + '”)'); }
+      const rB = await BRL('dealsave', { id: opn.id, ...lineOf }); await a('del', { why: 'test removal', id: opn.id }); ok(rB._status === 403 && /view only for you/.test(rB.error), 'a seller who makes none: Make a proposal refused on the server (“' + rB.error + '”)'); }
     const CD0 = await cc('data'), XD0 = await ex('data');
     ok(CD0.me.propMake === false && XD0.me.propMake === false && !XD0.propSide && !XD0.sponsor, 'Claude Check makes none (it still sees them all); the expo account none by default, and gets nothing of the sponsors');
     const AD = await a('data'); ok(Array.isArray(AD.propMakers) && AD.propMakers.some((p) => p.name === 'Test Seller' && p.on) && !AD.propMakers.some((p) => p.name === 'Test Expo') && !AD.propMakers.some((p) => p.name === 'Claude Check') && !('propMakers' in (await b('data'))), 'More › Settings lists each person with a switch (Claude Check and, since 9 Dec, the expo account not among them); a seller gets no list');
     ok((await b('propset', { who: 'Second Seller', on: false }))._status === 403, 'only Matthew changes who makes proposals');
     r = await a('propset', { who: 'Second Seller', on: false }); ok(r.ok && r.propMakers.find((p) => p.name === 'Second Seller').on === false && (await c2('data')).me.propMake === false, 'Matthew turns one seller off');
     { const op = await a('add', { world: 'sponsor', name: 'Open Door Yoga', kind: 'Fitness' }); await a('owner', { world: 'sponsor', id: op.id, owner: '' });
-      r = await c2('dealsave', { id: op.id, ...lineOf }); ok(r._status === 403 && /don’t make proposals/.test(r.error), 'off: a new proposal is refused on the server (' + r._status + ' ' + r.error + ')'); await a('del', { id: op.id }); }
+      r = await c2('dealsave', { id: op.id, ...lineOf }); ok(r._status === 403 && /don’t make proposals/.test(r.error), 'off: a new proposal is refused on the server (' + r._status + ' ' + r.error + ')'); await a('del', { why: 'test removal', id: op.id }); }
     await a('propset', { who: 'Second Seller', on: true });
     r = await b('dealsave', { id: co, ...lineOf }); const did = r.did; ok(r.ok && !!did, 'the owner makes a proposal');
     /* Bria's case: she owns the card, Matthew made the proposal; she sees it, opens it, changes nothing */
@@ -3657,7 +3743,7 @@ try {
     await a('bookset', { hosts: { sponsor: { name: '', email: '' }, expo: { name: '', email: '' } } });
     await a('propset', { who: 'Test Expo', on: false });
     for (const dd of [did, dx]) await a('dealdel', { did: dd }).catch(() => {});
-    await a('del', { id: co }); await a('del', { id: co2 });
+    await a('del', { why: 'test removal', id: co }); await a('del', { why: 'test removal', id: co2 });
   }
   /* ---- ACH autopay (2026-12-07, Matthew: "I want everything to be automated"; Nathan: invoices with the payment, one screen) ----
      The Payments scope on the connection, the autopay page (bank details to Intuit's token endpoint only; the authorization kept), the daily
@@ -4089,7 +4175,7 @@ try {
         if (!so.ok) { so = await blz('dealopstart', { did: zd2, day: '2027-01-15' }); Z2 = dealsRaw()[zd2]; }
         const t5 = nl(mimeParts(GM.sent[GM.sent.length - 1]).text);
         ok(meOk && so.ok && Z2.ach.plan.length === 10 && JSON.stringify(Z2.ach.plan.slice(1).map((p) => p.due)) === JSON.stringify(D9) && /is taken by ACH from your bank account ending \d{4} on its date/.test(t5) && !/authorize them here/.test(t5), 'the start date set: the nine $1,000 go straight onto autopay (already authorized); the email says so, no link to authorize');
-        for (const dd of [zd2]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { id: zco2 }).catch(() => {}); void t4;
+        for (const dd of [zd2]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { why: 'test removal', id: zco2 }).catch(() => {}); void t4;
         /* 12 Dec 2026, bug 2: a back-dated Operational Start Date never pulls the months before it. A vendor whose series counts from month 1,
            on autopay, and Brandon sets a start 100 days back: every date before today is owed (collect by hand), none is pulled */
         {
@@ -4117,7 +4203,7 @@ try {
           const pastWhat = past.map((p) => p.what); const posted = ecPosts(m3, /Monthly Placement Fee/).map((c) => String(c.body.description));
           ok(pastWhat.every((w) => !posted.some((d) => d.includes(w))) && past.every((p) => Z3.ach.pulls[String(p.k)].state === 'owed') && ecPosts(m3, /Launch Period fee/).filter((c) => String(c.body.description).endsWith('QuickBooks invoice ' + (Z3.ach.pulls['0'].doc || 'no number yet'))).length === 1, 'the runs: the $2,400 is pulled; not one of the back-dated months');
           D = (await a('data')).sponsor.deals.find((x) => x.did === zd3); ok(D.ach.owed === past.length && D.monthly.dates.filter((x) => x.state === 'owed').length === past.length, 'the desk shows them owed');
-          await a('achstop', { did: zd3, why: 'test: done' }); await a('dealdel', { did: zd3 }).catch(() => {}); await a('del', { id: zco3 }).catch(() => {});
+          await a('achstop', { did: zd3, why: 'test: done' }); await a('dealdel', { did: zd3 }).catch(() => {}); await a('del', { why: 'test removal', id: zco3 }).catch(() => {});
         }
       }
       z = await php(['dealcustom', zd, '--go', 'yes'], ZB); ok(z.code === 1, 'dealcustom on a signed proposal: refused');
@@ -4126,7 +4212,7 @@ try {
       ok(P.ok && P.custom === null && P.text !== ZJ.text && P.email.subject === 'Your Peak Pickleball sponsorship agreement to sign' && (await a('data')).ctConf.sigMode === sigMode0, 'a sponsorship proposal: the template and its email as before; sigMode untouched');
       ok(!(await a('data')).sponsor.deals.find((x) => x.did === dN).monthly && (await blz('dealopstart', { did: dN, day: '2027-01-15' }))._status === 409, 'a sponsorship proposal: no monthly series, no start date (409)');
       for (const dd of [zd, dN]) await a('dealdel', { did: dd }).catch(() => {});
-      await a('del', { id: zco }).catch(() => {});
+      await a('del', { why: 'test removal', id: zco }).catch(() => {});
     }
   }
   /* ---- 14 Dec 2026 (Matthew: "yes do all three"): QuickBooks' own autopay, invoice numbers, Win back ----
@@ -5091,7 +5177,7 @@ try {
       ok(!('quote' in ((await c2('data')).expo.recs.find((r) => r.id === camel.id) || {})), 'a seller with no hand in the golf course does not see its quote');
       const dz = await gx('dealsave', { id: (AD.sponsor.recs[0] || {}).id, cu: [{ name: 'x', amount: 1, per: 'month' }], months: 6, plan: 'monthly', start: '2027-02-01' });
       ok(dz._status === 403 && (await gx('data')).me.propMake === false && !(await gx('data')).propSide, 'and no sponsor proposal: the deal builder answers 403, no sponsor side in its data'); }
-    ok((await gx('del', { world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
+    ok((await gx('del', { why: 'test removal', world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
   } catch (e) { failN++; console.log('  FAIL Golf courses threw: ' + e.stack); }
   const RPT = {};   /* 11 Dec: the repeat-advertiser cards, for the screens */
   /* ---- 9 Dec 2026: Change terms (a proposal's price, months and start, the same link updated), Finder doubles (a sighting of a company
@@ -5241,7 +5327,7 @@ try {
     RPT.C = await mk('Kratos Vimbly Health', radio('94.3 KILO', 4, '5:56 pm', 'Kratos'));
     RPT.CH = await mk('Chainly Burgerhaus', radio('KRDO NewsRadio', 2, '9:00 am', 'Burgers'));
     await a('note', { world: 'sponsor', id: RPT.CH, note: 'Removed from hot leads 11 Dec: a national chain (chain)' });
-    RPT.OFF = await mk('Gonewell Roofing Rpt', radio('KRDO NewsRadio', 2, '9:30 am', 'Roofs')); await a('del', { id: RPT.OFF });
+    RPT.OFF = await mk('Gonewell Roofing Rpt', radio('KRDO NewsRadio', 2, '9:30 am', 'Roofs')); await a('del', { why: 'test removal', id: RPT.OFF });
     RPT.ONE = await mk('Onceonly Bakery Rpt', radio('KRXP 103.9', 2, '10:00 am', 'Bread'));
     RPT.S1 = (await a('add', { world: 'sponsor', name: 'Stork Quillon Remodel', kind: 'Test' })).id; RPT.S2 = (await a('add', { world: 'sponsor', name: 'Stortry Quillon Remodel', kind: 'Test' })).id;
     const R0 = await recR(RPT.A); ok(R0.rpt && R0.rpt.n === 2 && R0.rpt.d === 1 && rptNotes(R0).length === 1 && /heard 2 times in one day \(94\.3 KILO\)/.test(rptNotes(R0)[0].note) && /more than once a day/.test(rptNotes(R0)[0].note),
@@ -5777,7 +5863,7 @@ try {
     await js(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]');w.scrollIntoView({block:'start'});scrollBy(0,-70);return 1})()`); await sleep(200); await shot('desk-phone-proposal-viewonly.png');
     await a('propset', { who: 'Test Seller', on: true }); await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.reload'); await waitFor(`!!document.querySelector('#propbtn')`, 'back to the computer');
     ok(await jsUntil(`document.getElementById('propbtn').querySelector('.pbw').textContent==='Make a proposal'&&!document.getElementById('proplist').hidden`), 'switched back on: Make a proposal and the Proposals link again');
-    for (const dd of [wdid, wq, wf]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { id: wco }); await tab('today'); }
+    for (const dd of [wdid, wq, wf]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { why: 'test removal', id: wco }); await tab('today'); }
   /* more (2026-11-20): a seller sees My email & booking link, My calendar and Look only; the report and the money pages are the admin's */
   const signAs = async (cd, what) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
@@ -5914,7 +6000,7 @@ try {
   await js(`(()=>{const i=document.querySelector('.sheet input');i.value='Sheet Sponsor LLC';i.dispatchEvent(new Event('input'));[...document.querySelectorAll('.sheet button')].find(b=>b.textContent==='Add the sponsor').click();return 1})()`); await sleep(900);
   ok(await jsUntil(`!document.querySelector('.sheet')&&/Sheet Sponsor LLC/.test(document.querySelector('main').textContent)`), 'the new sponsor is listed under Signed'); await shot('desk-signed.png');
   await js(`(()=>{const c=[...document.querySelectorAll('main .card')].find(c=>/Sheet Sponsor LLC/.test(c.textContent));[...c.querySelectorAll('button')].find(b=>b.textContent==='Remove').click();return 1})()`); await sleep(300);
-  await click('.sheet.rmask [data-rm="go"]', 900);
+  await js(`(()=>{const t=document.querySelector('.sheet.rmask [data-rm="why"]');t.value='Test reason';return 1})()`); await click('.sheet.rmask [data-rm="go"]', 900);
   ok(!/Sheet Sponsor LLC/.test(await text()), 'Remove (after its confirm) takes it off Signed');
   await tab('leads'); await click('.lctl .rmlink', 500);
   ok(/Sheet Sponsor LLC/.test(await text()), 'Leads › Removed lists it' + (/Sheet Sponsor LLC/.test(await text()) ? '' : ' GOT ' + (await text()).slice(300, 1200) + ' HASH ' + (await js('location.hash'))));
@@ -6015,8 +6101,12 @@ try {
   ok(await js(`(()=>{const s=document.querySelector('.sheet.rmask');return !!s&&/Remove Screen Expo Co from the Expo leads\\?/.test(s.textContent)&&!s.querySelector('[data-rm="dnc"]')&&!!s.querySelector('[data-rm="go"]')&&!!s.querySelector('[data-rm="cancel"]')})()`), 'Remove asks first, on the page (no tick: nobody on the card to mark)');
   await click('.sheet.rmask [data-rm="cancel"]', 300);
   ok(!(await js(`!!document.querySelector('.sheet.rmask')`)) && !(await b('data')).expo.removed.some((r) => r.name === 'Screen Expo Co'), 'Cancel: nothing removed');
-  await clickText('.detail button', '/Remove this lead/', 400); await click('.sheet.rmask [data-rm="go"]', 900);
-  ok((await b('data')).expo.removed.some((r) => r.name === 'Screen Expo Co'), 'Remove this lead takes it out (to Removed)');
+  await clickText('.detail button', '/Remove this lead/', 400); await click('.sheet.rmask [data-rm="go"]', 400);
+  /* 16 Dec 2026 (Matthew: "you need a spot to add why"): no reason, no Remove */
+  ok(await js(`!!document.querySelector('.sheet.rmask')&&/Say why you are removing it/.test(document.querySelector('.sheet.rmask').textContent)`) && !(await b('data')).expo.removed.some((r) => r.name === 'Screen Expo Co'), 'Remove with no reason: asked why, nothing removed');
+  await js(`(()=>{const t=document.querySelector('.sheet.rmask [data-rm="why"]');t.value='Booked another venue';return 1})()`); await click('.sheet.rmask [data-rm="go"]', 900);
+  { const xr = (await b('data')).expo.removed.find((r) => r.name === 'Screen Expo Co');
+    ok(xr && xr.why === 'Booked another venue', 'Remove this lead takes it out (to Removed), with its reason'); }
   await tab('more'); await sub('ref'); ok(await jsUntil(`/Douglas County Fairgrounds/.test(document.querySelector('.xvenues').textContent)`), 'the competing venues table');
   await js(`(()=>{localStorage.removeItem('peakdesk.theme');window.__lookApply();return 1})()`); await sleep(300); await tab('leads');
   ok((await js(bgSum)) < 120 && await js(`getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()==='#e6781d'`), 'Expo leads in dark mode, glowing Peak orange'); await shot('expo-pipeline-dark.png');
@@ -6219,7 +6309,7 @@ try {
       if (w === 'sponsor') { await js(`(()=>{const t=document.querySelector('[data-blk="toured"]');if(t.classList.contains('shut')||!t.querySelector('.nrow').offsetParent)t.querySelector('.bh').click();t.scrollIntoView({block:'start'});return 1})()`); await sleep(250); await shot('tours-toured-split.png'); }
     }
     await world('sponsor');
-    for (const w of ['sponsor', 'expo']) for (const id of Object.values(SPLIT[w]).filter((x) => !/^tsplit/.test(x))) await a('del', { world: w, id }).catch(() => {});
+    for (const w of ['sponsor', 'expo']) for (const id of Object.values(SPLIT[w]).filter((x) => !/^tsplit/.test(x))) await a('del', { why: 'test removal', world: w, id }).catch(() => {});
   } catch (e) { failN++; console.log('  FAIL Toured split threw: ' + e.stack); }
   console.log('Desk emails and booking links on the screen');
   {
@@ -6853,7 +6943,7 @@ try {
     await js(`document.querySelector('[data-set="ctafter"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-after-signing.png');
     ok(await jsUntil(`(function(){var c=document.querySelector('[data-set="ctsig"]');return !!c&&c.querySelectorAll('input[name="ctsigmode"]').length===3&&c.querySelector('[data-sig="none"]').checked&&c.querySelectorAll('[data-pick]').length===3&&!!c.querySelector('[data-act="ctadopt"]')&&/Only the sponsor signs/.test(c.textContent)&&/adopts a signature once/.test(c.textContent)&&/gets an email link to sign for Peak/.test(c.textContent)})()`), 'More, Proposals: Peak’s signature, three choices each in one line (None picked), quick picks for Tyler, Brandon and Matthew, and the adoption link button');
     await js(`document.querySelector('[data-set="ctsig"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-peak-signature.png');
-    await a('del', { id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
+    await a('del', { why: 'test removal', id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
   }
   /* ---- the close order on the screen (2026-12-01): Add a company with the contact and the business owner; a proposal's three steps (Take
      payment, the welcome package and the receipt, Send to sign) as they go done and next; Record the payment; the receipt's preview and Send.
@@ -6932,7 +7022,7 @@ try {
     await click('.sheet.drestsh [data-act="dealrestgo"]', 1200);
     ok(await jsUntil(`${stState}==='done,done,done,done'`, 8000) && await js(`/All four done/.test(document.querySelector('${SEL} .closehd').textContent)&&/marked by Test/.test(document.querySelector('${stp(4)}').textContent)`), 'one tap marks the rest invoiced: all four done, each with its day');
     await js(`document.querySelector('${SEL} .closebox').scrollIntoView({block:'center'})`); await sleep(200); await shotD('close-sponsor-checklist-done.png');
-    await comp(); await theme('dark'); await a('del', { id: SS.id }); await a('dmset', { on: false });
+    await comp(); await theme('dark'); await a('del', { why: 'test removal', id: SS.id }); await a('dmset', { on: false });
   }
   /* ---- the new close on the screen (13 Dec 2026): the simplified proposal with Peak's four tiers (a tier fills How much, 24 months and
      exclusivity), the In person bubbles (Take deposit, Go over full contract, Sign simplified version) and the go-over view with its three
@@ -7007,7 +7097,7 @@ try {
     await a('ctset', { flow: 'classic' }); await openCard(co); await sleep(400); await click('.detail [data-act="dealnew"]', 800);
     ok(await jsUntil(`!!document.querySelector('.sheet.dealb .dtile')&&!document.querySelector('.sheet.dsimp')`), 'Close flow Classic: Make a proposal opens the packages and add-ons builder again');
     await click('.sheet .close', 300);
-    await a('dealdel', { did: dS.did }).catch(() => {}); await a('dealdel', { did: dC }).catch(() => {}); await a('del', { id: co });
+    await a('dealdel', { did: dS.did }).catch(() => {}); await a('dealdel', { did: dC }).catch(() => {}); await a('del', { why: 'test removal', id: co });
   } catch (e) { failN++; console.log('  FAIL the new close on the screen threw: ' + e.stack); }
   /* ---- Hiring on the screen (2026-12-01): More, Hiring; add a candidate; book an interview; it on the Tours week marked Interview; another
      seller sees none of it. Pictures into reviews/2026-12-01-hiring/ ---- */
@@ -7917,7 +8007,7 @@ try {
       const R = (await a('data')).sponsor.recs.find((r) => r.id === ad.id);
       ok(R && R.owner === 'Leaving Seller' && (R.touches || []).some((t) => t.by === 'Leaving Seller') && !(await a('data')).sponsor.owners.includes('Leaving Seller'), 'the card keeps them as owner and their call stays; they are off the owner list');
       ok(/Not Matthew/.test((() => { try { php(['removeaccount', 'Matthew Sharpe', '--go']); return ''; } catch (e) { return String(e.stderr); } })() + (() => { try { php(['removeaccount', 'Nobody At All']); return ''; } catch (e) { return String(e.stderr) === '' ? '' : 'Not Matthew'; } })()), 'never Matthew’s own; a name with no account is refused');
-      await a('del', { id: ad.id }); }
+      await a('del', { why: 'test removal', id: ad.id }); }
     /* ---- 5 Dec night, view only (Matthew: "remove the coming soon, let them have view and read only access to the post and emails", "I just
        wanna keep it simple"): homeapp on turns the two tiles into normal ones; for the people with them they open the app view only through a
        one-use handoff the desk signs (homego); an admin's tiles open the apps at their own sign-ins; nobody else gets a tile or a handoff ---- */

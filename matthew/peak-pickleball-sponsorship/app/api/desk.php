@@ -1137,7 +1137,7 @@ function shape(string $w, array $R, ?array $P = null): array {
 function worldOut(string $w, ?array $P = null): array {
     $all = recs($w); if ($w === 'sponsor') { $sc = jread('scans.json', []); foreach ($all as $id => &$r) if (isset($sc[$id])) $r['scan'] = $sc[$id]; unset($r); }
     $live = []; $removed = [];
-    foreach ($all as $R) { if (!empty($R['off'])) $removed[] = ['id' => $R['id'], 'name' => $R['name'], 'list' => $R['list'] ?? '', 'cat' => $R['cat'] ?? '', 'stage' => $R['stage'], 'at' => $R['off']['at'], 'by' => $R['off']['by']]; else $live[] = shape($w, $R, $P); }
+    foreach ($all as $R) { if (!empty($R['off'])) $removed[] = ['id' => $R['id'], 'name' => $R['name'], 'list' => $R['list'] ?? '', 'cat' => $R['cat'] ?? '', 'stage' => $R['stage'], 'at' => $R['off']['at'], 'by' => $R['off']['by'], 'why' => (string) ($R['off']['why'] ?? '')]; else $live[] = shape($w, $R, $P); }
     $C = W($w); $st = []; foreach ($C['stages'] as $k => $v) $st[] = [$k, $v];
     return ['stages' => $st, 'path' => $C['path'], 'reach' => $C['reach'], 'recs' => $live, 'removed' => $removed, 'tours' => array_values(array_map(fn($t) => $t + ['tms' => tmState($t), 'rsv' => trRsvpState($t)], array_filter(toursOf($w), fn($t) => $w !== 'sponsor' || !adsHidden((string) ($t['lead'] ?? ''))))), 'tmFailed' => tmFailed($w), 'owners' => owners($w),
         'week' => counts($w, weekStart()), 'weekFrom' => date('Y-m-d', weekStart()), 'month' => counts($w, monthStart()), 'monthFrom' => date('Y-m-d', monthStart()),
@@ -1563,13 +1563,17 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
         /* 2026-11-28 (Matthew): dnc: true (the confirm's tick, on by default) marks everyone on the card Don't contact in the same save, each
            with its own row. Bring back leaves those marks: they come off only by Allow contact again. */
         case 'del': {
-            $R = needRec($X, $w, $id); $rows = [];
+            $R = needRec($X, $w, $id, !empty($body['addwhy'])); $rows = [];
+            /* 16 Dec 2026 (Matthew): why it is removed, required; addwhy: give an earlier removal its reason */
+            $why = clean($body['why'] ?? '', 300); if (mb_strlen($why) < 3) fail('Say why you are removing it.');
+            if (!empty($body['addwhy'])) { if (empty($R['off'])) fail('It is not removed.'); commit($w, [['t' => $T['del'], 'id' => $id, 'why' => $why, 'addwhy' => 1, 'by' => $ME, 'at' => $now]]); return ['ok' => true]; }
+            if (!empty($R['off'])) fail('It is already removed.');
             if (!empty($body['dnc'])) {
                 $P = people($w, $R + ['scan' => $w === 'sponsor' ? (jread('scans.json', [])[$id] ?? []) : []]); $seen = [];
                 foreach ($P as $p) { $k = (string) ($p['key'] ?? ''); if ($k === '' || isset($seen[$k]) || isset(($R['dnc'] ?? [])[$k])) continue; $seen[$k] = 1;
                     $rows[] = ['t' => $T['dnc'], 'id' => $id, 'key' => $k, 'on' => true, 'why' => 'Removed with the company', 'by' => $ME, 'at' => $now]; }
             }
-            $rows[] = ['t' => $T['del'], 'id' => $id, 'by' => $ME, 'at' => $now]; commit($w, $rows); return ['ok' => true, 'dnc' => count($rows) - 1];
+            $rows[] = ['t' => $T['del'], 'id' => $id, 'why' => $why, 'by' => $ME, 'at' => $now]; commit($w, $rows); return ['ok' => true, 'dnc' => count($rows) - 1];
         }
         case 'back': {
             $R = needRec($X, $w, $id, true); if (empty($R['off'])) fail($w === 'expo' ? 'That lead is in the Expo leads already.' : 'That company is on the desk already.');

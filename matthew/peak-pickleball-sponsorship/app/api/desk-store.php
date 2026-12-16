@@ -296,8 +296,17 @@ function apply(array &$M, string $w, array $r): void {
             unset($R); $dirty($id); return;
         }
         case 'golfmove': if (!$has || ($M['recs'][$id]['list'] ?? '') !== GOLF_LIST) return; $M['recs'][$id]['list'] = ''; $M['recs'][$id]['golfMoved'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
-        case 'del': if (!$has) return; $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
-        case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $dirty($id); return;
+        /* 16 Dec 2026 (Matthew: "When you remove a company from the deck you need a spot to add why"): why, on the removal and in its history
+           (rmh: its own list, so hist stays the stage moves that Undo and the sender read).
+           A row with addwhy only gives a removal made before that its reason (written as a new row; the old one is never rewritten). */
+        case 'del': {
+            if (!$has) return; $why = clean($r['why'] ?? '', 300);
+            if (!empty($r['addwhy'])) { if (empty($M['recs'][$id]['off']) || $why === '') return; $M['recs'][$id]['off']['why'] = $why; $M['recs'][$id]['off']['whyBy'] = $by;
+                $M['recs'][$id]['rmh'][] = ['at' => $at, 'by' => $by, 'rm' => 'why', 'why' => $why]; $dirty($id); return; }
+            $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by] + ($why !== '' ? ['why' => $why] : []);
+            $M['recs'][$id]['rmh'][] = ['at' => $at, 'by' => $by, 'rm' => 'off'] + ($why !== '' ? ['why' => $why] : []); $dirty($id); return;
+        }
+        case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $M['recs'][$id]['rmh'][] = ['at' => $at, 'by' => $by, 'rm' => 'back']; $dirty($id); return;
         case 'touch': {
             if (!$has || !is_array($r['touch'] ?? null)) return; $x = $r['touch']; $k = (string) ($r['k'] ?? newKey()); $m = (string) ($x['m'] ?? 'other');
             $T = ['k' => $k, 'at' => $at, 'when' => (int) ($x['when'] ?? $at) ?: $at, 'by' => $by, 'm' => $m, 'out' => (string) ($x['out'] ?? ''), 'note' => (string) ($x['note'] ?? '')];
@@ -843,7 +852,7 @@ function deskMailIn(array $m): array {
     $files = []; foreach ((array) ($m['files'] ?? []) as $f) if (is_string($f) && count($files) < 12) $files[] = clean($f, 120);
     $o = ['from' => strtolower(clean($m['from'] ?? '', 160)), 'name' => clean($m['name'] ?? '', 80), 'subject' => clean($m['subject'] ?? '', 160), 'at' => (int) ($m['at'] ?? 0),
         'text' => mb_substr(trim($text), 0, 3200), 'files' => $files, 'mid' => clean($m['mid'] ?? '', 400), 'mb' => strtolower(clean($m['mb'] ?? '', 160)), 'imid' => clean($m['imid'] ?? '', 300),
-        'auto' => !empty($m['auto']) ? 1 : 0, 'stop' => !empty($m['stop']) ? 1 : 0];
+        'auto' => !empty($m['auto']) ? 1 : 0, 'stop' => !empty($m['stop']) ? 1 : 0, 'mine' => !empty($m['mine']) ? 1 : 0];   /* mine (16 Dec): read from Matthew's own mailbox */
     return array_filter($o, fn($v) => $v !== '' && $v !== [] && $v !== 0);
 }
 /** an email about a hiring interview (from a candidate, or its subject or invite says so): never put on a card (2026-12-01, desk-hiring.php) */
@@ -856,6 +865,9 @@ function deskHiringMail(array $mail): bool {
 function deskReplied(string $w, string $id, string $from, string $note = '', string $by = 'Peak email', string $ref = '', bool $stop = false, array $mail = [], bool $alert = true): array {
     W($w); $from = clean($from, 160); $note = clean($note, 600); $by = clean($by, 60) ?: 'Peak email'; $ref = clean($ref, 200); $mail = $mail ? deskMailIn($mail) : [];
     if (deskHiringMail($mail)) return ['ok' => true, 'dup' => true, 'hiring' => true, 'stage' => ''];   /* 2026-12-01: a candidate's answer stays in Hiring */
+    /* 16 Dec 2026: an email that only looks like a reply ("we have received your email", "this mailbox is no longer monitored", a ticket
+       system's receipt) is an auto-reply, whoever passes it in: on the card as one (deskAutoReplied: Matthew's when it answers his email) */
+    if ($mail && !$stop && deskAutoMail($mail)) return deskAutoReplied($w, $id, $from, $mail, $by, $ref);
     return withLock(function () use ($w, $id, $from, $note, $by, $ref, $stop, $mail, $alert) {
         sync($w, true); $R = recs($w)[$id] ?? null;
         if (!$R) return ['ok' => false, 'error' => 'No such lead.', 'code' => 404];
@@ -871,17 +883,23 @@ function deskReplied(string $w, string $id, string $from, string $note = '', str
            (a My-leads one, or one to his automatic email logged with no email kept) makes the company his, when nobody (or "Peak email") had
            it. A seller who already took it keeps it; he is told (deskAlertReply). Never on a STOP. */
         $blast = !$mail && $by === PE_BY;
-        if (($priv || $blast) && !$stop && ownerOpen((string) $R['owner']) && defined('IN_OWNER') && in_array(IN_OWNER, owners($w), true)) $rows[] = rowOwner($w, $id, IN_OWNER, $by, $now);
+        /* 16 Dec 2026 (Matthew: "Make sure that any company that responds to my email gets moved off the to contact list and becomes one of
+           my leads"): a reply the sender read from Matthew's OWN mailbox (his Hot leads go from it) never reaches the desk's Inbox, so it was
+           never "My leads" and the card stayed open (Denver Pops, 14 Dec; Marie Jewelers, 16 Dec). Such a reply, or one from Peak
+           Partnerships' Junk folder that answers his send (deskMailHis), is his as well: owner, hidden from the others, him alone alerted. */
+        $his = !$priv && !$stop && $mail && $by === PE_BY && deskMailHis($w, $id, $mail);
+        if ($his) $rows[0]['touch']['mail']['his'] = 1;   /* kept with their email: the card hides it from everyone but Matthew (inCardHide) */
+        if (($priv || $blast || $his) && !$stop && ownerOpen((string) $R['owner']) && defined('IN_OWNER') && in_array(IN_OWNER, owners($w), true)) $rows[] = rowOwner($w, $id, IN_OWNER, $by, $now);
         $nd = (string) ($R['next']['date'] ?? ''); $open = in_array((string) $R['owner'], ['', $by], true);
         $r = stageRank($w, (string) $R['stage']); $reaching = $r >= 0 && $r < $C['reach'];
         if ($stop && $open && $reaching) {
             $back = date('Y-m-d', strtotime('+' . STOP_BACK_DAYS . ' days', $now)); $why = 'Asked not to be emailed again';
             $rows[] = rowStage($w, $id, 'notnow', $by, $now, ['back' => $back, 'why' => $why, 'tk' => $k]);
             $rows[] = rowNext($w, $id, ['date' => $back, 'what' => 'Come back to them: ' . $why . ' (no more emails)'], $by, $now);
-        } elseif (!$priv && (!$blast || $stop) && !in_array($R['stage'], $C['done'], true) && ($nd === '' || $nd > date('Y-m-d')) && (!$stop || !$open))
+        } elseif (!$priv && !$his && (!$blast || $stop) && !in_array($R['stage'], $C['done'], true) && ($nd === '' || $nd > date('Y-m-d')) && (!$stop || !$open))
             $rows[] = rowNext($w, $id, ['date' => date('Y-m-d'), 'what' => $stop ? 'They asked not to be emailed again: no more emails' : 'They replied to the email: answer them'], $by, $now);
         commit($w, $rows);
-        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '', $blast, $mail);
+        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '', $blast || $his, $mail);
         return ['ok' => true, 'k' => $k, 'stage' => recs($w)[$id]['stage']];
     });
 }
@@ -895,11 +913,139 @@ function deskAutoReplied(string $w, string $id, string $from, array $mail, strin
         if (!$R) return ['ok' => false, 'error' => 'No such lead.', 'code' => 404];
         if ($ref !== '') foreach ($R['touches'] as $t) if (($t['ref'] ?? '') === $ref) return ['ok' => true, 'dup' => true, 'k' => $t['k'], 'stage' => $R['stage']];
         $now = time(); $k = newKey(); $when = !empty($mail['at']) && $mail['at'] <= $now ? (int) $mail['at'] : $now;
-        $touch = ['m' => 'email', 'out' => 'auto', 'note' => 'An automatic reply' . ($from !== '' ? ' from ' . $from : '') . ' (out of office or similar): not a reply.', 'when' => $when, 'auto' => 1, 'mail' => $mail];
+        $kind = deskAutoKind($mail); $back = $kind === 'ooo' ? deskBackDate((string) ($mail['subject'] ?? '') . "\n" . (string) ($mail['text'] ?? ''), $when) : null;
+        $what = ['ooo' => 'an out of office', 'dead' => 'a "mailbox no longer monitored" notice', 'receipt' => 'an automatic "we got your email"'][$kind];
+        $touch = ['m' => 'email', 'out' => 'auto', 'note' => 'An automatic reply' . ($from !== '' ? ' from ' . $from : '') . ' (' . $what . ($back ? ', back ' . date('D M j', (int) strtotime($back)) : '') . '): not a person answering.', 'when' => $when, 'auto' => 1, 'mail' => $mail];
         if ($ref !== '') $touch['ref'] = $ref;
-        commit($w, [rowTouch($w, $id, $k, $touch, $by, $now)]);
-        return ['ok' => true, 'k' => $k, 'stage' => recs($w)[$id]['stage']];
+        $his = $by === PE_BY && ((function_exists('inMailPrivate') && inMailPrivate($mail)) || deskMailHis($w, $id, $mail));
+        if ($his) $touch['mail']['his'] = 1;
+        $rows = [rowTouch($w, $id, $k, $touch, $by, $now)];
+        /* 16 Dec 2026 (Matthew: "automatic replies should still come to my lead section. Because if they do decide to reply i need to be the
+           one to get it. Or if its an email that says that they are out of office we can schedule a time to email them back"): an automatic
+           answer to his email makes the company his like a reply does (a seller who already has it keeps it; he is told), it leaves every
+           automatic list (deskRepliedOf counts it), and his next step is set: back in office -> email them the first working day after;
+           no date -> 7 days on; a dead mailbox -> find another contact, today. Never a bounce (deskBounced). */
+        if ($his) {
+            $own = (string) $R['owner']; $take = ownerOpen($own) && defined('IN_OWNER') && in_array(IN_OWNER, owners($w), true);
+            if ($take) $rows[] = rowOwner($w, $id, IN_OWNER, $by, $now);
+            $nx = $R['next'] ?? null; $C = W($w);
+            if (($take || (defined('IN_OWNER') && $own === IN_OWNER)) && !in_array($R['stage'], $C['done'], true) && (empty($nx['date']) || (string) ($nx['by'] ?? '') === PE_BY)) {
+                if ($kind === 'dead') $n = ['date' => date('Y-m-d', $now), 'what' => 'Their mailbox is no longer monitored: find another contact'];
+                elseif ($back) $n = ['date' => deskNextWorkday($back), 'what' => 'Back in office ' . date('M j', (int) strtotime($back)) . ': email them again'];
+                else $n = ['date' => date('Y-m-d', $now + 7 * 86400), 'what' => 'Automatic reply, no date given: email them again'];
+                $rows[] = rowNext($w, $id, $n, $by, $now);
+            }
+            if (!$take && !ownerOpen($own) && (!defined('IN_OWNER') || $own !== IN_OWNER) && function_exists('alertNew') && function_exists('inOwnerWho'))
+                try { alertNew('ar:' . ($ref !== '' ? $ref : $k), 'reply', trim((string) ($R['name'] ?? 'A company')) . ' sent an automatic reply to your email · ' . $own . ' owns the card', './#card/' . $w . '/' . $id, inOwnerWho()); } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
+        }
+        commit($w, $rows);
+        return ['ok' => true, 'k' => $k, 'stage' => recs($w)[$id]['stage'], 'his' => $his];
     });
+}
+/** which automatic answer: 'dead' (the mailbox is no longer monitored), 'ooo' (out of office, away, on leave), 'receipt' (anything else) */
+function deskAutoKind(array $m): string {
+    $all = (string) ($m['subject'] ?? '') . "\n" . mb_substr((string) ($m['text'] ?? ''), 0, 1500);
+    if (preg_match('/\b(?:mail ?box|inbox|e-?mail(?: address)?|address|account) (?:is |has been )?(?:no longer|not) (?:being )?(?:monitored|in use|active|checked|read)\b/iu', $all)) return 'dead';
+    if (preg_match('/\b(?:out of (?:the )?office|ooo\b|away from (?:the|my) (?:office|desk|e-?mail)|on (?:vacation|holiday|leave|pto|maternity|paternity)|(?:currently )?(?:traveling|travelling)|i am (?:currently )?(?:out|away)|i\'m (?:currently )?(?:out|away)|limited access to (?:my )?e-?mail|return(?:ing)? (?:to the office )?on|back in the office)/iu', $all)) return 'ooo';
+    return 'receipt';
+}
+/** the day an out of office says they are back ('Y-m-d'), or null: "until Monday, December 21", "through 12/21", "returning Jan 4, 2027",
+    "back on the 21st" is not read. A date without a year is this year, or next year when that is more than 60 days back; a date that has
+    passed (an out of office left on: "through 10/29" in November) is no date. */
+function deskBackDate(string $t, int $at): ?string {
+    $t = str_replace(["\u{00A0}", "\u{2019}"], [' ', "'"], $t);
+    $kw = '(?:until|till|til|through|thru|to|return(?:ing)?|back|returns|in the office|in office|re-?turn to the office)(?:\s+(?:to the office|in the office|in office|on|by|the office))*\s*(?:on\s+)?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\.?,?\s+)?';
+    $mon = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
+    $mk = function (int $mo, int $d, ?int $y) use ($at): ?string {
+        $y0 = (int) date('Y', $at); if ($y !== null && $y < 100) $y += 2000;
+        if (!checkdate($mo, $d, $y ?? $y0)) return null;
+        $ts = mktime(12, 0, 0, $mo, $d, $y ?? $y0);
+        if ($y === null && $ts < $at - 60 * 86400) $ts = mktime(12, 0, 0, $mo, $d, $y0 + 1);
+        if ($ts < $at - 86400 || $ts > $at + 200 * 86400) return null;
+        return date('Y-m-d', $ts);
+    };
+    if (preg_match('/\b' . $kw . '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?/iu', $t, $m))
+        return $mk($mon[strtolower(substr($m[1], 0, 3))], (int) $m[2], isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null);
+    if (preg_match('/\b' . $kw . '(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/iu', $t, $m))
+        return $mk((int) $m[1], (int) $m[2], isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null);
+    if (preg_match('/\b(?:until|till|through|thru|return(?:ing)?(?: to the office)?(?: on)?|back(?: in the office)?(?: on)?)\s+(?:this\s+|next\s+)?(mon|tues|wednes|thurs|fri|satur|sun)day\b/iu', $t, $m)) {
+        $ts = strtotime('next ' . $m[1] . 'day', $at); return $ts ? date('Y-m-d', $ts) : null;
+    }
+    return null;
+}
+/** the first working day (Mon-Fri) after a day */
+function deskNextWorkday(string $day): string { $ts = strtotime($day . ' 12:00 +1 day'); while ((int) date('N', $ts) >= 6) $ts += 86400; return date('Y-m-d', $ts); }
+
+/* ---- replies to Matthew's email (16 Dec 2026, Matthew: "Make sure that any company that responds to my email gets moved off the to
+   contact list and becomes one of my leads. I dont want the same thing that happened with the raceway to happen with everything else.")
+   1. deskAutoMail: what only looks like a reply. A "Re:" from a robot is not someone answering: out of office, "we have received your
+      email", "this mailbox is no longer monitored", a ticket system's receipt (16 Dec: Philips Healthcare.Orders, Independent Bank, Colorado
+      Barricade, Mash Mechanix, SoCo Smiles came in as replies). It goes on the card as an automatic reply (deskAutoReplied), not an
+      answer; since Matthew's second word that day ("automatic replies should still come to my lead section") it makes the company his
+      all the same, with a next step from what it says (deskAutoKind, deskBackDate). Bounces are not answers (deskBounced).
+   2. deskMailHis: an email that is Matthew's though the desk's Inbox never had it as mail (his own mailbox, Junk, an Other auto-reply).
+   3. deskReplyReal / deskRepliedOf / deskRepliedDomains: a company that answered (anyone's reply, a STOP, an automatic reply) is off
+      every automatic email list (the Peak email sender's pmCompanySkip and pmImport, by the company and by its email domain) and off the
+      outreach accounts' list (desk-outreach.php otLockWhy). Nothing is written for it: it is read from the card's touches each time, so
+      it covers the past too. ---- */
+const DESK_SHARED_MB = 'partnerships@peakpickleball.us';
+/* the subject (Re:/Fw: taken off first) of an automatic answer */
+const DESK_AUTO_SUBJ = '/^(?:automatic reply|auto(?:matic)?[- ]?(?:reply|response|acknowledge?ment)|autoreply|out of (?:the )?office|ooo\b|away from|on vacation|i am (?:currently )?out\b'
+    . '|(?:attention:?\s*)?(?:this )?mail ?box (?:is )?(?:no longer|not) (?:being )?monitored|attention:\s*mail ?box'
+    . '|thank(?:s| you) for (?:your |the )?(?:e-?mail|message|inquiry|enquiry|submission|request|contacting|reaching out)\b'
+    . '|(?:we(?:\'ve| have) )?received your (?:e-?mail|message|inquiry|enquiry|request)|(?:your )?(?:request|inquiry|enquiry|message|ticket|case) (?:has been |was |is )?(?:received|created|opened|logged)\b)'
+    . '|\[(?:ticket|case|incident|request)\s*(?:#|id|no\.?)?\s*:?\s*[a-z0-9-]{3,}\]|\b(?:ticket|case|incident) (?:#|number|no\.?|id)\s*:?\s*[a-z0-9-]{3,}/iu';
+/* their words that only a robot writes */
+const DESK_AUTO_TEXT = ['/\b(?:this|the|our) (?:e-?mail )?(?:mail ?box|inbox|e-?mail(?: address)?|address|account) (?:is|has been) (?:no longer|not) (?:being )?(?:monitored|in use|active|checked|read)\b/iu',
+    '/\b(?:we|i)(?:\'ve| have| has)? (?:successfully )?received your (?:e-?mail|message|inquiry|enquiry|request|note|submission)\b/iu',
+    '/\byour (?:e-?mail|message|inquiry|enquiry|request|submission|note) (?:has been|was|is) (?:successfully )?received\b/iu',
+    '/\bconfirmation that we (?:have )?received\b/iu',
+    '/\bthis is an? (?:automated|automatic|auto-generated|computer-generated) (?:reply|response|message|e-?mail|acknowledge?ment|notification)\b/iu',
+    '/\b(?:a |your )?(?:support )?(?:ticket|case) (?:number |#\s*|id )?:?\s*[a-z0-9-]{3,} (?:has been|was) (?:created|opened|logged|assigned)\b/iu'];
+/* "Thank you for your inquiry, we will try and respond within 24hrs.": only in a short email (a person who writes back says more) */
+const DESK_AUTO_THANKS = '/^\W*(?:(?:hi|hello|dear|greetings)\b[^.!?\n]{0,40}?[,.!:\n]\s*)?thank(?:s| you) for (?:your (?:e-?mail|message|inquiry|enquiry|note|interest|submission)|contacting(?: us)?|reaching out(?: to [^.!?,\n]{1,60})?|writing(?: to [^.!?,\n]{1,60})?)[^.!?\n]{0,80}?[.!,;:]?\s*'
+    . '(?:we|someone|one of our|a (?:member|representative)[^.!?\n]{0,40}?)\s*(?:will|\'ll|shall)\s+(?:try (?:and|to) )?(?:respond|reply|get back|be in touch|contact you|follow up|review)[^.!?\n]{0,80}?(?:within|as soon as|shortly|soon|in (?:\d|one|two|three|a few)|business (?:day|hour)|\d+\s*(?:hrs?|hours?|days?))/iu';
+/** true for an automatic answer (an out of office, a receipt, an unmonitored mailbox, a ticket system): never a reply */
+function deskAutoMail(array $m): bool {
+    if (!empty($m['auto'])) return true;
+    $f = strtolower(trim((string) ($m['from'] ?? '')));
+    if (preg_match('/^(?:[a-z0-9._+-]*[._+-])?(?:no-?reply|do-?not-?reply|donotreply|auto-?reply|autoresponder)(?:[._+-][a-z0-9._+-]*)?@|^(?:mailer-daemon|postmaster)@/', $f)) return true;
+    $s = trim((string) preg_replace('/^\s*(?:(?:re|aw|fw|fwd|sv|antw|wg)\s*(?:\[\d+\])?\s*:\s*)+/iu', '', (string) ($m['subject'] ?? '')));
+    if ($s !== '' && preg_match(DESK_AUTO_SUBJ, $s)) return true;
+    $t = trim(str_replace(["\r", "\u{00A0}", "\u{2019}"], ['', ' ', "'"], (string) ($m['text'] ?? '')));
+    if ($t === '') return false;
+    $head = mb_substr($t, 0, 1500);
+    foreach (DESK_AUTO_TEXT as $re) if (preg_match($re, $head)) return true;
+    return mb_strlen($t) <= 700 && (bool) preg_match(DESK_AUTO_THANKS, $t);
+}
+/** a reply on this card that is Matthew's though it never was on the desk's Inbox: read from his own mailbox (mine, or any mailbox but Peak
+    Partnerships'), or read from Peak Partnerships' Junk folder and answering his send (inViaOf: his blast or his desk email, by address,
+    card or domain). One the desk's Inbox has is left to its lane (My leads or not; his Send to the Inbox is his choice). */
+function deskMailHis(string $w, string $id, array $mail): bool {
+    $hisBox = !empty($mail['mine']) || (($mb = strtolower(trim((string) ($mail['mb'] ?? '')))) !== '' && $mb !== DESK_SHARED_MB);
+    if (!function_exists('inGet') || !function_exists('inViaOf')) return $hisBox;
+    $mid = (string) ($mail['mid'] ?? ''); $imid = (string) ($mail['imid'] ?? '');
+    if (!$hisBox && ($mid !== '' || $imid !== '') && ($IR = inGet(inIid($imid, $mid))) && ($IR['cat'] ?? '') === 'mail') return false;   /* the Inbox's lane decides (an Other one, an auto-reply: its send does) */
+    try { $S = inSends(); } catch (Throwable $e) { $S = null; }
+    if ($S === null) return $hisBox;
+    /* what it answers, when the sender's log knows (a seller's desk email sent from his mailbox before 19 Nov stays the seller's) */
+    $v = inViaOf(['from' => (string) ($mail['from'] ?? ''), 'at' => (int) ($mail['at'] ?? 0) ?: time(), 'card' => ['w' => $w, 'id' => $id]], $S);
+    return ($v['k'] ?? 'none') !== 'none' ? ($v['own'] ?? '') === 'me' : $hisBox;
+}
+/** a touch that is the company answering: a reply (by email or otherwise; a STOP too) or, since Matthew's 16 Dec change, an automatic reply; never a bounce */
+function deskReplyReal(array $t): bool { return in_array((string) ($t['out'] ?? ''), ['replied', 'auto'], true); }
+/** the card's newest real reply (a touch), or null */
+function deskRepliedOf(array $R): ?array { $o = null; foreach ((array) ($R['touches'] ?? []) as $t) if (deskReplyReal((array) $t) && (!$o || (int) ($t['when'] ?? 0) >= (int) ($o['when'] ?? 0))) $o = $t; return $o; }
+/** the email domains of every company that really replied (sponsor and expo cards, removed ones too): [domain => company name]. The domain
+    of who wrote, and of every address on that card. Free and shared mail domains are never in it (inDomOf). */
+function deskRepliedDomains(?array $SP = null, ?array $XP = null): array {
+    $o = []; if (!function_exists('inDomOf')) return $o;
+    foreach ([$SP ?? recsAll('sponsor'), $XP ?? recsAll('expo')] as $A) foreach ((array) $A as $R) {
+        $R = (array) $R; $hit = false;
+        foreach ((array) ($R['touches'] ?? []) as $t) if (deskReplyReal((array) $t)) { $hit = true; $d = inDomOf((string) ($t['mail']['from'] ?? '')); if ($d !== '') $o[$d] ??= (string) ($R['name'] ?? ''); }
+        if ($hit) foreach (recEmails($R) as $e) { $d = inDomOf($e); if ($d !== '') $o[$d] ??= (string) ($R['name'] ?? ''); }
+    }
+    return $o;
 }
 /* a time booked from the email's "book a time" page (2026-11-18): a tour on the desk (a call says so in its note), the company moves to
    Meeting / tour booked (expo: Tour booked) from anywhere earlier, as a tour booked by hand does. Nobody becomes owner. $ref makes a repeat

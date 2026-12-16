@@ -2399,7 +2399,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!research()) { var bk = el('p', 'rmback'), bl = el('button', 'lnk', '‹ Back to Leads'); bl.type = 'button'; bl.setAttribute('data-act', 'leadsback'); bl.addEventListener('click', function () { S.sub[S.world + 'leads'] = 'all'; S.sel = null; remember(); draw(); }); bk.appendChild(bl); bk.appendChild(el('span', null, ' Removed: ' + R.length + (R.length === 1 ? ' company' : ' companies') + '. Bring one back to put it on the desk again.')); main.appendChild(bk); }
     R.forEach(function (x) {
       var r = el('div', 'row'); r.style.cursor = 'default'; r.setAttribute('data-id', x.id); r.appendChild(el('div', 'sc', '–'));
-      var nm = el('div', 'nm'); nm.appendChild(el('b', null, x.name)); nm.appendChild(el('small', null, [isX() ? x.cat : LISTNAME[x.list], STN(x.stage), 'removed by ' + whoFull(x.by) + ', ' + ago(x.at)].filter(Boolean).join(' · '))); r.appendChild(nm);
+      var nm = el('div', 'nm'); nm.appendChild(el('b', null, x.name)); nm.appendChild(el('small', null, [isX() ? x.cat : LISTNAME[x.list], STN(x.stage), 'removed by ' + whoFull(x.by) + ', ' + ago(x.at)].filter(Boolean).join(' · ')));
+      if (x.why) nm.appendChild(el('small', 'rmwhyline', 'Why: ' + x.why)); r.appendChild(nm);   /* 16 Dec 2026 */
       var bb = el('button', 'btn small ghost', 'Bring back'); bb.type = 'button'; bb.addEventListener('click', function () { save('back', { id: x.id }, 'Back on the desk: ' + x.name); }); r.appendChild(bb);
       list.appendChild(r);
     });
@@ -3182,7 +3183,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
        the research and the Repeat advertiser notes go in a folded Research list under the activity, newest first */
     var resN = [];
     (r.notes || []).forEach(function (n) { if (isResNote(n)) resN.push(n); else items.push({ at: n.at, k: 'n', n: n }); });
-    (r.hist || []).forEach(function (h) { items.push({ at: h.at, k: 's', h: h }); });
+    (r.hist || []).concat(r.rmh || []).forEach(function (h) { items.push({ at: h.at, k: 's', h: h }); });   /* 16 Dec: rmh, Remove and Bring back with why */
     (r.cedits || []).forEach(function (c) { items.push({ at: c.at, k: 'c', c: c }); });
     items.sort(function (a, b) { return b.at - a.at; });
     var tl = el('div', 'tl'); tl.style.marginTop = '8px'; s.appendChild(tl);
@@ -3215,7 +3216,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         (x.c.chg || []).forEach(function (g) { body.appendChild(el('div', 'chg', (FLD[g[0]] || g[0]) + ': ' + (g[1] || '(blank)') + ' → ' + (g[2] || '(cleared)'))); });
         body.appendChild(el('small', null, whoFull(x.c.by) + ', ' + when(x.c.at)));
       } else {
-        body.appendChild(el('span', null, (x.h.undo ? 'Back to ' : 'Moved to ') + STN(x.h.to) + (x.h.why ? ': ' + x.h.why : ''))); body.appendChild(el('small', null, whoFull(x.h.by) + ', ' + when(x.h.at)));
+        body.appendChild(el('span', null, x.h.rm ? (x.h.rm === 'back' ? 'Brought back onto the desk' : x.h.rm === 'why' ? 'Why it was removed: ' + (x.h.why || '') : 'Removed from the desk' + (x.h.why ? ': ' + x.h.why : '')) : (x.h.undo ? 'Back to ' : 'Moved to ') + STN(x.h.to) + (x.h.why ? ': ' + x.h.why : '')));   /* 16 Dec: removals in the history */ body.appendChild(el('small', null, whoFull(x.h.by) + ', ' + when(x.h.at)));
       }
       tl.appendChild(it);
     });
@@ -3270,8 +3271,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   }
   /* the Remove confirm (2026-11-28, Matthew: "going forward lets prompt that message on removal"): Remove asks once, with "Don't contact them
      again" ticked; untick it to only remove. dncLabel null: no tick (nobody on the card to mark, or they are marked already). fn(dnc) saves. */
-  function removeAsk(title, text, dncLabel, fn) {
+  /* 16 Dec 2026 (Matthew: "When you remove a company from the deck you need a spot to add why"): askWhy: a reason is asked for and required
+     (a company; not a person on a card); fn(dnc, why) */
+  function removeAsk(title, text, dncLabel, fn, askWhy) {
     var sh = sheet(title), cb = null; sh.box.classList.add('rmask'); sh.box.appendChild(el('p', null, text));
+    var wl = el('label', 'rmwhy'), wt = el('textarea'); if (!askWhy) wl.hidden = true; wl.appendChild(el('b', null, 'Why are you removing it?')); wt.rows = 2; wt.maxLength = 300; wt.setAttribute('data-rm', 'why'); wt.placeholder = 'e.g. Not looking to sponsor anyone at this time';
+    wl.appendChild(wt); wl.style.cssText = 'display:grid;gap:4px;margin:8px 0'; sh.box.appendChild(wl);
     if (dncLabel) {
       var box = el('div', 'tmtick'), lab = el('label'); cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.setAttribute('data-rm', 'dnc');
       lab.appendChild(cb); lab.appendChild(el('span', null, dncLabel)); box.appendChild(lab);
@@ -3280,15 +3285,16 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var row = el('div', 'seg'), go = el('button', 'btn', 'Remove'), no = el('button', 'btn ghost', 'Cancel'); row.style.marginTop = '12px';
     go.type = 'button'; no.type = 'button'; go.setAttribute('data-rm', 'go'); no.setAttribute('data-rm', 'cancel'); row.appendChild(go); row.appendChild(no); sh.box.appendChild(row);
     no.addEventListener('click', sh.close);
-    go.addEventListener('click', function () { go.disabled = true; var d = !!(cb && cb.checked); sh.close(); fn(d); });
-    go.focus();
+    var need = el('small', null, ''); need.style.color = 'var(--warn)'; sh.box.appendChild(need);
+    go.addEventListener('click', function () { var why = wt.value.trim(); if (askWhy && why.length < 3) { need.textContent = 'Say why you are removing it.'; wt.focus(); return; } go.disabled = true; var d = !!(cb && cb.checked); sh.close(); fn(d, why); });
+    (askWhy ? wt : go).focus();
   }
   function removeRec(r) {
     var marks = (r.people || []).filter(function (p) { return p.key && !p.dnc; }).length;
     removeAsk('Remove ' + r.name + (isX() ? ' from the Expo leads?' : ' from the desk?'), 'Its touches, notes and history are kept, and you can bring it back from Removed.',
-      marks ? 'Don’t contact ' + (marks === 1 ? 'the person' : 'the ' + marks + ' people') + ' on this card again (blocks email from the desk and the blasts)' : null, function (dnc) {
-        return save('del', { id: r.id, dnc: dnc }, 'Removed: ' + r.name + (dnc ? ' (Don’t contact marked)' : '')).then(function (j) { if (j && j.ok) { S.sel = null; draw(); } });
-      });
+      marks ? 'Don’t contact ' + (marks === 1 ? 'the person' : 'the ' + marks + ' people') + ' on this card again (blocks email from the desk and the blasts)' : null, function (dnc, why) {
+        return save('del', { id: r.id, dnc: dnc, why: why }, 'Removed: ' + r.name + (dnc ? ' (Don’t contact marked)' : '')).then(function (j) { if (j && j.ok) { S.sel = null; draw(); } });
+      }, true);
   }
 
   /* ---- looked up: what the company's website shows (2026-10-24) ---- */

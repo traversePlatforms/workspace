@@ -167,6 +167,9 @@ function otLockWhy(string $w, array $R, string $me, ?array $claimed = null): str
         foreach ($R['touches'] ?? [] as $t) if ($other($t['by'] ?? '')) return OT_TEAM;
         foreach ($R['notes'] ?? [] as $n) if ($other($n['by'] ?? '') && str_starts_with((string) ($n['note'] ?? ''), 'Warm reply, for Matthew:')) return OT_TEAM; }
     $claimed ??= otClaimed(); foreach (recEmails($R) as $e) if (isset($claimed[$e])) return OT_TEAM;
+    /* 16 Dec 2026 (Matthew: "any company that responds to my email gets moved off the to contact list"): a company that really answered
+       (a reply on the card, a STOP too; never an auto-reply) is past first contact, whoever it answered */
+    if (function_exists('deskRepliedOf') && deskRepliedOf($R)) return OT_ALONG;
     $rk = stageRank($w, (string) $R['stage']); if ($rk < 0 || $rk >= (int) W($w)['reach']) return OT_ALONG;
     return '';
 }

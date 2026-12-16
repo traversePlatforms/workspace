@@ -568,6 +568,22 @@ try {
   out = await cron(T(2026, 11, 24, 11));
   const ot = (desk().sponsor[DR.id].touches || []).find(t => t.mail && t.mail.from === 'old@before.com');
   ok(ot && ot.mail.mb === 'm.sharpe@peakpickleball.us' && /yes please/.test(ot.mail.text) && !events().some(e => e.t === 'reply' && e.mail && e.mail.mid === 'o2') && !M.patched.length, 'Matthew’s own mailbox: a reply to an email sent from it before is read; mail from others stays his; nothing there is marked');
+  /* 16 Dec 2026 (Matthew: "any company that responds to my email ... becomes one of my leads"; the raceway in his own mailbox): someone else
+     at a company he emailed from his mailbox is matched by the domain; an automatic answer is told by its words; both carry mine */
+  { const DR2 = Object.values(desk().sponsor).find(R => !R.off && R.list !== 'renew' && R.stage === 'new' && !(R.touches || []).length && R.id !== DR.id);
+    await php('pmLog(["t" => "deskmail", "ref" => "dm00000000f1", "to" => "boss@domtest.com", "from" => "m.sharpe@peakpickleball.us", "w" => "sponsor", "org" => getenv("ORG"), "company" => "Dom", "by" => "Matthew Sharpe", "subject" => "Partnering", "ok" => true, "at" => time() - 3600]); echo "ok";', { ORG: DR2.id });
+    M.meInbox = [{ id: 'd1', from: { emailAddress: { address: 'coo@domtest.com', name: 'The COO' } }, subject: 'Domtest and Peak', bodyPreview: 'ZZCOO let us talk next week', internetMessageId: '<d1@domtest.com>', receivedDateTime: new Date().toISOString() },
+      { id: 'd2', from: { emailAddress: { address: 'boss@domtest.com' } }, subject: 'RE: Partnering', bodyPreview: 'Thank you for contacting Domtest. We have received your email and will respond in 1-3 business days.', internetMessageId: '<d2@domtest.com>', receivedDateTime: new Date().toISOString() },
+      { id: 'd3', from: { emailAddress: { address: 'pal@gmail.com' } }, subject: 'Hi', bodyPreview: 'unrelated', internetMessageId: '<d3@gmail.com>', receivedDateTime: new Date().toISOString() }];
+    M.unique.d2 = 'Thank you for contacting Domtest. We have received your email and will respond in 1-3 business days.';
+    out = await cron(T(2026, 11, 24, 12));
+    const TT = desk().sponsor[DR2.id].touches || [], tc = TT.find(t => t.mail && t.mail.from === 'coo@domtest.com'), tb = TT.find(t => t.mail && t.mail.from === 'boss@domtest.com');
+    ok(tc && tc.out === 'replied' && tc.mail.mine === 1 && tc.mail.his === 1 && /ZZCOO/.test(tc.mail.text), 'his own mailbox: a colleague on the domain he emailed (new subject, no thread) goes on that card as a reply to him');
+    ok(tb && tb.out === 'auto' && tb.mail.his === 1 && events().some(e => e.t === 'auto' && e.to === 'boss@domtest.com') && !events().some(e => e.t === 'reply' && e.to === 'boss@domtest.com'), '“We have received your email” under a Re: subject is an automatic reply (by its words), his too');
+    ok(!TT.some(t => t.mail && t.mail.from === 'pal@gmail.com') && !events().some(e => e.mail && e.mail.mid === 'd3'), 'a gmail.com stranger stays his own mail, untouched');
+    const AU = JSON.parse(await php('echo json_encode([pmIsAuto(["subject" => "Re: Partnering"], "This mailbox is no longer monitored."), pmIsAuto(["subject" => "Re: Partnering"], "Thank you for reaching out, but we are not interested at this time."), pmInboxOther(["from" => ["emailAddress" => ["address" => "info@x.com"]], "subject" => "THANK YOU FOR YOUR EMAIL - Philips Healthcare"], false, "This is a confirmation that we have received your inquiry.")]);'));
+    ok(JSON.stringify(AU) === JSON.stringify([true, false, 'auto-reply']), 'pmIsAuto / pmInboxOther read the words too ' + JSON.stringify(AU));
+    M.meInbox = []; }
   const rt2 = JSON.parse(await php(String.raw`echo json_encode([pmReplyText("Thanks!\n\n-----Original Message-----\nFrom: x"), pmReplyText("Sure\r\n\r\n________________________________\r\nFrom: Peak\r\nSent: Wed"), pmReplyText("ok then\nFrom: Peak Partnerships <p@x.com>\nSent: Wednesday\nTo: k"), pmReplyText("> quoted line\nmine"), mb_strlen(pmReplyText(str_repeat("a", 5000)))]);`));
   ok(rt2[0] === 'Thanks!' && rt2[1] === 'Sure' && rt2[2] === 'ok then' && rt2[3] === 'mine' && rt2[4] < 3100, 'their own words: Original Message, Outlook’s line and From/Sent block, ">" lines cut; long ones capped ' + JSON.stringify(rt2.slice(0, 4)));
   const deskLog = fs.readFileSync(path.join(DESK, 'events.log'), 'utf8');

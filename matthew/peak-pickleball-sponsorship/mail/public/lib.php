@@ -532,7 +532,8 @@ const PM_TOUCH_DAYS = 14;            /* a company a person touched within this m
 const PM_DESK_TRIES = 48;            /* a desk write is tried this many hours, then given up (and shown) */
 const PM_SKIP = ['picked' => 'held back on the pick list (picks.json)', 'removed' => 'removed from the desk', 'sponsor' => 'already a Peak sponsor', 'signed' => 'signed or booked', 'stage' => 'someone is working it',
     'owned' => 'owned by someone', 'touched' => 'touched by a person in the last ' . PM_TOUCH_DAYS . ' days', 'noemail' => 'no email on file', 'noaddress' => 'no address that can be emailed',
-    'golf' => 'a golf course (the desk\'s Golf courses tab): never on a blast'];
+    'golf' => 'a golf course (the desk\'s Golf courses tab): never on a blast',
+    'replied' => 'they answered (a reply or an automatic reply on the desk card): Matthew or the team takes it from here'];
 /** where the desk's record code is: beside the desk page on the server (the test points it at the repo copy) */
 function pmDeskStore(): string { $e = pmEnv('PEAK_DESK_STORE'); return $e !== '' ? $e : PM_ROOT . '/public_html/peak-desk-28d38d/api/desk-store.php'; }
 /** load the desk's record code, pointed at pmDesk(): '' when it is ready, otherwise why not */
@@ -571,6 +572,10 @@ function pmCompanySkip(string $w, array $R, array $set, int $now): string {
     /* 9 Dec 2026: the desk's Golf courses (Nneka's own tab on the expo side) are never on the expo blast, moved into the Expo leads or not */
     if ($w === 'expo' && (($R['list'] ?? '') === 'golf' || !empty($R['golfMoved']))) return 'golf';
     if (!empty($R['signed']) || in_array((string) $R['stage'], ['signed', 'booked'], true)) return 'signed';
+    /* 16 Dec 2026 (Matthew: "any company that responds to my email gets moved off the to contact list and becomes one of my leads"; "automatic
+       replies should still come to my lead section"): a company that answered, anyone's email, a reply or an automatic one, never gets
+       another automatic email (desk-store.php deskRepliedOf; its email domain: pmImport, pmSkipNow) */
+    if (function_exists('deskRepliedOf') && deskRepliedOf($R)) return 'replied';
     if ((string) $R['stage'] !== 'new' && !pmOurStage($w, $R)) return 'stage';
     if (!empty($set['deskSkip'])) {
         $o = (string) ($R['owner'] ?? ''); if ($o !== '' && $o !== PM_BY) return 'owned';
@@ -591,8 +596,17 @@ function pmSkipNow(array $p, array $set): string {
     $R = $all[$p['org']] ?? null; if (!$R) return 'no longer on the desk';
     $c = pmCompanySkip($w, $R, $set, pmNow()); if ($c !== '') return pmSkipWhy($w, $c, $R);
     $o = $w === 'expo' ? 'sponsor' : 'expo'; $other = pmDeskRecs($o, true);   /* fresh as well: a Don't contact marked on the other list's card during this run counts now */
+    $rd = pmRepliedDomain((string) ($p['to'] ?? ''), $w === 'sponsor' ? $all : $other, $w === 'expo' ? $all : $other); if ($rd !== '') return $rd;
     $no = pmDeskNoContact($w === 'sponsor' ? $all : $other, $w === 'expo' ? $all : $other);
     return isset($no[strtolower(trim((string) ($p['to'] ?? '')))]) ? PM_DNC : '';
+}
+/** 16 Dec 2026: why this address gets no automatic email because someone at its company (its email domain, never a free mail domain)
+    answered on any desk card ('' = nobody did) */
+function pmRepliedDomain(string $to, ?array $SP, ?array $XP, ?array $dom = null): string {
+    if (!function_exists('inDomOf') || !function_exists('deskRepliedDomains')) return '';
+    $d = inDomOf(strtolower(trim($to))); if ($d === '') return '';
+    $dom ??= deskRepliedDomains((array) $SP, (array) $XP);
+    return isset($dom[$d]) ? 'someone at ' . $d . ' already answered (' . ($dom[$d] !== '' ? $dom[$d] : 'a desk card') . '): no automatic email to that company' : '';
 }
 /** 2026-11-28: the addresses marked Don't contact anywhere on the desk (both lists, removed companies and removed people included: the mark
     stays on the record), as [address => 1]. A person marked on one card is never emailed from another card or a website scan. */
@@ -616,11 +630,12 @@ function pmImport(array $set): array {
     $peakMail = [];
     foreach ($SP as $R) if (($R['list'] ?? '') === 'renew') foreach (array_merge((array) ($R['contacts'] ?? []), (array) ($R['added'] ?? [])) as $c) if (!empty($c['email'])) $peakMail[strtolower((string) $c['email'])] = (string) ($R['name'] ?? '');
     $noC = pmDeskNoContact($SP, $XP);
+    $repDom = function_exists('deskRepliedDomains') ? deskRepliedDomains($SP, $XP) : [];   /* 16 Dec: companies that answered, by email domain */
     /* 7 Dec: who each company's first email already went to (any list but the follow-up). A better person found later is never sent a second
        first email unless the pick list names them (Visit COS: Cheryl after Dina). */
     $sentOrg = []; foreach (pmRows() as $r) if (($r['t'] ?? '') === 'sent' && ($r['l'] ?? '') !== PM_FOLLOW && !empty($r['org'])) $sentOrg[(string) $r['org']][strtolower((string) ($r['to'] ?? ''))] = 1;
     $pickOf = pmPicks();
-    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail, $noC, $sentOrg, $pickOf): int {
+    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail, $noC, $sentOrg, $pickOf, $repDom, $SP, $XP): int {
         $n = 0; $seen = []; $pk = strtolower(trim((string) ($pickOf[$org] ?? '')));
         foreach ($cands as $c) {
             $to = strtolower(trim((string) $c['email'])); if ($to === '' || isset($seen[$to])) continue; $seen[$to] = 1;
@@ -628,6 +643,7 @@ function pmImport(array $set): array {
             $bad = pmAddrBad($to);
             if ($bad === '' && pmRoleBox($to)) $bad = 'a customer-service or jobs inbox (it never reaches whoever decides): add a real person to the card';
             if ($bad === '' && isset($noC[$to])) $bad = PM_DNC;
+            if ($bad === '' && $repDom) $bad = pmRepliedDomain($to, $SP, $XP, $repDom);
             if ($bad === '' && isset($peakMail[$to])) $bad = 'a contact at a current Peak sponsor (' . $peakMail[$to] . ')';
             if ($bad === '' && !pmMxOk($to)) $bad = 'its domain cannot take mail';
             $hold = $bad;
@@ -1382,7 +1398,21 @@ function pmIsNdr(array $m): bool {
     return (bool) (preg_match('/^(postmaster|mailer-daemon|microsoftexchange[0-9a-f]*|mail-daemon)@/i', $from)
         || preg_match('/^(undeliverable|undelivered|delivery (has )?failed|delivery status notification \(failure\)|mail delivery (failed|subsystem)|returned mail|failure notice|message not delivered)/i', $sub));
 }
-function pmIsAuto(array $m): bool { return (bool) preg_match('/^(automatic reply|auto(matic)?[- ]?(reply|response)|out of (the )?office|ooo\b|away from|on vacation|i am (currently )?out)/i', trim((string) ($m['subject'] ?? ''))); }
+/** an automatic answer: by its subject, and (16 Dec 2026) by its words when $text is given and the desk's code is here (desk-store.php
+    deskAutoMail: "we have received your email", "this mailbox is no longer monitored", a ticket system's receipt, a no-reply sender) */
+function pmIsAuto(array $m, string $text = ''): bool {
+    if (preg_match('/^(automatic reply|auto(matic)?[- ]?(reply|response)|out of (the )?office|ooo\b|away from|on vacation|i am (currently )?out)/i', trim((string) ($m['subject'] ?? '')))) return true;
+    if ($text === '' || pmDeskLoad() !== '' || !function_exists('deskAutoMail')) return false;
+    return deskAutoMail(['from' => (string) ($m['from']['emailAddress']['address'] ?? ''), 'subject' => (string) ($m['subject'] ?? ''), 'text' => $text]);
+}
+/** 16 Dec 2026: the person on the lists a stranger's email belongs to by its domain (Matthew's own mailbox and the Junk folder, where the
+    desk's Inbox does not match by domain itself): the newest one emailed on that domain, or null. Free and shared mail domains never match. */
+function pmWhoByDomain(array $who, string $from): ?array {
+    if (!function_exists('inDomOf')) return null;
+    $d = inDomOf($from); if ($d === '') return null; $best = null;
+    foreach ($who as $e => $x) if (!empty($x['last']) && inDomOf((string) $e) === $d && (!$best || (int) $x['last'] > (int) $best['last'])) $best = $x;
+    return $best ? ['person' => ''] + $best : null;
+}
 function pmIsStop(string $text): bool {
     /* 30 Nov (review item 4): rebuilt so a reply that starts "Stop by anytime" or "Remove the Tuesday slot" is an ordinary reply. The
        first words (after a greeting or a polite word, "Hi Matthew," "Thanks!" "Please") are STOP when they are: stop on its own or with
@@ -1473,7 +1503,7 @@ function pmWho(array $S, string $box): array {
 /** why an email in Peak Partnerships' Inbox sits under Other on the desk's Inbox ('' = mail to answer): Microsoft's and other systems'
     notices, bounces, auto-replies, calendar answers, CourtReserve (its notices go to Matthew's own mailbox, but in case), and STOP replies
     (handled by themselves) (2026-11-20) */
-function pmInboxOther(array $m, bool $stop = false): string {
+function pmInboxOther(array $m, bool $stop = false, string $text = ''): string {
     $from = strtolower((string) ($m['from']['emailAddress']['address'] ?? '')); $dom = substr((string) strrchr($from, '@'), 1); $nm = (string) ($m['from']['emailAddress']['name'] ?? '');
     if (pmIsNdr($m)) return 'bounce';
     if (pmIsAuto($m)) return 'auto-reply';
@@ -1481,6 +1511,7 @@ function pmInboxOther(array $m, bool $stop = false): string {
     if (preg_match('/(^|\.)courtreserve\.com$/', $dom) || stripos($nm, 'courtreserve') !== false) return 'CourtReserve';
     if ($from === '' || preg_match('/(^|\.)(microsoft\.com|microsoftonline\.com|office365\.com|microsoft365\.com|sharepointonline\.com|onmicrosoft\.com)$/', $dom)) return 'Microsoft or system notice';
     if (preg_match('/^(no-?reply|do-?not-?reply|donotreply|noreply-[a-z0-9.-]+|notifications?|mailer|bounces?)@/', $from)) return 'system notice';
+    if ($text !== '' && pmIsAuto($m, $text)) return 'auto-reply';   /* 16 Dec: an automatic answer told by its words */
     if ($stop) return 'STOP (handled by itself)';
     return '';
 }
@@ -1552,18 +1583,20 @@ function pmScanLocked(array $S, bool $quick, int &$fresh): string {
                         continue;
                     }
                     $who = $whoOf();
-                    if (!isset($who[$from])) {
-                        if ($toDesk) pmInboxPut($box, $id, $m, pmMailFull($box, $id, $m), pmInboxOther($m), null, ['auto' => pmIsAuto($m)]);
+                    /* 16 Dec 2026 (the raceway, again in Matthew's own mailbox): someone else at a company we emailed, from Matthew's mailbox or
+                       the Junk folder, belongs to that company by its domain (the desk's Inbox matches Peak Partnerships' Inbox by domain itself) */
+                    $x = $who[$from] ?? (!$toDesk ? pmWhoByDomain($who, $from) : null);
+                    if ($x === null) {
+                        if ($toDesk) { $fu = pmMailFull($box, $id, $m); pmInboxPut($box, $id, $m, $fu, pmInboxOther($m, false, (string) $fu['text']), null, ['auto' => pmIsAuto($m, (string) $fu['text'])]); }
                         if ($box['shared']) $n['other']++;
                         continue;
                     }
-                    $x = $who[$from];
                     if (pmIsCalReply($m)) { if ($toDesk) pmInboxPut($box, $id, $m, null, 'calendar answer', $x); continue; }   /* their calendar answering a tour invite (2026-11-19) */
                     $full = pmMailFull($box, $id, $m);
                     $mail = ['from' => $from, 'name' => pmClean($m['from']['emailAddress']['name'] ?? '', 80), 'subject' => pmClean($m['subject'] ?? '', 160), 'at' => $at,
-                        'text' => $full['text'], 'files' => $full['files'], 'mid' => $id, 'mb' => $box['addr'], 'imid' => $full['imid'] ?: $imid];
+                        'text' => $full['text'], 'files' => $full['files'], 'mid' => $id, 'mb' => $box['addr'], 'imid' => $full['imid'] ?: $imid] + ($box['shared'] ? [] : ['mine' => 1]);   /* mine: read from Matthew's own mailbox (16 Dec) */
                     $name = (string) ($x['person'] ?? '') !== '' ? (string) $x['person'] : ($mail['name'] !== '' ? $mail['name'] : $from);
-                    if (pmIsAuto($m)) {
+                    if (pmIsAuto($m, (string) $full['text'])) {
                         if ($toDesk) pmInboxPut($box, $id, $m, $full, 'auto-reply', $x, ['auto' => true]);
                         $mail['text'] = mb_substr($mail['text'], 0, 600); $mail['auto'] = 1;
                         $row = ['t' => 'auto', 'to' => $from, 'who' => $name, 'l' => (string) $x['list'], 'at' => $at, 'mail' => $mail] + pmDeskTag($x, 'auto:' . substr(sha1($id), 0, 16));
@@ -1571,7 +1604,7 @@ function pmScanLocked(array $S, bool $quick, int &$fresh): string {
                     }
                     $subj = (string) preg_replace('/^((re|aw|fw|fwd)\s*:\s*)+/i', '', (string) ($m['subject'] ?? ''));
                     $stop = pmIsStop($full['text'] !== '' ? $full['text'] : (string) ($m['bodyPreview'] ?? '')) || (bool) preg_match('/^\W*(stop|unsubscribe)\W*$/i', $subj);
-                    if ($toDesk) pmInboxPut($box, $id, $m, $full, pmInboxOther($m, $stop), $x, ['stop' => $stop]);
+                    if ($toDesk) pmInboxPut($box, $id, $m, $full, pmInboxOther($m, $stop, (string) $full['text']), $x, ['stop' => $stop]);
                     $firstReply = empty($S['people'][$from]['reply']);
                     /* every reply goes on the card (2026-11-19: the team reads them there); only the first counts as "replied" */
                     $row = ['t' => 'reply', 'to' => $from, 'who' => $name, 'l' => (string) $x['list'], 'stop' => $stop, 'before' => empty($x['last']) && empty($S['people'][$from]['sent']),

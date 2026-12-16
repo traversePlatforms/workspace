@@ -100,8 +100,14 @@ function deskInboxIn(array $m): string {
     $row = ['t' => 'in', 'iid' => $iid, 'at' => (int) ($m['at'] ?? 0) ?: inNow(), 'from' => strtolower(clean($m['from'] ?? '', 160)), 'name' => clean($m['name'] ?? '', 80),
         'subject' => clean($m['subject'] ?? '', 200), 'text' => mb_substr(trim($text), 0, 3200), 'att' => $att, 'mid' => $mid, 'mb' => strtolower(clean($m['mb'] ?? '', 160)), 'imid' => $imid,
         'cat' => $cat, 'why' => clean($m['why'] ?? '', 80), 'w' => $w, 'id' => $id, 'stop' => !empty($m['stop']) ? 1 : 0, 'auto' => !empty($m['auto']) ? 1 : 0, 'seen' => inNow()];
+    /* 16 Dec 2026 (Matthew: "automatic replies should still come to my lead section"): an auto-reply (Other) that answers his email (his
+       blast, his desk email: inViaOf by address, card or domain) is mail in My leads, his alone; one to anyone else stays under Other */
+    if ($cat === 'other' && !empty($row['auto'])) {
+        try { $S = inSends(); if ($S !== null) { $v = inViaOf($row + ['card' => $id !== '' ? ['w' => $w, 'id' => $id] : null], $S); if (($v['own'] ?? '') === 'me') { $row['cat'] = $cat = 'mail'; $row['via'] = $v; } } }
+        catch (Throwable $e) { error_log('peak desk via: ' . $e->getMessage()); }
+    }
     /* My leads (2026-11-24): who it answers, decided now from what had been sent before it came (kept on the row) */
-    if ($cat === 'mail') { try { $S = inSends(); if ($S !== null) $row['via'] = inViaOf($row + ['card' => $id !== '' ? ['w' => $w, 'id' => $id] : null], $S); } catch (Throwable $e) { error_log('peak desk via: ' . $e->getMessage()); } }
+    if ($cat === 'mail' && empty($row['via'])) { try { $S = inSends(); if ($S !== null) $row['via'] = inViaOf($row + ['card' => $id !== '' ? ['w' => $w, 'id' => $id] : null], $S); } catch (Throwable $e) { error_log('peak desk via: ' . $e->getMessage()); } }
     if (!logAdd($row, IN_LOG)) return '';
     /* 11 Dec: matched by its domain to a send on a card (or to a card on that domain): on that card too, as Attach to a company does it
        (inAttach: their email on the card as a reply, no alert; the alerts below go as for an email on no card) */
@@ -276,6 +282,9 @@ function inPrivHit(?array $mail, array $P): bool {
     sender's older "the reply is in Matthew's Peak Outlook" and unsubscribe-link touches, by "Peak email") is a reply to his email too. */
 function inStub(array $t): array {
     $stop = !empty($t['mail']['stop']) || stripos((string) ($t['note'] ?? ''), 'asked not to be emailed again') !== false || stripos((string) ($t['note'] ?? ''), 'unsubscribe') !== false;
+    /* 16 Dec: an automatic reply to his email is his too; the others see that it was one */
+    if (($t['out'] ?? '') === 'auto') return ['k' => 'p' . substr(sha1((string) ($t['k'] ?? '') . '|priv'), 0, 9), 'm' => 'email', 'out' => 'auto', 'when' => (int) ($t['when'] ?? 0), 'by' => (string) ($t['by'] ?? ''), 'auto' => 1, 'priv' => 1,
+        'note' => 'An automatic reply to Matthew’s email. Matthew is handling it: please don’t reach out to them about it.'];
     return ['k' => 'p' . substr(sha1((string) ($t['k'] ?? '') . '|priv'), 0, 9), 'm' => 'email', 'out' => 'replied', 'when' => (int) ($t['when'] ?? 0), 'by' => (string) ($t['by'] ?? ''), 'auto' => 1, 'priv' => 1,
         'note' => $stop ? 'Asked not to be emailed again, in answer to Matthew’s email. No more emails.' : 'Replied to Matthew’s email. Matthew is handling it: please don’t reach out to them about it.'];
 }
@@ -288,7 +297,11 @@ function inCardHide(array $R, array $P): array {
         foreach ($R['touches'] as $t) {
             $mail = is_array($t['mail'] ?? null) ? $t['mail'] : null; $ref = (string) ($t['ref'] ?? '');
             if (isset($refs[$ref])) { $hid++; continue; }   /* his own desk reply to one of them */
-            if (inPrivHit($mail, $P) || ($ref !== '' && isset($P['r'][$ref])) || (!$mail && ($t['m'] ?? '') === 'email' && ($t['out'] ?? '') === 'replied' && (string) ($t['by'] ?? '') === PE_BY)) { $hid++; $o[] = inStub($t); continue; }
+            /* 16 Dec: a reply or auto-reply to Matthew's email that the desk's Inbox never had as mail (deskReplied / deskAutoReplied mark it
+               his), or one read from his own mailbox on a card he owns (the ones from before that mark): his as well */
+            $hisBox = $mail && in_array($t['out'] ?? '', ['replied', 'auto'], true) && (!empty($mail['his'])
+                || ((string) ($R['owner'] ?? '') === IN_OWNER && (!empty($mail['mine']) || ((string) ($mail['mb'] ?? '') !== '' && strtolower((string) $mail['mb']) !== DESK_SHARED_MB))));
+            if (inPrivHit($mail, $P) || $hisBox || ($ref !== '' && isset($P['r'][$ref])) || (!$mail && ($t['m'] ?? '') === 'email' && ($t['out'] ?? '') === 'replied' && (string) ($t['by'] ?? '') === PE_BY)) { $hid++; $o[] = inStub($t); continue; }
             $o[] = $t;
         }
         $R['touches'] = $o;
@@ -1144,7 +1157,7 @@ function inHide(string $iid, bool $on, string $me): array {
 /** the email as a card shows one of their emails (deskMailIn's shape, mid and mailbox kept on the server for Reply) */
 function inMail(array $R): array {
     return ['from' => (string) $R['from'], 'name' => (string) $R['name'], 'subject' => (string) $R['subject'], 'at' => (int) $R['at'], 'text' => (string) $R['text'], 'files' => array_map(fn($a) => (string) $a['n'], $R['att'] ?? []),
-        'mid' => (string) ($R['mid'] ?? ''), 'mb' => (string) ($R['mb'] ?? ''), 'imid' => (string) ($R['imid'] ?? '')];
+        'mid' => (string) ($R['mid'] ?? ''), 'mb' => (string) ($R['mb'] ?? ''), 'imid' => (string) ($R['imid'] ?? '')] + (!empty($R['auto']) ? ['auto' => 1] : []);
 }
 /** Attach to a company: their email on that card as a touch (as a matched reply is: by "Peak email", a follow-up today), once; no alert */
 function inAttach(string $iid, string $w, string $id, string $me): array {
