@@ -162,7 +162,9 @@ is_queue_ticket() {   # is_queue_ticket <json> <staff|jarvis|c-slug>
 }
 
 # ---- readiness and the beat -------------------------------------------------------------------------------------------------------------
-signed_in() { [ -n "${JARVIS_SIGNED_IN:-}" ] && return 0; [ -x "$CLAUDE" ] && "$CLAUDE" auth status 2>/dev/null | jq -e '.loggedIn == true and .authMethod == "claude.ai"' > /dev/null 2>&1; }
+# 17 Dec 2026: the year-long sign-in (CLAUDE_CODE_OAUTH_TOKEN, 15 Dec) reports authMethod "oauth_token"; only "claude.ai" passed, so the
+# watcher sat at "waiting for sign-in" from 15 Dec 20:16 and took nothing.
+signed_in() { [ -n "${JARVIS_SIGNED_IN:-}" ] && return 0; [ -x "$CLAUDE" ] && "$CLAUDE" auth status 2>/dev/null | jq -e '.loggedIn == true and (.authMethod == "claude.ai" or .authMethod == "oauth_token")' > /dev/null 2>&1; }
 tidy() {   # every 10 minutes: logs cut past 5 MB; voice notes, photos, reply copies, shadow files and merged bundles dropped after 14 days
   local f; for f in "$LOG" "$ST/p-session.err" "$ST/session.err"; do
     [ -f "$f" ] && [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 5000000 ] && { tail -n 2000 "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f"; }

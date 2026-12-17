@@ -44,13 +44,18 @@ if [ $NOW = 1 ] || [ "$age" -ge $EVERY ]; then
     items=("$ST/repo.bundle")
     for p in "$MEM" "$HOME/TraverseBackups" "$REPO/traverse/data-pipeline/door-territory" "$REPO/surge/clients" "$REPO/surge/brand/notes"; do [ -e "$p" ] && items+=("$p"); done
     say "archive started"
-    nice -n 15 7z a -t7z -mx=5 -mhe=on -p"$PASS" -bso0 -bsp0 "$ST/core-$day.7z" "${items[@]}" \
+    # 17 Dec: the password goes to 7z on stdin (a bare -p reads it twice for a new archive; the test asks once), never on the command line, where any
+    # process list (ps, pgrep -a) showed it. The upload goes in 64 MB pieces with one more try 10 minutes later: on 14 and 15 Dec Google
+    # answered the 2 GB upload with its "unusual traffic" page (support answer 86640) partway through.
+    up() { "${RC[@]}" --drive-chunk-size 64M copyto "$ST/core-$day.7z" "$DEST/core-$day.7z" 2>>"$ST/err" \
+      || { say "archive upload refused once, trying again in 10 minutes"; sleep 600; "${RC[@]}" --drive-chunk-size 64M copyto "$ST/core-$day.7z" "$DEST/core-$day.7z" 2>>"$ST/err"; }; }
+    printf '%s\n%s\n' "$PASS" "$PASS" | nice -n 15 7z a -t7z -mx=5 -mhe=on -p -bso0 -bsp0 "$ST/core-$day.7z" "${items[@]}" \
       '-xr!lidar-cache' '-xr!buildings' '-xr!raw' '-xr!node_modules' '-xr!se-cache' '-xr!days' '-xr!days-dfw' '-xr!cache' '-xr!logs-*' \
       '-xr!*.pdf' '-xr!elpaso-imagery' '-xr!pictures' > /dev/null 2>"$ST/err" \
-      && 7z t -p"$PASS" -bso0 -bsp0 "$ST/core-$day.7z" > /dev/null 2>>"$ST/err" \
-      && "${RC[@]}" copyto "$ST/core-$day.7z" "$DEST/core-$day.7z" 2>>"$ST/err" \
+      && printf '%s\n' "$PASS" | 7z t -bso0 -bsp0 "$ST/core-$day.7z" > /dev/null 2>>"$ST/err" \
+      && up \
       && say "core-$day.7z $(du -m "$ST/core-$day.7z" | cut -f1) MB, tested, in Drive" \
-      || { say "archive FAILED: $(tail -c 200 "$ST/err" | tr '\n' ' ')"; fail=1; }
+      || { say "archive FAILED: $(sed 's/<[^>]*>/ /g' "$ST/err" | tr -s ' \n' ' ' | tail -c 200)"; fail=1; }
     unset PASS
     if [ $fail = 0 ]; then
       n=$(cores | wc -l); [ "$n" -gt "$KEEP" ] && cores | head -n $((n - KEEP)) | while read -r o; do [ "$o" = "core-$day.7z" ] && continue; "${RC[@]}" deletefile "$DEST/$o" < /dev/null && say "removed old $o"; done
