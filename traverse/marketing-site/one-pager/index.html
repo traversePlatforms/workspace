@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- One-page portfolio for Matthew Sharpe / Traverse Platforms (17 Dec 2026, Matthew: "maybe it should just be a one page portfolio or resume").
+     For Shelly's CEO (contract work). Clients by TYPE only. Every screenshot is made-up sample data (from work-page/src/img and the site's /shots/).
+     Render: node traverse/marketing-site/one-pager/render.mjs -> Matthew-Sharpe-Traverse-Platforms.pdf (one US Letter page). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matthew Sharpe · Traverse Platforms</title>
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;src:url(atkinson-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;src:url(atkinson-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Familjen Grotesk';font-weight:400 700;src:url(familjen-var-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:100 800;src:url(jetbrains-var-latin.woff2) format('woff2')}
+@page{size:8.5in 11in;margin:0}
+:root{--navy:#13294b;--orange:#d6400c;--orange-ink:#b83608;--ink:#0f1b2d;--muted:#566476;--line:#dce2ea;--bg:#f4f6f9}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9edf2}
+body{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:8.5in;height:11in;margin:0 auto;background:#fff;padding:.42in .5in .36in;display:flex;flex-direction:column;overflow:hidden}
+@media screen{.page{margin:24px auto;box-shadow:0 10px 40px -10px rgba(15,27,45,.35)}}
+h1,h2,h3{font-family:"Familjen Grotesk",sans-serif;margin:0;letter-spacing:-.015em}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:12px;border-bottom:2px solid var(--navy)}
+.who h1{font-size:31px;line-height:1;font-weight:700}
+.who .role{margin:5px 0 0;font-size:13.5px;color:#33425a}
+.brand{display:flex;align-items:center;gap:7px;margin-top:8px;font-family:"Familjen Grotesk",sans-serif;font-size:14px;color:var(--ink)}
+.contact{text-align:right;font-size:11.5px;line-height:1.6;color:#33425a}
+.contact b{color:var(--ink)}
+.contact .link{display:inline-block;margin-top:3px;font-weight:700;color:#fff;background:var(--orange);border-radius:6px;padding:2px 8px;text-decoration:none}
+.intro{margin:11px 0 0;font-size:12.2px;line-height:1.5;color:#22314a}
+.kicker{margin:11px 0 6px;font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--orange-ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.card{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.card .img{height:1.22in;overflow:hidden;border-bottom:1px solid var(--line);background:var(--bg)}
+.card .img img{width:100%;height:100%;object-fit:cover;object-position:left top;display:block}
+.card .txt{padding:7px 10px 9px}
+.card .for{font-size:9.5px;font-weight:700;color:var(--navy);background:#e7edf6;border-radius:999px;padding:1px 7px;display:inline-block}
+.card h3{font-size:14px;margin:4px 0 2px}
+.card p{margin:0;font-size:10.6px;line-height:1.42;color:#33425a}
+.also{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;margin:0;padding:0;list-style:none;font-size:10.6px;line-height:1.38;color:#33425a}
+.also li b{color:var(--ink)}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.cols div{border-top:2.5px solid var(--orange);padding-top:6px}
+.cols h3{font-size:12.5px;margin:0 0 2px}
+.cols p{margin:0;font-size:10.6px;line-height:1.42;color:#33425a}
+.exp{margin:0;padding:0;list-style:none;font-size:10.8px;line-height:1.45;color:#33425a}
+.exp li{display:flex;gap:10px}
+.exp li span.yr{flex:none;width:78px;font-family:"JetBrains Mono",monospace;font-size:9.6px;color:var(--muted);padding-top:1px}
+.exp b{color:var(--ink)}
+.foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <div class="who">
+      <h1>Matthew Sharpe</h1>
+      <p class="role">Business apps, automations and websites for small and field-service companies</p>
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13294b"/><g transform="translate(8.5 8.5) scale(0.734)"><polyline points="9,47 24,31 37,40 53,17" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="47" r="5.2" fill="#13294b" stroke="#fff" stroke-width="3.6"/><circle cx="24" cy="31" r="5.2" fill="#13294b" stroke="#fff" stroke-width="3.6"/><circle cx="37" cy="40" r="5.2" fill="#13294b" stroke="#fff" stroke-width="3.6"/><circle cx="53" cy="17" r="8" fill="#d6400c"/></g></svg>
+        <span><b>Traverse</b> Platforms</span>
+      </div>
+    </div>
+    <div class="contact">
+      <b>m.sharpe@traverseplatforms.com</b><br>
+      (303) 596-9515 · Denver area, Colorado<br>
+      <a class="link" href="https://traverseplatforms.com/work/">traverseplatforms.com/work</a>
+    </div>
+  </div>
+
+  <p class="intro">I build the software a small business runs on: sales and hiring desks, online contracts and payments, marketing tools, email automations and websites. Each project starts with one problem the business has, gets built around the tools it already uses, and goes live with the staff who will use it. I build with AI coding tools, which keeps the work quick and the cost down, and I stay on to maintain what I build.</p>
+
+  <p class="kicker">Selected work · every screen shows made-up sample data</p>
+  <div class="grid">
+    <div class="card">
+      <div class="img"><img src="sponsor-desk-desktop.webp" alt="Sponsor desk"></div>
+      <div class="txt"><span class="for">Built for a pickleball club</span>
+        <h3>Sponsor desk, online contracts and payments</h3>
+        <p>Leads by stage with calls, emails, tours and follow-ups. Proposals become contracts the sponsor signs online by typing or drawing, with scheduled payments including bank (ACH) payments.</p></div>
+    </div>
+    <div class="card">
+      <div class="img"><img src="hiring-desk-desktop.webp" alt="Hiring desk"></div>
+      <div class="txt"><span class="for">Built for a field sales company</span>
+        <h3>Hiring desk</h3>
+        <p>New applicants land in one call list, callers log each call with one tap, and interviews are booked into rounds with a self-booking link and confirmation emails.</p></div>
+    </div>
+    <div class="card">
+      <div class="img"><img src="desk-workspace.webp" alt="Field sales app"></div>
+      <div class="txt"><span class="for">Our own product</span>
+        <h3>Traverse field sales app</h3>
+        <p>Properties on a map, quotes, jobs, a pipeline and the office, on phone and desktop. Set up by trade (roofing, lawn, solar, pest, security) and works with no signal.</p></div>
+    </div>
+    <div class="card">
+      <div class="img"><img src="calendar-desktop.webp" alt="Marketing calendar"></div>
+      <div class="txt"><span class="for">Built for small businesses that post every week</span>
+        <h3>Marketing calendar</h3>
+        <p>Social posts and newsletters on one calendar. Someone drafts, the owner approves with one tap, and approved posts go to Facebook and Instagram on their day.</p></div>
+    </div>
+  </div>
+
+  <p class="kicker">Also built</p>
+  <ul class="also">
+    <li><b>Email automations:</b> welcome, birthday, win-back and review emails, with open and click counts</li>
+    <li><b>Quotes signed online,</b> with an optional pay link</li>
+    <li><b>Numbers page</b> and an end-of-day results email</li>
+    <li><b>Review replies:</b> drafted for each new Google review, approved by a person</li>
+    <li><b>QR codes</b> that can be re-pointed, and digital business cards</li>
+    <li><b>Websites,</b> plus visitor stats with no cookie banner</li>
+  </ul>
+
+  <p class="kicker">How I work</p>
+  <div class="cols">
+    <div><h3>One problem first</h3><p>We start with the job that costs the most time, priced before any work starts. More gets added once that one is working.</p></div>
+    <div><h3>Fits what you already use</h3><p>Built to work alongside the tools a business already has, such as Google, Microsoft 365, QuickBooks, Stripe, Square, Facebook and Instagram.</p></div>
+    <div><h3>A person approves</h3><p>Nothing posts, sends or charges a customer without someone on your team approving it. I train the staff who will use it.</p></div>
+  </div>
+
+  <p class="kicker">Experience</p>
+  <ul class="exp">
+    <li><span class="yr">2026–present</span><span><b>Traverse Platforms</b>, owner. Builds and runs business apps and websites for clients, and the Traverse field sales app.</span></li>
+    <li><span class="yr">2026–present</span><span><b>Surge Inc.</b>, Englewood, CO, CTO (contract). An outsourced sales and marketing company: its website, social channels and digital systems.</span></li>
+  </ul>
+
+  <div class="foot"><span>Screens shown use made-up sample data. Clients are described by type, not by name.</span><span>More examples: traverseplatforms.com/work</span></div>
+</div>
+</body>
+</html>
