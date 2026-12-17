@@ -275,6 +275,10 @@ function homeTiles(string $me, string $role): array {
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
+    /* 17 Dec 2026 (Matthew: "Add this statement of peak commission artifact to my peak homepage so that I can view it from there and make sure it
+       gets updated as things go in"): My commissions (desk-commissions.php), on Matthew's own home only: never on anyone else's, never while he
+       looks at someone's home (DESK_VIEWER), never through J.A.R.V.I.S.; its line is this month's owed total from the last QuickBooks read */
+    if (function_exists('cmMay') && cmMay($me) && $role !== APPS_ROLE) { $x = ['k' => 'commissions', 'href' => '../commissions/']; $c = cmTile(); if ($c !== null) $x['n'] = $c; $t[] = $x; }
     /* 11 Dec 2026 (Matthew: "a different page kinda like a peak numbers page. That has the contracts and where they are at in the process for
        both tyler and I to look at"): Peak contracts at a glance, its own read-only page /peak-numbers-7a33b1/ (it checks the sign-in itself:
        Matthew and Tyler only). A plain link on their two homes, nobody else's; the Contracts switch (contracts-team.json) is not involved */

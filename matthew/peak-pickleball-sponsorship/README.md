@@ -104,6 +104,31 @@ QRCG's ~15 staff vCards are marked "vCard, rebuild as a business card".
   (php desk.php as) may run qrcard, qrcardnew, qrcardedit as the person; the chat's own QR tool list (shared/jv-chat/jv-look.php) is unchanged.
 - Tests: tests/qr-card-test.mjs (API, the page, the .vcf, counts, permissions, screens at 390 and 1440 px).
 
+## My commissions (built 2026-12-17)
+
+Matthew, 17 Dec: "Add this statement of peak commission artifact to my peak homepage so that I can view it from there and make sure it gets
+updated as things go in." A **My commissions** tile on Matthew's own Peak home (rose, its line: this month's owed total) opens
+`commissions/` (page) → `api/desk.php?action=comm|commset` → `api/desk-commissions.php`.
+
+- **The rules (Schedule C, Surge pays):** on money Peak collects from a sponsor, after refunds, never contract value. 2% on every payment; a
+  sponsor that was Matthew's or Claire's lead: 10% of the first payment, then 5% of each later one, instead of the 2%. 2% and 5% are paid on
+  the last paycheck of the month the money came in; 10% on the paycheck after it came in (the next Friday).
+- **Whose lead:** his choice on the page wins (`deals/commissions.json` lead, per sponsor card). Otherwise the desk's history: Claire added
+  the contact his email reached → Claire; the card became his through the reply/booking rule (a `Peak email` touch with mail.his, or a tour
+  booked from his email) → Matthew; else Other. The five deals landed by 17 Dec (Zenith, Active Nutrition, Castle Rock, Traveling Tom's,
+  Lux & Lav) are Other by his decision (`CM_SEED_OTHER`) until he changes one.
+- **The money:** Peak's QuickBooks Online, read only (Payments, Sales receipts, Refund receipts since 1 Nov 2026), matched to the desk's
+  sponsors (deals not removed, signed or with money in; `matt house`, `Brandon test`, `matt test`, `brqnd 2wr` left out) by the customer the
+  desk used, else a unique name match. A sponsor QuickBooks has nothing for uses the desk's own payment records, never both. A Payment left
+  unapplied beside a same-size payment from the same customer within 14 days is counted once and flagged (Traveling Tom's 1 Dec, Payment 10462).
+  Peak's other QuickBooks customers (sponsors from before the desk) are not counted.
+- **Fresh:** QuickBooks is read on page open when the copy is over 10 minutes old, on Refresh (at most every 30 s), and by the hourly
+  `php desk.php rescan`; the home tile only reads the copy (`deals/commissions-cache.json`). `php desk.php commissions [--fresh]` prints it.
+- **Received:** a tick per month (what Surge has actually paid him), kept in `deals/commissions.json`.
+- **Who:** Matthew's own sign-in only. Every other account (admins, sellers, apps, Claude Check), See someone's home in either direction
+  (X-View-As) and J.A.R.V.I.S. (`php desk.php as`, refused) get 403 and no tile; the page holds no figures.
+- Link on the page: the signing-time statement, https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9 ("Statement for the Surge agreement").
+
 ## Website review tile (built 2026-12-16)
 
 Matthew, 16 Dec: "make the website builder an app on my peak homepage so that I can view it and see how it functions. Add it to cammies

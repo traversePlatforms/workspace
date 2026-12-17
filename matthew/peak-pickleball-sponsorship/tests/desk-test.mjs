@@ -33,7 +33,7 @@ for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.j
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
 /* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
-cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); copyFileSync(join(ROOT, 'app/va.js'), join(WEB, 'va.js'));   /* 13 Dec: See someone's home inside their apps */ cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true }); cpSync(join(ROOT, 'app/tours'), join(WEB, 'tours'), { recursive: true });   /* 11 Dec: Tours on the home */ cpSync(join(ROOT, 'app/design'), join(WEB, 'design'), { recursive: true });   /* 10 Dec .6: the Design studio demo */   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/commissions'), join(WEB, 'commissions'), { recursive: true });   /* 17 Dec: My commissions */ copyFileSync(join(ROOT, 'app/va.js'), join(WEB, 'va.js'));   /* 13 Dec: See someone's home inside their apps */ cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true }); cpSync(join(ROOT, 'app/tours'), join(WEB, 'tours'), { recursive: true });   /* 11 Dec: Tours on the home */ cpSync(join(ROOT, 'app/design'), join(WEB, 'design'), { recursive: true });   /* 10 Dec .6: the Design studio demo */   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -152,6 +152,8 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   if (p === '/preferences' && req.method === 'GET') return j(200, { Preferences: { SalesFormsPrefs: { CustomTxnNumbers: QB.customNums, AllowDeposit: true } } });   /* 14 Dec: invoice numbers */
   if (p === '/query') { const q = u.searchParams.get('query') || ''; if (/from Item/i.test(q)) return j(200, { QueryResponse: { Item: QB.items } });
     /* 14 Dec 2026: Peak's invoice numbers (paged), a customer's invoices and payments */
+    /* 17 Dec 2026: My commissions reads Peak's money since a day (Payments, Sales receipts, Refund receipts): QB.comm by type */
+    if (/ where TxnDate >= '/i.test(q)) { const T = (q.match(/ from (\w+)/i) || [])[1]; (QB.commQ ||= []).push(q); return j(200, { QueryResponse: QB.comm && QB.comm[T] ? { [T]: QB.comm[T] } : {} }); }
     const cr = (q.match(/CustomerRef = '(\d+)'/) || [])[1];
     if (/from Invoice/i.test(q) && cr) return j(200, { QueryResponse: { Invoice: Object.values(QB.invoices).filter((i) => i.CustomerRef && i.CustomerRef.value === cr) } });
     if (/from Invoice/i.test(q)) { const all = Object.values(QB.invoices).map((i) => ({ Id: i.Id, DocNumber: i.DocNumber })).concat(QB.otherDocs.map((d, k) => ({ Id: String(9000 + k), DocNumber: d }))); const st = Number((q.match(/STARTPOSITION (\d+)/) || [, 1])[1]), mx = Number((q.match(/MAXRESULTS (\d+)/) || [, 1000])[1]); (QB.docQueries ||= []).push(q); return j(200, { QueryResponse: { Invoice: all.slice(st - 1, st - 1 + mx) } }); }
@@ -2636,6 +2638,70 @@ try {
     await b('dealsign', { did: deal.did4, v: 1, name: 'Pat Lee', title: 'Owner', email: 'pat@example.com', agree: true, sig: SIG });
     BK = (await mm('mybook')).mybook; ok(BK.deals.find((x) => x.did === deal.did4).renewal && BK.deals.find((x) => x.did === deal.did4).rate === 5, 'a company’s second signed deal counts as a renewal (5%)');
     ok(!readFileSync(join(DD, 'deals.json'), 'utf8').includes('rate') && !existsSync(join(DD, 'rates.json')), 'no rate is stored for anyone (his live in the code, for his login only)');
+    /* ---- My commissions (17 Dec 2026, Matthew: "Add this statement of peak commission artifact to my peak homepage ... make sure it gets
+       updated as things go in"): desk-commissions.php, his own sign-in only; Peak's QuickBooks read only ---- */
+    {
+      const DJ = () => JSON.parse(readFileSync(join(DD, 'deals.json'), 'utf8'));
+      const c1 = DJ().deals[deal.did1].pay.cust, c2 = DJ().deals[deal.did2].pay.cust, k1 = DJ().deals[deal.did1].id, k2 = DJ().deals[deal.did2].id;
+      const td = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+      const lk = (id) => [{ Amount: 1, LinkedTxn: [{ TxnId: id, TxnType: 'Invoice' }] }];
+      QB.comm = {
+        Payment: [{ Id: '7001', TxnDate: td(3), CustomerRef: { value: c1, name: 'K one' }, TotalAmt: 1000, UnappliedAmt: 0, Line: lk('500') },
+          { Id: '7002', TxnDate: td(1), CustomerRef: { value: c1, name: 'K one' }, TotalAmt: 500, UnappliedAmt: 0, Line: lk('501') },
+          { Id: '7003', TxnDate: td(3), CustomerRef: { value: c2, name: 'K two' }, TotalAmt: 300, UnappliedAmt: 300, Line: [] },
+          { Id: '7004', TxnDate: td(2), CustomerRef: { value: c2, name: 'K two' }, TotalAmt: 0, UnappliedAmt: 0, Line: [] },
+          { Id: '7099', TxnDate: td(2), CustomerRef: { value: '99999', name: 'Not On The Desk' }, TotalAmt: 5000, UnappliedAmt: 0, Line: lk('502') }],
+        SalesReceipt: [{ Id: '8001', DocNumber: '1232', TxnDate: td(2), CustomerRef: { value: c2, name: 'K two' }, TotalAmt: 300 }],
+        RefundReceipt: [{ Id: '9001', TxnDate: td(0), CustomerRef: { value: c1, name: 'K one' }, TotalAmt: 100 }] };
+      /* a test deal with money in, and a sponsor QuickBooks has nothing for (the desk's own record), straight into the deals file for this check only */
+      const keep = readFileSync(join(DD, 'deals.json'), 'utf8'), DX = JSON.parse(keep), base = DX.deals[deal.did1];
+      DX.deals.dtest0000001 = { ...base, did: 'dtest0000001', id: 'feedfacefe', company: 'matt test', pays: [{ amount: 150000, how: 'transfer', day: td(1), at: 1 }], pay: {}, dpay: {}, off: false };
+      DX.deals.ddesk0000001 = { ...base, did: 'ddesk0000001', id: 'deadbeefde', company: 'Desk Only Sponsor', pays: [{ amount: 20000, how: 'check', day: td(1), at: 1 }], pay: {}, dpay: {}, ach: {}, off: false };
+      writeFileSync(join(DD, 'deals.json'), JSON.stringify(DX));
+      const q0 = QB.calls.length;
+      let C = await mm('comm&fresh=1');
+      const sp = (id) => C.sponsors.find((x) => x.id === id), cents = (x) => Math.round(x * 100);
+      ok(C.ok && sp(k1) && sp(k2) && C.qb.at > 0 && !C.qb.err, 'My commissions: Matthew’s own sign-in reads it, from QuickBooks');
+      ok(QB.calls.slice(q0).every((x) => x.startsWith('GET ') || x === 'POST /oauth2/v1/tokens/bearer'), 'QuickBooks is only read (no write of any kind)');
+      let S1 = sp(k1), S2 = sp(k2);
+      ok(S1.lead === 'other' && S1.from === 'quickbooks' && S1.lines.length === 3 && S1.lines.every((l) => l.rate === 2) && S1.collected === cents(1400) && S1.commission === 2000 + 1000 - 200,
+        '2% on every payment Peak collected, after the refund ($1,000 + $500 − $100 = $1,400 → $28), never the contract value');
+      ok(!S1.lines.some((l) => l.src.startsWith('The desk')), 'QuickBooks has the sponsor’s money: the desk’s own record of the same payment is not counted again');
+      ok(S2.lines.length === 1 && S2.collected === cents(300) && S2.doubts === 1 && S2.notes.some((n) => /counted once/.test(n) && /7003/.test(n)), 'a payment sitting unapplied beside a same-size sales receipt is counted once, and the doubt shown');
+      ok(!C.sponsors.some((x) => /matt test/i.test(x.company)) && !JSON.stringify(C).includes('Not On The Desk'), 'test deals are left out; QuickBooks customers who are not desk sponsors are not counted');
+      const SD = sp('deadbeefde'); ok(SD && SD.from === 'desk' && SD.collected === 20000 && SD.commission === 400, 'a sponsor QuickBooks has nothing for: the desk’s own record, at 2%');
+      ok(C.totals.collected === C.sponsors.reduce((n, x) => n + x.collected, 0) && C.totals.commission === C.months.reduce((n, m) => n + m.owed, 0), 'the months add up to the totals');
+      ok(S1.lines[0].payWhen.startsWith('the last paycheck of') && S1.lines[0].payMonth === td(3).slice(0, 7), '2% is paid on the last paycheck of the month the money came in');
+      /* his or Claire's lead: 10% of the first payment, then 5%, instead of the 2% */
+      C = await mm('commset', { id: k1, lead: 'claire' }); S1 = sp(k1);
+      ok(C.ok && S1.lead === 'claire' && S1.set && S1.lines.map((l) => l.rate).join() === '10,5,5' && S1.commission === 10000 + 2500 - 500, 'Claire’s lead: 10% of the first payment, then 5% of each later one (refund at 5%), never the 2% as well');
+      ok(/^the paycheck after it came in \(Fri /.test(S1.lines[0].payWhen) && S1.lines[1].payWhen.startsWith('the last paycheck of'), 'the 10% is paid on the paycheck after the payment came in; the 5% at the month’s end');
+      C = await mm('commset', { id: k2, lead: 'matthew' }); S2 = sp(k2);
+      ok(S2.lead === 'matthew' && S2.lines[0].rate === 10 && S2.commission === 3000, 'Matthew’s lead: 10% of the first payment');
+      C = await mm('commset', { id: k2, lead: null }); ok(sp(k2).lead === sp(k2).auto && !sp(k2).set, 'back to the desk’s history');
+      ok((await mm('commset', { id: k1, lead: 'half' }))._status === 400 && (await mm('commset', { id: 'abcdef1234', lead: 'other' }))._status === 404, 'a lead that isn’t one, or a sponsor that isn’t one, is refused');
+      /* the received tick, kept on the server */
+      const ym = C.months[0].month; C = await mm('commset', { month: ym, received: true });
+      ok(C.months.find((m) => m.month === ym).received && JSON.parse(readFileSync(join(DD, 'commissions.json'), 'utf8')).received[ym], 'he ticks a month received from Surge; it is kept on the server');
+      C = await mm('commset', { month: ym, received: false }); ok(!C.months.find((m) => m.month === ym).received, 'and unticks it');
+      /* his home: the tile with this month's total; nobody else's */
+      const MT = ((await mm('me')).tiles || []).find((t) => t.k === 'commissions');
+      ok(MT && MT.href === '../commissions/' && MT.n && typeof MT.n.owed === 'number' && MT.n.owed === C.month.owed, 'Matthew’s home: My commissions, with this month’s owed total');
+      const apps = client(); await apps('signin', { code: addAccount('Comm Apps', 'apps') });
+      for (const [who, f] of [['another admin', a], ['a seller', b], ['Claude Check', cc], ['an apps account', apps]]) {
+        const me = await f('me'); ok(!(me.tiles || []).some((t) => t.k === 'commissions') && !/commission/i.test(JSON.stringify(me)), 'no My commissions tile for ' + who);
+        ok((await f('comm'))._status === 403 && (await f('comm&fresh=1'))._status === 403 && (await f('commset', { month: ym, received: true }))._status === 403 && (await f('commset', { id: k1, lead: 'other' }))._status === 403, 'the API answers ' + who + ' 403');
+      }
+      /* See someone's home: never shows it, in either direction */
+      for (const as of ['Test Seller', 'Comm Apps', 'Matthew Sharpe']) {
+        const va = client({ 'X-View-As': as }); await va('signin', { code: deal.MM }); const me = await va('me');
+        ok(!(me.tiles || []).some((t) => t.k === 'commissions') && (await va('comm'))._status >= 403 && (await va('commset', { month: ym, received: true }))._status >= 403, 'Matthew seeing ' + as + '’s home: no tile, and the API refuses (' + as + ')');
+      }
+      { const vs = client({ 'X-View-As': 'Matthew Sharpe' }); await vs('signin', { code: SELLER }); ok(!((await vs('me')).tiles || []).some((t) => t.k === 'commissions') && (await vs('comm'))._status === 403, 'a seller sending X-View-As: Matthew Sharpe gets nothing (403)'); }
+      const zc = await asD('Matthew Sharpe', 'comm'); ok(zc.code !== 0 && !/collected/.test(zc.out || ''), 'never through J.A.R.V.I.S. (php desk.php as), not even as Matthew');
+      ok(!JSON.parse(readFileSync(join(DD, 'commissions.json'), 'utf8')).received[ym], 'nobody else’s tries changed his ticks');
+      writeFileSync(join(DD, 'deals.json'), keep); QB.comm = null;
+    }
     /* admin settings */
     r = await a('dealset', { floorPct: 20, depositFrom: 20000, depositPct: 30, catalog: [{ k: 'starter', name: 'Starter pack', cat: 'Packs', monthly: 45, setup: 150, floor: 40 }, { name: 'New thing', cat: 'Other', monthly: 99 }] });
     DA = await a('data'); ok(r.ok && DA.dealConf.floorPct === 20 && DA.dealConf.depositFrom === 20000 && DA.dealConf.catalog.length === 2 && DA.dealConf.catalog[1].k.length > 0, 'an admin changes the floor, the deposit and the catalog');
