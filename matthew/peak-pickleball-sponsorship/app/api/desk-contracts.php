@@ -1303,6 +1303,7 @@ function ctPdf(array $blocks, string $title, string $foot): string {
     foreach ($blocks as $bk) {
         [$k, $v] = [$bk[0], $bk[1] ?? ''];
         if ($k === 'gap') { $y -= (float) $v; continue; }
+        if ($k === 'page') { $newPage(); continue; }   /* 17 Dec 2026: a new page (the signing record of Matthew's own agreement, desk-agreement.php) */
         /* Peak's colours (4 Dec 2026, Cammie's brand kit): Navy #1F3D67 for headings, Peak Cyan #23C5E2 for rules */
         if ($k === 'k') { $text((string) $v, true, 9, [0.137, 0.62, 0.72]); continue; }
         if ($k === 'h1') { $y -= 4; $text((string) $v, true, 20, [0.122, 0.239, 0.404]); $y -= 4; continue; }

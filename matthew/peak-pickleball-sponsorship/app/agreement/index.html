@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>My agreements</title>
+<meta name="theme-color" content="#1F3D67">
+<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../home/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../home/apple-touch-icon.png">
+<style>
+/* My agreements (17 Dec 2026, Matthew: "build it so that it can be easily signed by scott and returned to me to be signed"). Matthew's own page:
+   his services agreement with Peak. The page holds nothing; everything comes from api/desk.php?action=agr (desk-agreement.php), which answers
+   his own sign-in only (403 for everyone else, for See someone's home and for J.A.R.V.I.S.). Scott's link to forward (nothing is emailed),
+   whose signature it waits on, the agreement with the signatures in Section 7, his countersign (Type it for me or Draw it), the signed PDF,
+   and Send copy to Scott (only when he presses it). */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
+@font-face{font-family:"AgSig";font-display:block;src:url(../fonts/great-vibes.woff2) format("woff2")}
+:root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--good:#5fd38d;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--disp:"Golos Text",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f6;--card:#fff;--ink:#1d2430;--soft:#555b66;--line:#e3e5e8;--chip:#eef1f4;--accInk:#1F3D67;--warn:#9a4d00;--good:#1d7a3e;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
+a.pk-home{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #ffffff55;text-decoration:none;font:600 14px var(--sans)}
+a.pk-home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.top .t{font:700 17px var(--disp)}
+main{max-width:900px;margin:0 auto;padding:18px 14px 96px}
+h1{font:800 26px/1.2 var(--disp);margin:6px 0 4px}
+h2{font:700 18px/1.3 var(--disp);margin:28px 0 10px}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+a{color:var(--accInk)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14.5px;margin:10px 0}
+.note.warn{border-color:var(--warn)}.note.good{border-color:var(--good)}
+.link{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.link code{flex:1 1 280px;min-width:0;overflow-wrap:anywhere;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:13px/1.4 ui-monospace,Consolas,monospace}
+.btn{font:700 15px var(--sans);background:var(--navy);color:#fff;border:1.5px solid #ffffff33;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.who .note{margin:0}.who b{display:block;font:700 16px var(--disp)}
+.doc{background:#fff;color:#1d2430;border-radius:14px;padding:18px 20px;font:15px/1.6 Georgia,"Times New Roman",serif;max-height:70vh;overflow:auto;border:1px solid var(--line)}
+.doc h3{font:700 15px/1.3 var(--sans);color:#13294b;margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #c9d0d8}.doc h3.t1{font-size:19px;border:0;margin-top:0}
+.doc p{margin:0 0 9px}.doc p.li{margin-left:18px}.doc .tw{overflow-x:auto;margin:8px 0 12px}
+.doc table{border-collapse:collapse;width:100%;font:14px/1.4 var(--sans)}.doc th,.doc td{border:1px solid #c9d0d8;padding:7px 9px;text-align:left;vertical-align:top}.doc thead th{background:#eef1f5}
+.doc img.sig{display:block;max-width:220px;max-height:80px}.doc .soft{color:#566070}
+form label{display:block;margin:12px 0 4px;font-weight:600}
+form input[type=text]{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.sigsw{display:flex;margin:14px 0 8px;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--chip);max-width:420px}
+.sigsw button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font:600 15px var(--sans);color:var(--ink);cursor:pointer}
+.sigsw button[aria-checked="true"]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.pad{position:relative;border:1px solid var(--soft);border-radius:10px;background:#fff;touch-action:none}
+.pad canvas{display:block;width:100%;height:170px;border-radius:10px}
+.pad .ln{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1px dashed #c9d0d8;pointer-events:none}
+.pad button{position:absolute;right:8px;top:8px;font:600 13px var(--sans);background:#f1f3f6;color:#1d2430;border:1px solid #c9d0d8;border-radius:8px;padding:5px 10px;cursor:pointer}
+.agree{display:flex !important;gap:10px;align-items:flex-start;margin:16px 0 0;font-weight:500 !important}.agree input{width:22px;height:22px;flex:none;margin-top:2px}
+.err{color:#ff8a80;font-weight:600}:root[data-theme="light"] .err{color:#a1261b}
+.empty{color:var(--soft);padding:40px 0;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font:600 14px var(--sans);z-index:20}
+.toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<header class="top"><a class="pk-home" href="../home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><span class="t">My agreements</span></header>
+<main id="main"><p class="empty" role="status">Loading…</p></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+(function () {
+  'use strict';
+  var API = '../api/desk.php', $ = function (id) { return document.getElementById(id); }, D = null;
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3600); }
+  function stop(msg) { $('main').textContent = ''; $('main').appendChild(el('p', 'empty', msg)); }
+  function load() {
+    fetch(API + '?action=agr', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) { location.replace('../?to=home'); return null; }
+      if (r.status === 403) { stop('This page is Matthew’s own.'); return null; }
+      return r.json();
+    }).then(function (j) { if (!j) return; if (!j.ok) { stop(j.error || 'Something went wrong. Try again.'); return; } if (j.none) { stop('No agreement yet.'); return; } D = j; draw(); })
+      .catch(function () { stop('No connection. The page needs the internet.'); });
+  }
+  function post(action, body) {
+    return fetch(API + '?action=' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify(body) })
+      .then(function (r) { if (r.status === 401) { location.replace('../?to=home'); return null; } return r.json(); });
+  }
+  var LINE = { open: function (w) { return 'Waiting on ' + w + '’s signature.'; }, countersign: function (w) { return w + ' has signed. It is yours to countersign below.'; },
+    final: function () { return 'Signed by both. The signed PDF is below.'; }, expired: function (w) { return w + '’s link expired before he signed. Make a new one from the server (php desk.php agrnew --replace).'; },
+    void: function () { return 'This version was replaced.'; } };
+  function draw() {
+    var m = $('main'), P = D.parties, w = P.peak.name.split(' ')[0]; m.textContent = '';
+    m.appendChild(el('h1', null, D.title));
+    m.appendChild(el('p', 'soft small', 'Only you see this page. Between ' + P.peak.org + ' (' + P.peak.name + ', ' + P.peak.title + ') and you, ' + P.trav.name + ' (' + P.trav.org + ').'));
+    m.appendChild(el('p', 'note' + (D.state === 'countersign' ? ' warn' : D.state === 'final' ? ' good' : ''), LINE[D.state] ? LINE[D.state](w) : D.state));
+    /* Scott's link: forwarded by Matthew himself; nothing is emailed from here before both have signed */
+    if (D.link && D.state !== 'void') {
+      m.appendChild(el('h2', null, w + '’s signing link'));
+      m.appendChild(el('p', 'soft small', D.state === 'open' ? 'Nothing has been sent. Forward this link to ' + P.peak.name + ' (' + P.peak.email + ') yourself. It works until ' + D.until + '; once he signs it shows his signed copy, and the PDF once you have signed too.' : 'The same link now shows ' + w + ' the signed copy' + (D.state === 'final' ? ' and the PDF.' : '.')));
+      var lk = el('div', 'link'), code = el('code', null, D.link), cp = el('button', 'btn alt', 'Copy link'); cp.type = 'button'; cp.id = 'copy';
+      cp.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(D.link) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast('Select the link and copy it'); }); });
+      lk.appendChild(code); lk.appendChild(cp); m.appendChild(lk);
+      if (D.opened) m.appendChild(el('p', 'soft small', w + ' last opened it ' + D.opened + '.'));
+    }
+    /* who signed */
+    m.appendChild(el('h2', null, 'Signatures'));
+    var g = el('div', 'who'); m.appendChild(g);
+    [['scott', P.peak], ['matthew', P.trav]].forEach(function (x) {
+      var s = D[x[0]], c = el('div', 'note'); c.appendChild(el('b', null, x[1].org));
+      if (!s) c.appendChild(el('span', 'soft', 'Not signed yet'));
+      else { c.appendChild(el('div', null, s.typed + (s.title ? ', ' + s.title : ''))); c.appendChild(el('div', 'soft small', s.when)); c.appendChild(el('div', 'soft small', s.how)); c.appendChild(el('div', 'soft small', 'IP ' + s.ip + ' · ' + s.device)); }
+      g.appendChild(c);
+    });
+    if (D.state === 'final') {
+      var row = el('div', 'link'), a = el('a', 'btn', 'Download the signed PDF'); a.href = API + '?action=agrpdf&id=' + encodeURIComponent(D.id); a.id = 'pdf'; row.appendChild(a);
+      /* Send copy to Scott: only on his press, from his own Peak mailbox */
+      if (D.copy) m.appendChild(el('p', 'soft small', 'Copy sent to ' + D.copy.to + ' ' + D.copy.when + '.'));
+      var sb = el('button', 'btn alt', D.copy ? 'Send the copy to ' + w + ' again' : 'Send copy to ' + w); sb.type = 'button'; sb.id = 'send';
+      sb.addEventListener('click', function () {
+        if (!confirm('Email ' + P.peak.name + ' (' + P.peak.email + ') the link to the signed agreement and its PDF, from your Peak mailbox?')) return;
+        sb.disabled = true; post('agrsend', { id: D.id, go: true }).then(function (j) { sb.disabled = false; if (!j) return; if (!j.ok) { toast(j.error || 'Not sent.'); return; } D = j; draw(); toast('Sent to ' + P.peak.email); }, function () { sb.disabled = false; toast('No connection. Not sent.'); });
+      });
+      row.appendChild(sb); m.appendChild(row);
+    }
+    if (D.state === 'countersign') countersign(m, P);
+    m.appendChild(el('h2', null, 'The agreement'));
+    var doc = el('div', 'doc'); doc.setAttribute('data-doc', '1'); doc.innerHTML = D.html; m.appendChild(doc);   /* the server escapes every word (desk-agreement.php agHtml) */
+    m.appendChild(el('p', 'soft small', 'Fingerprint of these exact words (SHA-256): ' + D.th));
+  }
+  /* the countersign form: the same two ways as Scott's page, Type it for me (the name in a script) or Draw it */
+  function countersign(m, P) {
+    m.appendChild(el('h2', null, 'Countersign for ' + P.trav.org));
+    var f = el('form'); f.id = 'sf'; f.noValidate = true; m.appendChild(f);
+    f.innerHTML = '<div class="two"><div><label for="ty">Your full name</label><input type="text" id="ty" maxlength="100" autocomplete="name"></div><div><label for="ti">Your title</label><input type="text" id="ti" maxlength="100"></div></div>'
+      + '<div class="sigsw" role="radiogroup" aria-label="How to sign"><button type="button" role="radio" id="smT" aria-checked="false">Type it for me</button><button type="button" role="radio" id="smD" aria-checked="false">Draw it</button></div>'
+      + '<label for="pad" id="padlab"></label><div class="pad"><canvas id="pad" aria-label="Signature box"></canvas><div class="ln"></div><button type="button" id="clr">Clear</button></div>'
+      + '<label class="agree"><input type="checkbox" id="ag"> <span>I agree to sign electronically. My typed name and the signature above (drawn or typed) are my signature on this agreement.</span></label>'
+      + '<button class="btn" type="submit" id="go" style="margin-top:16px">Countersign</button> <p class="err" id="msg" role="alert" hidden></p>';
+    $('ty').value = P.trav.name; $('ti').value = P.trav.title || '';
+    var cv = $('pad'), g = cv.getContext('2d'), n = 0, dn = false, last = null, r = Math.min(2, window.devicePixelRatio || 1), mode = 'draw';
+    function size() { var w = cv.clientWidth || 600; cv.width = w * r; cv.height = 170 * r; g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, w, 170); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111'; n = 0; }
+    function nm() { return $('ty').value.replace(/\s+/g, ' ').trim(); }
+    function typed() { size(); var w = cv.clientWidth || 600, t = nm(); if (!t) return; var fs = 74; g.font = fs + 'px AgSig'; while (fs > 26 && g.measureText(t).width > w - 40) { fs -= 2; g.font = fs + 'px AgSig'; } g.fillStyle = '#111'; g.fillText(t, 20, 118); n = 1; }
+    function setMode(x) { mode = x; $('smT').setAttribute('aria-checked', String(x === 'type')); $('smD').setAttribute('aria-checked', String(x === 'draw')); $('clr').hidden = x === 'type';
+      $('padlab').textContent = x === 'type' ? 'Your signature (typed for you from your name)' : 'Draw your signature (with a finger or the mouse)';
+      if (x === 'type') (document.fonts && document.fonts.load ? document.fonts.load('74px AgSig') : Promise.resolve()).then(typed, typed); else size(); }
+    $('smT').addEventListener('click', function () { setMode('type'); }); $('smD').addEventListener('click', function () { setMode('draw'); });
+    $('ty').addEventListener('input', function () { if (mode === 'type') typed(); });
+    var pos = function (e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.addEventListener('pointerdown', function (e) { if (mode !== 'draw') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); dn = true; last = pos(e); g.beginPath(); g.arc(last[0], last[1], 1.2, 0, 7); g.fillStyle = '#111'; g.fill(); });
+    cv.addEventListener('pointermove', function (e) { if (!dn) return; e.preventDefault(); var p = pos(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); last = p; });
+    var up = function () { if (dn) { dn = false; n++; } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); $('clr').addEventListener('click', size);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var msg = $('msg'), say = function (t) { msg.hidden = false; msg.textContent = t; };
+      if (nm().length < 2) return say('Type your full name.');
+      if (mode === 'type') typed();
+      if (!n) return say('Draw your signature in the box first.');
+      if (!$('ag').checked) return say('Tick “I agree to sign electronically” to sign.');
+      var b = $('go'); b.disabled = true; b.textContent = 'Signing…'; msg.hidden = true;
+      post('agrsign', { id: D.id, th: D.th, typed: nm(), title: $('ti').value.trim(), agree: 1, sig: cv.toDataURL('image/png'), sigm: mode === 'type' ? 'typed' : 'drawn', sigtext: mode === 'type' ? nm() : '' })
+        .then(function (j) { if (!j) return; if (!j.ok) { b.disabled = false; b.textContent = 'Countersign'; say(j.error || 'Not signed. Try again.'); return; } D = j; draw(); toast('Signed by both'); window.scrollTo(0, 0); },
+          function () { b.disabled = false; b.textContent = 'Countersign'; say('No connection. Not signed.'); });
+    });
+    var touch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0; size(); setMode(touch ? 'draw' : 'type');
+  }
+  load();
+})();
+</script>
+</body>
+</html>

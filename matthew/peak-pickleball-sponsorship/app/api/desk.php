@@ -122,6 +122,7 @@ require_once __DIR__ . '/desk-cosign.php';    /* Contracts in the Peak app: To s
 require_once __DIR__ . '/desk-tours-home.php'; /* Tours on the Peak home screen, read only (2026-12-11) */
 require_once __DIR__ . '/desk-design.php';    /* Design studio, Matthew only (2026-12-10 .6 demo, real from .7) */
 require_once __DIR__ . '/desk-brief.php';     /* J.A.R.V.I.S.'s sign-in brief: 1-3 lines from the person's own data (2026-12-14) */
+require_once __DIR__ . '/desk-agreement.php';  /* My agreements: Matthew's own services agreement with Peak, Scott signs then Matthew (2026-12-17) */
 require_once __DIR__ . '/desk-commissions.php'; /* My commissions: Matthew's own page and home tile, from Peak's QuickBooks, read only (2026-12-17) */
 
 /* owner-signin/owner.php beside public_html (12 Dec 2026): his passkey sign-in on the Traverse home opens this app as him (handle()).
@@ -355,6 +356,10 @@ if (PHP_SAPI === 'cli') {
         $r = qbDealRecur(['did' => $name], 'Matthew Sharpe (server)', $dry, $dry ? '' : $go); $json($r); exit(empty($r['ok']) ? 1 : 0);
     }
     /* 17 Dec 2026: My commissions as the page shows it (php desk.php commissions [--fresh]): reads QuickBooks (read only) at most every 10 minutes */
+    /* 17 Dec 2026: My agreements (desk-agreement.php). php desk.php agrnew [--replace] < agreement.md: the agreement goes in and its signing link is
+       printed (nothing is emailed). php desk.php agrlink: the newest one's state and link */
+    if ($cmd === 'agrnew') { $r = agNew((string) stream_get_contents(STDIN), $name !== '' && $name !== '--replace' ? $name : 'agreement.md', 'Matthew Sharpe (server)', in_array('--replace', $argv, true)); $json($r); exit(empty($r['ok']) ? 1 : 0); }
+    if ($cmd === 'agrlink') { $r = agLatest(); $json($r ? ['ok' => true, 'id' => $r['id'], 'state' => agState($r), 'link' => agUrl($r), 'until' => agDay((int) $r['exp'])] : ['ok' => false, 'error' => 'none yet']); exit($r ? 0 : 1); }
     if ($cmd === 'commissions') { $json(cmBuild(cmFetch($name === '--fresh'))); exit(0); }
     if ($cmd === 'qbrecurlist' && $name !== '') { $r = qbRecurList($name); $json($r); exit(empty($r['ok']) ? 1 : 0); }
     /* a key for a program on this server that writes to the desk (the Peak email sender); kept hashed, printed once */
@@ -540,7 +545,7 @@ if (PHP_SAPI === 'cli') {
             'pushsub' => 'a person\'s devices', 'pushunsub' => 'a person\'s devices', 'alertset' => 'a person\'s alerts', 'alerttest' => 'a person\'s alerts', 'callink' => 'a person\'s calendar link', 'pushkey' => 'the alert key',
             'dealsave' => 'prices in a deal', 'dealterms' => 'changing a proposal\'s terms', 'dealapprove' => 'approving a price', 'dealsign' => 'signing a deal', 'dealmail' => 'sending an email', 'dealdel' => 'deals', 'dealset' => 'the deal settings', 'dealpaid' => 'payments', 'dealpayqb' => 'QuickBooks', 'dealpayday' => 'payments', 'dealrestinv' => 'payments', 'dealpay' => 'payments and QuickBooks', 'dealpaycheck' => 'payments and QuickBooks', 'dealpaymail' => 'payments and QuickBooks', 'dealopstart' => 'the Operational Start Date', 'achswitch' => 'automatic ACH pulls', 'achstop' => 'automatic ACH pulls', 'achresume' => 'automatic ACH pulls', 'achrecoff' => 'automatic ACH pulls', 'dealauto' => 'the automatic welcome and agreement', 'propset' => 'who makes proposals', 'qboconnect' => 'QuickBooks', 'qbodisconnect' => 'QuickBooks', 'qboitems' => 'QuickBooks', 'dealsig' => 'a signature', 'dealcopyhtml' => 'a signed agreement', 'mybook' => 'that', 'mytick' => 'that',
             'hiredel' => 'removing a candidate', 'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'cthold' => 'contracts', 'ctretpl' => 'contracts', 'ctviewsours' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctdealpost' => 'sending the receipt or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement', 'ctadopt' => 'Peak’s signature', 'ccopen' => 'signing a contract (the countersigner’s own, in the Peak app)', 'cclist' => 'the Contracts page', 'ccpdf' => 'a signed agreement',
-            'comm' => 'Matthew\'s commissions', 'commset' => 'Matthew\'s commissions',   /* 17 Dec: desk-commissions.php, his own page only */
+            'comm' => 'Matthew\'s commissions', 'commset' => 'Matthew\'s commissions', 'agr' => 'Matthew\'s agreements', 'agrsign' => 'Matthew\'s agreements', 'agrpdf' => 'Matthew\'s agreements', 'agrsend' => 'Matthew\'s agreements',   /* 17 Dec: desk-commissions.php, his own page only */
             'signin' => 'signing in', 'signout' => 'signing out', 'jvsend' => 'the chat', 'jvclose' => 'the chat', 'jvlist' => 'the chat', 'jvfile' => 'the chat', 'calfeed' => 'the calendar feed', 'inboxfile' => 'downloads'];
         $body = json_decode((string) stream_get_contents(STDIN), true); $body = is_array($body) ? $body : [];
         /* Closing a sponsor for Matthew (4 Dec 2026, Matthew: "Id rather not have to set it up all the time ... give you more control"): as Matthew's
@@ -692,6 +697,8 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     /* 17 Dec 2026: My commissions (desk-commissions.php), Matthew's own sign-in only: never while seeing someone's home, never anyone else (403) */
     if (in_array($action, CM_ACTIONS, true)) return cmAction($action, $isPost, $body, $REAL, $ME);
+    /* 17 Dec 2026: My agreements (desk-agreement.php), Matthew's own sign-in only, the same way (403 for everyone else, See someone's home, J.A.R.V.I.S.) */
+    if (in_array($action, AG_ACTIONS, true)) return agAction($action, $isPost, $body, $REAL, $ME);
     if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD]
         + (defined('DESK_VIEWER') ? ['viewing' => true] : []) + (inIsOwner($REAL) && !defined('DESK_VIA') ? ['canView' => true] : []);   /* 11 Dec: the home's See someone's home, Matthew only */   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
     /* 14 Dec 2026 (build jv-chips-brief): the chat's sign-in brief, read only, the person's own (desk-brief.php); the page only, never php desk.php as */
@@ -711,6 +718,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, CC_ACTIONS, true)) fail('Contracts in the Peak app are the person’s own, from the page, never through J.A.R.V.I.S.', 403);   /* 10 Dec: signing is the countersigner's own */
     if (in_array($action, DS_ACTIONS, true)) fail('The Design studio is Matthew’s own, from the page, never through J.A.R.V.I.S.', 403);   /* 10 Dec .6/.7 */
     if (in_array($action, CM_ACTIONS, true)) fail('My commissions is Matthew’s own page, never through J.A.R.V.I.S.', 403);   /* 17 Dec */
+    if (in_array($action, AG_ACTIONS, true)) fail('My agreements is Matthew’s own page, never through J.A.R.V.I.S.', 403);   /* 17 Dec */
     if (in_array($action, TH_ACTIONS, true)) return thAction($action, $isPost, $body, $ME, $ROLE);   /* 11 Dec: Tours on the home screen, read only (desk-tours-home.php) */
     /* last active (9 Dec 2026): Matthew's own login only, never while seeing someone's desk, never through J.A.R.V.I.S. */
     if ($action === 'active') {

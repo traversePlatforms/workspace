@@ -279,6 +279,9 @@ function homeTiles(string $me, string $role): array {
        gets updated as things go in"): My commissions (desk-commissions.php), on Matthew's own home only: never on anyone else's, never while he
        looks at someone's home (DESK_VIEWER), never through J.A.R.V.I.S.; its line is this month's owed total from the last QuickBooks read */
     if (function_exists('cmMay') && cmMay($me) && $role !== APPS_ROLE) { $x = ['k' => 'commissions', 'href' => '../commissions/']; $c = cmTile(); if ($c !== null) $x['n'] = $c; $t[] = $x; }
+    /* 17 Dec 2026: My agreements (desk-agreement.php), Matthew's own services agreement with Peak: his own home only, never while he looks at
+       someone's home, never through J.A.R.V.I.S.; its line says whose signature it waits on */
+    if (function_exists('agTile') && cmMay($me) && $role !== APPS_ROLE) { try { $x = agTile(); if ($x) $t[] = $x; } catch (Throwable $e) { error_log('peak home agreements tile: ' . $e->getMessage()); } }
     /* 11 Dec 2026 (Matthew: "a different page kinda like a peak numbers page. That has the contracts and where they are at in the process for
        both tyler and I to look at"): Peak contracts at a glance, its own read-only page /peak-numbers-7a33b1/ (it checks the sign-in itself:
        Matthew and Tyler only). A plain link on their two homes, nobody else's; the Contracts switch (contracts-team.json) is not involved */

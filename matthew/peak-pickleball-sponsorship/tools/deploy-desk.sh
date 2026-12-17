@@ -24,7 +24,7 @@ SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.
  SITE='$HOME/www/traverseplatforms.com'; PUB="public_html/peak-desk-28d38d"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/new" "$T/base/src" "$T/base/out" "$T/basejv"
 # the list: <file as built here> <its source in git (for the base)> <where on the server, under the site> <how: min|copy>
-node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html tours/index.html commissions/index.html va.js > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
+node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html tours/index.html commissions/index.html agreement/index.html va.js > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
 L=()
 for f in index.html sw.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min")
@@ -46,7 +46,7 @@ L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.p
 # qr/card-icon.png is the card's home-screen icon; the card's logo is design/kit/logo-fit-white.png. The /c/ rule is in the site's root .htaccess.
 # 13 Dec: va.js (See someone's home inside their apps: X-View-As on the Peak app pages' desk calls), minified like the pages
 # 17 Dec: My commissions (commissions/; its API is api/desk-commissions.php, above; Matthew only)
-for f in home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html tours/index.html commissions/index.html va.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
+for f in home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html tours/index.html commissions/index.html agreement/index.html va.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 # 16 Dec 2026 (the rename: Waypoint, Base Camp, Benchmark; icons in Peak's colours from shared/app-icons/make.cjs): the desk's manifest and
 # icons, Base Camp's (home/), each app's favicon and Apple icon, and app-icons.js (the tiles' icons; the home asks for it with ?v=)
 for f in manifest.json icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png app-icons.js home/icon.svg home/icon-192.png home/icon-512.png home/icon-maskable-512.png home/apple-touch-icon.png \
@@ -55,6 +55,7 @@ for f in manifest.json icon.svg icon-192.png icon-512.png icon-maskable-512.png 
 for f in home/manifest.json qr/qrcode.js qr/peak-mark.png qr/card-icon.png peak-logo.png design/kit/logo-fit-white.png design/kit/logo-fit-black.png design/kit/swish-white.png design/kit/slogan-white.png design/kit/swish-black.png fonts/golos-text.woff2 fonts/inter.woff2 fonts/montserrat.woff2 fonts/bebas-neue.woff2 fonts/great-vibes.woff2 fonts/cormorant-garamond.woff2 fonts/cormorant-garamond-italic.woff2 fonts/OFL.txt; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
 L+=("$P/app/peak-autopay/index.php|matthew/peak-pickleball-sponsorship/app/peak-autopay/index.php|public_html/peak-autopay/index.php|copy")   # 7 Dec: the public ACH autopay page (it requires api/autopay.php)
+L+=("$P/app/sign-agreement/index.php|matthew/peak-pickleball-sponsorship/app/sign-agreement/index.php|public_html/sign-agreement/index.php|copy")   # 17 Dec: Scott's signing page for Matthew's own services agreement (it requires api/agreement-sign.php); agreement/ is Matthew's own page (api/desk-agreement.php)
 # what git <base> would have uploaded
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')
