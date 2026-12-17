@@ -4502,7 +4502,12 @@ try {
     /* busy on the shared booking schedule */
     const slots = JSON.parse(execFileSync('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/book-lib.php"; require_once getenv("W")."/desk-hiring.php"; echo json_encode(bkSlots(2000, null, "sponsor"));'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
     const has = (t) => slots.some((s) => s[0] === TUE && s[1] === t);
-    ok(!has('10:00') && has('11:00'), 'the interview takes its time on the booking schedule (10:00 gone, 11:00 still open), so a booking link can’t land on it');
+    /* 17 Dec: compared with the same schedule without the Hiring file (no interviews counted), not with a fixed 11:00. Tours earlier in this
+       suite sit on fixed days (later(n)), so on some weekdays one lands on TUE (on a Thursday run, the expo tour at later(5) 11:00) */
+    const slots0 = JSON.parse(execFileSync('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/book-lib.php"; echo json_encode(bkSlots(2000, null, "sponsor"));'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
+    const tue0 = slots0.filter((s) => s[0] === TUE).map((s) => s[1]), tue1 = slots.filter((s) => s[0] === TUE).map((s) => s[1]);
+    const gone = tue0.filter((t) => !tue1.includes(t));
+    ok(!has('10:00') && gone.every((t) => t === '10:00') && tue1.every((t) => tue0.includes(t)) && tue1.length > 0, `the interview takes its time on the booking schedule (10:00 gone; no other time on ${TUE} taken: ${tue1.length} still open), so a booking link can’t land on it`);
     /* the calendar feed: the interviewer's has it (name, role; no phone or email); another seller's does not */
     const feedOf = async (cl) => { const k = await cl('callink', {}); const x = await fetch(`${API}?action=calfeed&p=${k.p}&t=${k.t}`); return x.text(); };
     const fB = await feedOf(b), f2 = await feedOf(c2);
