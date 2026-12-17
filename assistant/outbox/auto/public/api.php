@@ -121,7 +121,7 @@ if (!$isPost && !in_array($action, ['state', 'compare', 'shadow', 'daily', 'log'
 $need = function (string $what) use ($U, &$W) { if (!oaCan($U, $W, $what)) fail('Your role in this workspace cannot do that.', 403); };
 /* a viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): every POST but the two previews (which draw an email and
    save nothing) is refused before anything is read or written: no comment, edit, approve, pause, settings, switch or Send */
-if ($isPost && oaRole($U, $wid) === 'viewer' && !in_array($action, ['preview', 'bpreview'], true)) fail('This sign-in is view only.', 403);
+if ($isPost && oaRole($U, $wid) === 'viewer' && !in_array($action, ['preview', 'bpreview'], true) && !(in_array($action, ['brandkit', 'brandasset'], true) && oaCan($U, $W, 'brand'))) fail('This sign-in is view only.', 403);   /* 17 Dec 2026: a viewer named for the brand kit (Tyler) may save it, nothing else */
 $by = (string) $U['name'];
 $A = array_map('oaAutoDefaults', oaAutos($wid));
 $autoIdx = function () use (&$A, $B): int { $i = oaAutoFind($A, (string) ($B['a'] ?? '')); if ($i === null) fail('No such automation.', 404); return $i; };

@@ -142,7 +142,7 @@ function oaCan(?array $u, array $W, string $what): bool {
         'pause' => in_array($r, ['owner', 'editor', 'approver'], true),
         'approve' => $r === 'approver' || ($r === 'owner' && !empty($W['ownerMayApprove'])) || ($r === 'editor' && oaReviewTeamMember($u, (string) $W['id']) && oaReviewTeamOn((string) $W['id'])),
         'settings' => $r === 'owner',
-        'brand' => $r === 'owner' || ($r === 'editor' && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_BRAND_KIT_PEOPLE[(string) $W['id']] ?? [], true)),   /* 17 Dec 2026 */
+        'brand' => $r === 'owner' || (in_array($r, ['editor', 'viewer'], true) && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_BRAND_KIT_PEOPLE[(string) $W['id']] ?? [], true)),   /* 17 Dec 2026 */
         'sendswitch' => !empty($u['super']),   /* only Matthew: never a client user, whatever their role */
         default => false,
     };
@@ -168,7 +168,7 @@ function oaCan(?array $u, array $W, string $what): bool {
 const OA_REVIEW_TEAM = ['peak' => ['Cammie']];
 /* the brand kit for named editors (17 Dec 2026, Matthew: "Allow her the abulity to change the brand kit please", Cammie): logo, tagline image,
    colours, fonts, sign-off and tagline, and adding a logo file (api.php brandkit, brandasset). Never the rest of Settings, sending or approvals. */
-const OA_BRAND_KIT_PEOPLE = ['peak' => ['Cammie']];
+const OA_BRAND_KIT_PEOPLE = ['peak' => ['Cammie', 'Nneka', 'Tyler']];   /* 17 Dec 2026, Matthew: "give nneka and tyler the ability to change brand kit as well if they need to" (Tyler's sign-in is view only: the brand kit is the one thing it may change) */
 function oaReviewTeamConf(string $ws): array { $j = oaJ('ws/' . $ws . '/review-team.json', []); return is_array($j) ? $j : []; }
 function oaReviewTeamOn(string $ws): bool { return isset(OA_REVIEW_TEAM[$ws]) && (oaReviewTeamConf($ws)['on'] ?? false) === true; }
 function oaReviewTeamMember(?array $u, string $ws): bool { return $u !== null && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_REVIEW_TEAM[$ws] ?? [], true) && in_array($u['roles'][$ws] ?? null, ['editor', 'approver'], true); }
