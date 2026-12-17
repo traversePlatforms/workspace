@@ -94,6 +94,12 @@ prospects and expo-space rental leads. Built on Matthew's ask of 17 Nov ("sendin
   Emails that matched no card stay unread in Outlook until a seller opens them on the desk.
   `php cron.php inbox-backfill [days]` (run once at go-live, 20 Nov) put the emails already in the Inbox (14 days) on the desk's Inbox:
   read only, no alerts; the ones already read in Outlook went straight to Done. Counts only.
+- **Folder sorting (inbox-sort.php, after each 5-minute read; kill switch `peak-mail-data/inbox-sort.off`; moves only, nothing deleted, read state kept):**
+  Matthew's own Inbox goes into folders by sender (16 Dec: Tyler, Cammie, Nneka, Scott, Bookkeeping, Peak team; `inbox-sort.json` "folders").
+  **Peak Partnerships' Inbox, one narrow case (17 Dec, Matthew: "I gave Cai permission to use that email for Indeed so u can just folder those"):**
+  emails from indeed.com / indeedemail.com go to "Indeed (Cai)" under Partnerships' Inbox (`inbox-sort.json` "shared"; ids in
+  `inbox-folders-shared.json`). It runs after the desk's read, so reply/bounce/STOP detection is untouched, and it never moves anything the
+  desk matched to a company (by address or domain), a bounce, an auto-reply or a calendar answer. `php cron.php inbox-sort-shared [days]` runs it by hand.
 - **Sponsor follow-up (30 Nov 2026; Matthew: "approve all four, load 1 for tuesday"):** a small third list, `followup` ("Sponsor follow-up"),
   with the approved wording of `drafts-2026-11-26-sponsor-followup.md` section 1. Loaded PAUSED; only Matthew's Start sends, and never before
   `settings.followup.notBefore` (Tue 1 Dec 2026, 9:00 am MT): Start earlier and the hourly run says it waits.

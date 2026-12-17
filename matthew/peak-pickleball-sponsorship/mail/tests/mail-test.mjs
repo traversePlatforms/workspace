@@ -100,6 +100,9 @@ const mock = http.createServer((req, res) => {
       if (box !== 'me' && M.noAccess) return j(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } });
       const f = rest.includes('inbox') ? (box === 'me' ? M.meInbox : M.inbox) : []; return j(200, { value: f });
     }
+    /* 17 Dec 2026: Peak Partnerships' folder sorter (Indeed): list/make the Inbox's child folders and move a message */
+    if (box !== 'me' && rest === '/mailFolders/inbox/childFolders') { if (req.method === 'GET') return j(200, { value: M.sFolders ||= [] }); if (req.method === 'POST') { const n = JSON.parse(b).displayName, f = { id: 'SF-' + n, displayName: n }; (M.sFolders ||= []).push(f); return j(201, f); } }
+    if (box !== 'me' && req.method === 'POST' && /^\/messages\/[^/]+\/move$/.test(rest)) { const id = decodeURIComponent(rest.split('/')[2]); (M.sMoves ||= []).push([id, JSON.parse(b).destinationId]); M.inbox = M.inbox.filter(x => x.id !== id); return j(201, { id: 'new-' + id }); }
     if (req.method === 'GET' && rest === '/mailFolders/inbox') return M.noAccess && box !== 'me' ? j(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }) : j(200, { id: 'inbox-id' });
     /* the follow-up (2026-11-30) looks for each first email in Sent Items by when it went (M.sentItems); the From probe asks for one */
     if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages' && /sentDateTime ge/.test(u.searchParams.get('$filter') || '')) { (M.sentLooks ||= []).push(u.searchParams.get('$filter')); return M.sentItemsFail ? j(M.sentItemsFail, { error: { code: 'ErrorServerBusy' } }) : j(200, { value: box === 'me' ? (M.meSent || []) : (M.sentItems || []) }); }
@@ -523,7 +526,7 @@ try {
     const c0 = M.calls.length; q = await cron(t5 + 300, 'inbox'); const qc = M.calls.slice(c0);
     ok(inb().some(x => x.mid === 'q1' && x.cat === 'mail' && x.text === 'Are you open Sunday?') && /inbox: read mail/.test(q) && qc.some(c => /^GET \/graph\/v1\.0\/users\/partnerships(%40|@)peakpickleball\.us\/mailFolders\/inbox\/messages$/.test(c)) && !qc.some(c => /junkemail|\/me\/messages/.test(c)), 'then it reads Peak Partnerships’ Inbox only for the desk (no Junk, no message of Matthew’s own opened; his Inbox is only listed by the 16 Dec folder sorter) and the new email is on the desk’s Inbox: ' + q.trim().slice(0, 90));
     const c1 = M.calls.length; q = await cron(t5 + 600, 'inbox');
-    ok(/inbox: nothing new/.test(q) && M.calls.slice(c1).filter(c => /mailFolders/.test(c)).length === 3, 'nothing new: three cheap looks (Peak Partnerships’ Inbox, Matthew\u2019s Sent Items, and his Inbox for the 16 Dec folder sorter), no line in run.log');
+    ok(/inbox: nothing new/.test(q) && M.calls.slice(c1).filter(c => /mailFolders/.test(c)).length === 4, 'nothing new: four cheap looks (Peak Partnerships’ Inbox, Matthew\u2019s Sent Items, his Inbox for the 16 Dec folder sorter, and Partnerships’ Inbox again for the 17 Dec Indeed sorter), no line in run.log');
     /* 7 Dec (Matthew: "in my sent mail it shows i responded 11 on sat ... yes build it"): a reply from his own Outlook marks the email answered */
     const stOf = (mid) => { const o = JSON.parse(spawnSync('php', ['-r', 'define("DATA_DIR", getenv("PEAK_DESK_DATA")); require getenv("PEAK_DESK_STORE"); $A = inAll(); $S = inStates($A); foreach ($A as $R) if (($R["mid"] ?? "") === getenv("MID")) echo json_encode(["b" => $S[$R["iid"]]["b"] ?? "", "by" => $R["answered"]["by"] ?? ""]);'], { env: { ...process.env, PEAK_DESK_DATA: DESK, PEAK_DESK_STORE: STORE, MID: mid } }).stdout.toString() || '{}'); return o; };
     const b0 = stOf('q1');
@@ -536,6 +539,21 @@ try {
     q = await cron(t5 + 1500, 'inbox'); ok(/inbox: nothing new/.test(q), 'the next look: nothing to say');
     M.meSent = [];
     ok(!/RT-SECRET|AT-\d/.test(fs.readFileSync(path.join(DESK, 'inbox.log'), 'utf8')), 'no token in the desk’s Inbox log');
+    /* 17 Dec 2026 (Matthew: "I gave Cai permission to use that email for Indeed so u can just folder those"): after the desk's read, Indeed's
+       emails in Peak Partnerships' Inbox go to "Indeed (Cai)"; nothing the desk matched, no bounce, nothing deleted or marked read */
+    {
+      const at = (id, from, subject) => ({ id, from: { emailAddress: { address: from, name: 'x' } }, subject, bodyPreview: 'hi', internetMessageId: '<' + id + '@x>', receivedDateTime: new Date().toISOString() });
+      M.sMoves = []; M.sFolders = []; M.meInbox = []; const p0 = M.patched.length;
+      M.inbox = [at('ind1', 'no-reply@indeed.com', 'Interview request sent to Valeria Mena for Appointment Setter'), at('ind2', 'alerts@indeedemail.com', 'New applicant'),
+                 at('ind3', 'postmaster@indeed.com', 'Undeliverable: x'), at('ind4', 'quinn@quick.com', 'Re: Quick one'), at('ind5', 'someone@else.com', 'Hello')];
+      const c2 = M.calls.length; q = await cron(t5 + 1800, 'inbox'); const ic = M.calls.slice(c2);
+      ok(M.sMoves.length === 2 && M.sMoves.every(([id, dest]) => ['ind1', 'ind2'].includes(id) && dest === 'SF-Indeed (Cai)') && M.sFolders.map(f => f.displayName).join() === 'Indeed (Cai)' && /inbox \(Partnerships\): sorted: 2 moved \(Indeed \(Cai\) 2\)/.test(fs.readFileSync(path.join(DATA, 'run.log'), 'utf8')), 'Indeed emails moved to "Indeed (Cai)" (folder made once), counts in run.log: ' + JSON.stringify(M.sMoves));
+      ok(inb().some(x => x.mid === 'ind1') && !ic.some(c => /^(DELETE|PUT)/.test(c)) && M.patched.length === p0 && !ic.some(c => /\/me\/messages\/[^/]+\/move/.test(c)), 'the desk still read them first (on its Inbox), nothing deleted, read state untouched, Matthew\u2019s own mailbox unmoved');
+      ok(!M.sMoves.some(([id]) => ['ind3', 'ind4', 'ind5'].includes(id)), 'a bounce, a desk-matched person and a stranger stay where they are');
+      fs.writeFileSync(path.join(DATA, 'inbox-sort.off'), ''); M.sMoves = []; M.inbox = [at('ind6', 'no-reply@indeed.com', 'Another')]; q = await cron(t5 + 2100, 'inbox');
+      ok(M.sMoves.length === 0, 'inbox-sort.off stops the Partnerships sort too'); fs.unlinkSync(path.join(DATA, 'inbox-sort.off'));
+      M.inbox = []; M.sMoves = []; M.sFolders = [];
+    }
     M.inbox = [];
   }
   /* the one-time fill (2026-11-20, cron.php inbox-backfill): what was already in Peak Partnerships' Inbox before the desk's Inbox began */
