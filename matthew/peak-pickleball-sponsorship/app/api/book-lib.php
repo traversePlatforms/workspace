@@ -100,7 +100,7 @@ function bkNow(): int { $e = bkTest() ? (string) getenv('DESK_NOW') : ''; return
 function bkDefaults(): array {
     return ['on' => false, 'week' => [1 => ['14:30-16:00'], 2 => ['08:30-16:00'], 3 => ['14:30-16:00'], 4 => ['08:30-16:00'], 5 => ['14:30-16:00']],
         'xweek' => [1 => ['13:00-16:00'], 2 => ['13:00-16:00'], 3 => ['08:30-16:00'], 4 => ['08:30-16:00'], 5 => ['08:30-16:00']],
-        'mins' => 30, 'notice' => 24, 'ahead' => 14, 'blocked' => [], 'meet' => '', 'cal' => ['on' => !(bkTest() && getenv('DESK_CAL_DEFAULT') === 'off'), 'name' => BK_CAL_NAME, 'email' => BK_CAL_EMAIL],
+        'mins' => 30, 'notice' => 24, 'ahead' => 14, 'blocked' => [], 'meet' => '', 'cal' => ['on' => false /* 17 Dec: Matthew, "Booking link should offer peaks weekly tours": only the weekly tour hours (Brandon's) unless an admin turns Scott's calendar on */, 'name' => BK_CAL_NAME, 'email' => BK_CAL_EMAIL],
         /* the weekly hosts (4 Dec): none in the tests until they set them (as Scott's calendar starts off there) */
         'hosts' => bkTest() && getenv('DESK_CAL_DEFAULT') === 'off' ? ['sponsor' => ['name' => '', 'email' => ''], 'expo' => ['name' => '', 'email' => '']] : BK_HOSTS];
 }
@@ -477,8 +477,18 @@ function bkBook(array $ctx, array $in): array {
             + ($calhost ? ['calhost' => $calhost] : []);
         $to = forwardTo($w, $stage, $C['tourSt']); if ($to !== '') $rows[] = rowStage($w, $id, $to, $by, $now);
         if ($host !== '' && ownerOpen($owner) && in_array($host, owners($w), true)) $rows[] = rowOwner($w, $id, $host, $host, $now);
+        /* 17 Dec 2026 (Matthew: "Yes it should make it my lead like replies do"): a booking from the Peak email sender's {book} (his email) makes the
+           company his lead as a reply does (desk-store.php deskReplied: owner, a touch deskReplyReal counts so every automatic list and the
+           sender hold it, the sender's Emailed stage gone with the tour stage above). A seller who already owns the card keeps it; Matthew is told below. */
+        $mineLead = false; $ownedBy = '';
+        if ($ctx['src'] === 'o' && defined('IN_OWNER')) {
+            $mineLead = true;
+            if (ownerOpen($owner) && in_array(IN_OWNER, owners($w), true)) $rows[] = rowOwner($w, $id, IN_OWNER, PE_BY, $now);
+            elseif ($owner !== IN_OWNER) $ownedBy = $owner;
+            $rows[] = rowTouch($w, $id, newKey(), ['m' => 'email', 'out' => 'booked', 'note' => 'Booked a tour from Matthew’s email. Matthew is handling it: please don’t reach out to them about it.', 'when' => $now, 'auto' => 1, 'ref' => $ref], PE_BY, $now);
+        }
         commit($w, $rows);
-        return ['ok' => true, 'dup' => false, 'tid' => $tid, 'w' => $w, 'id' => $id, 'new' => $isNew, 'date' => $sm[1], 'time' => $sm[2], 'mins' => (int) $c['mins'], 'mail' => $mail, 'calhost' => $calhost,
+        return ['ok' => true, 'dup' => false, 'tid' => $tid, 'w' => $w, 'id' => $id, 'new' => $isNew, 'mine' => $mineLead, 'ownedBy' => $ownedBy, 'date' => $sm[1], 'time' => $sm[2], 'mins' => (int) $c['mins'], 'mail' => $mail, 'calhost' => $calhost,
             'meet' => $calhost ? $calhost['name'] : $c['meet']];
     });
     if (empty($res['ok']) || !empty($res['dup'])) return $res;
@@ -504,6 +514,7 @@ function bkBook(array $ctx, array $in): array {
     $res['notify'] = bkNotify('Peak: ' . $R['name'] . ($mv !== '' ? ' picked a new tour time, ' : ' booked a visit, ') . $when . ($host !== '' ? ' (with ' . $host . ')' : ''),
         $name . ' (' . $email . ') at ' . $R['name'] . ' booked from ' . $from . ".\n" . ($mv !== '' ? 'Their tour moved from ' . $mv . ' to the new time (the same tour, not a second one).' . "\n" : '') . "\n"
         . 'Visit to Peak: ' . $when . ' Mountain time, ' . $res['mins'] . " minutes.\n" . 'Host: ' . ($host !== '' ? $host : 'nobody yet (a general link): pick one on the desk') . "\n"
+        . (!empty($res['mine']) ? 'Lead: ' . ($res['ownedBy'] !== '' ? $res['ownedBy'] . ' already owns the card, so it stays theirs; you are told here.' : 'now yours (My leads), and off every automatic email list, as a reply to your email is.') . "\n" : '')
         . 'List: ' . ($res['w'] === 'expo' ? 'Expo leads' : 'Sponsors') . ($res['new'] ? ' (a new lead, marked Booked from link)' : '') . "\n" . ($note !== '' ? 'They wrote: ' . $note . "\n" : '')
         . 'Confirmation email: ' . (['sent' => 'sent to ' . $email, 'off' => 'not sent (tour confirmation emails are off)', 'failed' => 'NOT sent: ' . ($res['tm']['why'] ?? ''), 'blocked' => 'not sent: ' . ($res['tm']['why'] ?? ''), 'dup' => 'sent'][$res['tm']['state']] ?? 'not sent')
         . ($calhost ? "\n" . 'Invite to ' . $calhost['name'] . ' (gives the tour): ' . (['sent' => 'sent to ' . $calhost['email'], 'dup' => 'sent'][$res['hm']['state']] ?? 'NOT sent: ' . ($res['hm']['why'] ?: 'unknown')) . "\n"

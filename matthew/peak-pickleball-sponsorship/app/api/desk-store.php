@@ -1033,7 +1033,7 @@ function deskMailHis(string $w, string $id, array $mail): bool {
     return ($v['k'] ?? 'none') !== 'none' ? ($v['own'] ?? '') === 'me' : $hisBox;
 }
 /** a touch that is the company answering: a reply (by email or otherwise; a STOP too) or, since Matthew's 16 Dec change, an automatic reply; never a bounce */
-function deskReplyReal(array $t): bool { return in_array((string) ($t['out'] ?? ''), ['replied', 'auto'], true); }
+function deskReplyReal(array $t): bool { return in_array((string) ($t['out'] ?? ''), ['replied', 'auto', 'booked'], true); }   /* 17 Dec: a tour booked from Matthew's email counts like a reply (book-lib.php bkBook) */
 /** the card's newest real reply (a touch), or null */
 function deskRepliedOf(array $R): ?array { $o = null; foreach ((array) ($R['touches'] ?? []) as $t) if (deskReplyReal((array) $t) && (!$o || (int) ($t['when'] ?? 0) >= (int) ($o['when'] ?? 0))) $o = $t; return $o; }
 /** the email domains of every company that really replied (sponsor and expo cards, removed ones too): [domain => company name]. The domain
