@@ -3,7 +3,8 @@
    make sure it gets updated as things go in"). Matthew's own page (commissions/) and a tile on his own Peak home, kept up to date from what Peak
    actually collects from its sponsors. Schedule C of his agreement with Surge (Surge pays):
    - commission is on money Peak COLLECTS from a sponsor (after refunds), never on contract value;
-   - 2% "systems" commission on every sponsorship payment;
+   - 2% "systems" commission on every sponsorship payment, from NEW sponsors only (17 Dec, Matthew: "the 2% only include new sponsors obtained
+     since start of employment"): a sponsor whose first payment to Peak in QuickBooks is before CM_START (14 Aug 2026) never counts;
    - a sponsor that was Matthew's or Claire's lead: 10% of the first payment, then 5% of every later one, INSTEAD of the 2% (never both);
    - 2% and 5% are paid on the last paycheck of the month the money came in; 10% on the paycheck after the payment is received.
    Whose lead: his explicit choice on the page (commissions.json "lead", per sponsor card) wins; with none, the desk's history: Claire added the
@@ -23,7 +24,9 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
 
 const CM_ACTIONS = ['comm', 'commset'];
 const CM_OWNER = 'Matthew Sharpe';
-const CM_FROM = '2026-11-01';            /* the desk's first sponsor deals were made after this */
+const CM_FROM = '2026-11-01';
+const CM_START = '2026-08-14';           /* 17 Dec (Matthew: "the 2% only include new sponsors obtained since start of employment"): his start date
+                                            (Surge agreement 1.5); a sponsor whose first payment to Peak is before it never counts */            /* the desk's first sponsor deals were made after this */
 const CM_SYS = 2; const CM_FIRST = 10; const CM_LATER = 5;
 const CM_TTL = 600;                      /* QuickBooks read again on page open after 10 minutes */
 const CM_TEST = ['matt house', 'brandon test', 'matt test', 'brqnd 2wr'];
@@ -83,12 +86,12 @@ function cmLeadAuto(?array $R): array {
 function cmFetch(bool $force = false): array {
     $c = dlJ('commissions-cache.json', []);
     if (!$force && !empty($c['at']) && (int) $c['at'] > time() - CM_TTL && empty($c['err'])) return $c;
-    if (empty(qbOut(false)['on'])) return ['at' => (int) ($c['at'] ?? 0), 'tx' => (array) ($c['tx'] ?? []), 'err' => 'QuickBooks isn’t connected to the desk.'];
+    if (empty(qbOut(false)['on'])) return ['at' => (int) ($c['at'] ?? 0), 'tx' => (array) ($c['tx'] ?? []), 'old' => (array) ($c['old'] ?? []), 'err' => 'QuickBooks isn’t connected to the desk.'];
     $tx = [];
     foreach (['Payment', 'SalesReceipt', 'RefundReceipt'] as $T) {
         for ($at = 1, $page = 0; $page < 20; $at += 1000, $page++) {
             $x = qbQuery("select * from $T where TxnDate >= '" . CM_FROM . "' STARTPOSITION $at MAXRESULTS 1000");
-            if (isset($x['error'])) { $c['err'] = 'QuickBooks didn’t answer just now (' . mb_substr((string) $x['error'], 0, 140) . ').'; $c['tried'] = time(); dlW('commissions-cache.json', $c); return ['at' => (int) ($c['at'] ?? 0), 'tx' => (array) ($c['tx'] ?? []), 'err' => $c['err']]; }
+            if (isset($x['error'])) { $c['err'] = 'QuickBooks didn’t answer just now (' . mb_substr((string) $x['error'], 0, 140) . ').'; $c['tried'] = time(); dlW('commissions-cache.json', $c); return ['at' => (int) ($c['at'] ?? 0), 'tx' => (array) ($c['tx'] ?? []), 'old' => (array) ($c['old'] ?? []), 'err' => $c['err']]; }
             $rows = (array) ($x['rows'][$T] ?? []);
             foreach ($rows as $r) {
                 $linked = false; foreach ((array) ($r['Line'] ?? []) as $L) if (!empty($L['LinkedTxn'])) $linked = true;
@@ -98,26 +101,47 @@ function cmFetch(bool $force = false): array {
             if (count($rows) < 1000) break;
         }
     }
-    $c = ['at' => time(), 'tx' => $tx, 'err' => '']; dlW('commissions-cache.json', $c);
+    /* 17 Dec: did each desk sponsor's customer pay Peak before his start date? (one look per customer and type, read only) */
+    $old = [];
+    foreach (cmCustMap($tx, cmState(), cmSponsors()) as $m) foreach (array_keys($m['cust']) as $cid) {
+        if (!preg_match('/^\d{1,20}$/', (string) $cid) || isset($old[$cid])) continue; $old[$cid] = '';
+        foreach (['Payment', 'SalesReceipt'] as $T) {
+            $x = qbQuery("select Id, TxnDate from $T where CustomerRef = '$cid' and TxnDate < '" . CM_START . "' ORDERBY TxnDate MAXRESULTS 1");
+            if (isset($x['error'])) { $c['err'] = 'QuickBooks didn’t answer just now (' . mb_substr((string) $x['error'], 0, 140) . ').'; $c['tried'] = time(); dlW('commissions-cache.json', $c); return ['at' => (int) ($c['at'] ?? 0), 'tx' => (array) ($c['tx'] ?? []), 'old' => (array) ($c['old'] ?? []), 'err' => $c['err']]; }
+            $d = (string) ($x['rows'][$T][0]['TxnDate'] ?? ''); if ($d !== '' && ($old[$cid] === '' || $d < $old[$cid])) $old[$cid] = $d;
+        }
+    }
+    $c = ['at' => time(), 'tx' => $tx, 'old' => $old, 'err' => '']; dlW('commissions-cache.json', $c);
     return $c;
 }
 /** the hourly run (php desk.php rescan): read QuickBooks again when it is connected; quiet */
 function cmRefresh(): void { if (!empty(qbOut(false)['on'])) cmFetch(true); }
 
-/** everything the page shows, from QuickBooks' copy ($raw) and Matthew's choices */
-function cmBuild(array $raw): array {
-    $st = cmState(); $R = recs('sponsor'); $tx = (array) ($raw['tx'] ?? []); $out = []; $now = time(); $ym = date('Y-m');
-    /* customers in QuickBooks' money, by normalised name, to find a sponsor the desk never linked to a customer */
+/** each desk sponsor's QuickBooks customers: the ones the desk used, his override, else one unique name match in the money: [id => [cust => 1, ...]] (+ '_why' notes) */
+function cmCustMap(array $tx, array $st, array $SP): array {
     $byName = []; foreach ($tx as $t) if ($t['cust'] !== '') $byName[$t['cust']] = cmNorm($t['name']);
-    $M = [];
-    foreach (cmSponsors() as $id => $S) {
-        $why = []; $cust = $S['cust']; if (!empty($st['cust'][$id])) $cust[(string) $st['cust'][$id]] = 1;
+    $out = [];
+    foreach ($SP as $id => $S) {
+        $cust = $S['cust']; $why = ''; if (!empty($st['cust'][$id])) $cust[(string) $st['cust'][$id]] = 1;
         if (!$cust) {
             $n = cmNorm($S['company']); $hit = [];
             if (strlen($n) >= 6) foreach ($byName as $cid => $cn) if ($cn !== '' && strlen($cn) >= 6 && (str_starts_with($cn, $n) || str_starts_with($n, $cn))) $hit[$cid] = $cn;
-            if (count($hit) === 1) { $cust[(string) array_key_first($hit)] = 1; }
-            elseif (count($hit) > 1) $why[] = 'More than one QuickBooks customer has a name like this one, so none was picked: the desk’s own records are used.';
+            if (count($hit) === 1) $cust[(string) array_key_first($hit)] = 1;
+            elseif (count($hit) > 1) $why = 'More than one QuickBooks customer has a name like this one, so none was picked: the desk’s own records are used.';
         }
+        $out[$id] = ['cust' => $cust, 'why' => $why];
+    }
+    return $out;
+}
+/** everything the page shows, from QuickBooks' copy ($raw) and Matthew's choices */
+function cmBuild(array $raw): array {
+    $st = cmState(); $R = recs('sponsor'); $tx = (array) ($raw['tx'] ?? []); $out = []; $now = time(); $ym = date('Y-m');
+    $M = []; $SP = cmSponsors(); $CM = cmCustMap($tx, $st, $SP); $old = (array) ($raw['old'] ?? []); $before = [];
+    foreach ($SP as $id => $S) {
+        $cust = $CM[$id]['cust']; $why = $CM[$id]['why'] !== '' ? [$CM[$id]['why']] : [];
+        /* only NEW sponsors (17 Dec): one that paid Peak before his start date is left out, every payment */
+        $first = ''; foreach (array_keys($cust) as $c) if (!empty($old[$c]) && ($first === '' || $old[$c] < $first)) $first = (string) $old[$c];
+        if ($first !== '') { $before[] = ['id' => $id, 'company' => $S['company'], 'first' => $first]; continue; }
         $from = max(CM_FROM, date('Y-m-d', $S['made'] - 30 * 86400));
         $mine = array_values(array_filter($tx, fn($t) => isset($cust[$t['cust']]) && $t['day'] >= $from && $t['amount'] !== 0));
         usort($mine, fn($a, $b) => [$a['day'], $a['type'], $a['id']] <=> [$b['day'], $b['type'], $b['id']]);
@@ -166,7 +190,7 @@ function cmBuild(array $raw): array {
     $T['received'] = array_sum(array_map(fn($m) => $m['received'] ? $m['owed'] : 0, $months)); $T['outstanding'] = $T['commission'] - $T['received'];
     $cur = null; foreach ($months as $m) if ($m['now']) $cur = $m;
     return ['ok' => true, 'sponsors' => $out, 'months' => $months, 'totals' => $T, 'month' => ['month' => $ym, 'name' => cmMonthName($ym), 'owed' => $cur ? $cur['owed'] : 0, 'received' => $cur ? $cur['received'] : false],
-        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'today' => date('Y-m-d', $now)];
+        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'start' => CM_START, 'before' => $before, 'today' => date('Y-m-d', $now)];
 }
 
 /** the home tile's line: this month's owed total, from the copy only (never QuickBooks); null when it can't be had */

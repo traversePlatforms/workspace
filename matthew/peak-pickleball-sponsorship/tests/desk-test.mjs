@@ -153,6 +153,7 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   if (p === '/query') { const q = u.searchParams.get('query') || ''; if (/from Item/i.test(q)) return j(200, { QueryResponse: { Item: QB.items } });
     /* 14 Dec 2026: Peak's invoice numbers (paged), a customer's invoices and payments */
     /* 17 Dec 2026: My commissions reads Peak's money since a day (Payments, Sales receipts, Refund receipts): QB.comm by type */
+    if (/ and TxnDate < '/i.test(q)) { const T = (q.match(/ from (\w+)/i) || [])[1], c0 = (q.match(/CustomerRef = '(\d+)'/) || [])[1]; (QB.commQ ||= []).push(q); const L = ((QB.commOld || {})[T] || []).filter((x) => x.CustomerRef.value === c0); return j(200, { QueryResponse: L.length ? { [T]: L } : {} }); }   /* 17 Dec: paid Peak before his start date? */
     if (/ where TxnDate >= '/i.test(q)) { const T = (q.match(/ from (\w+)/i) || [])[1]; (QB.commQ ||= []).push(q); return j(200, { QueryResponse: QB.comm && QB.comm[T] ? { [T]: QB.comm[T] } : {} }); }
     const cr = (q.match(/CustomerRef = '(\d+)'/) || [])[1];
     if (/from Invoice/i.test(q) && cr) return j(200, { QueryResponse: { Invoice: Object.values(QB.invoices).filter((i) => i.CustomerRef && i.CustomerRef.value === cr) } });
@@ -2700,6 +2701,13 @@ try {
       { const vs = client({ 'X-View-As': 'Matthew Sharpe' }); await vs('signin', { code: SELLER }); ok(!((await vs('me')).tiles || []).some((t) => t.k === 'commissions') && (await vs('comm'))._status === 403, 'a seller sending X-View-As: Matthew Sharpe gets nothing (403)'); }
       const zc = await asD('Matthew Sharpe', 'comm'); ok(zc.code !== 0 && !/collected/.test(zc.out || ''), 'never through J.A.R.V.I.S. (php desk.php as), not even as Matthew');
       ok(!JSON.parse(readFileSync(join(DD, 'commissions.json'), 'utf8')).received[ym], 'nobody else’s tries changed his ticks');
+      /* 17 Dec (Matthew: "the 2% only include new sponsors obtained since start of employment"): a sponsor that paid Peak before 14 Aug 2026 never counts */
+      ok(C.start === '2026-08-14' && !C.before.length && sp(k2), 'new sponsors only: none paid before his start date yet, so all count');
+      QB.commOld = { SalesReceipt: [{ Id: '6001', TxnDate: '2026-05-01', CustomerRef: { value: c2, name: 'K two' }, TotalAmt: 100 }] }; rmSync(join(DD, 'commissions-cache.json'));
+      C = await mm('comm');
+      ok(!sp(k2) && C.before.some((x) => x.id === k2 && x.first === '2026-05-01') && sp(k1) && C.totals.collected === C.sponsors.reduce((n, x) => n + x.collected, 0), 'a sponsor whose first payment to Peak is before 14 Aug 2026 is left out, every payment, and named as not counted');
+      ok(QB.commQ.some((q) => /CustomerRef = '\d+' and TxnDate < '2026-08-14'/.test(q)), 'the start-date look is a read of QuickBooks');
+      QB.commOld = null;
       writeFileSync(join(DD, 'deals.json'), keep); QB.comm = null;
     }
     /* admin settings */

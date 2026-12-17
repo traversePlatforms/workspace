@@ -159,11 +159,14 @@ tr.now td{background:var(--chip)}
         });
       }
     });
+    /* 17 Dec: desk sponsors left out because they paid Peak before his start date */
+    (D.before || []).forEach(function (b) { m.appendChild(el('p', 'note', b.company + ' is not counted: QuickBooks shows it paying Peak on ' + day(b.first) + ', before your start date.')); });
     /* the rules */
     m.appendChild(el('h2', null, 'The rules'));
     var ul = el('ul', 'rules small'); m.appendChild(ul);
     ['On the money Peak actually collects from a sponsor, after refunds. Never on what a contract is worth.',
-     D.rates.sys + '% on every Peak sponsorship payment, paid on the last paycheck of the month it came in.',
+     'Only new sponsors: ones whose first payment to Peak came on or after your start date, ' + day(D.start) + '. A sponsor that paid Peak before then never counts, even for later payments.',
+     D.rates.sys + '% on every payment from a new sponsor, paid on the last paycheck of the month it came in.',
      'Your lead or Claire’s: ' + D.rates.first + '% of the first payment, paid on the paycheck after it comes in; then ' + D.rates.later + '% of every later payment, on the last paycheck of its month. Instead of the ' + D.rates.sys + '%, never both.',
      'Test deals are left out. Money QuickBooks shows twice is counted once, and flagged.'].forEach(function (x) { ul.appendChild(el('li', null, x)); });
     var p = el('p', 'small'), a = el('a', null, 'Statement for the Surge agreement'); a.href = D.statement; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.appendChild(a); p.appendChild(document.createTextNode(' (the signing-time statement)')); m.appendChild(p);

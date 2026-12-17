@@ -117,6 +117,8 @@ updated as things go in." A **My commissions** tile on Matthew's own Peak home (
   the contact his email reached → Claire; the card became his through the reply/booking rule (a `Peak email` touch with mail.his, or a tour
   booked from his email) → Matthew; else Other. The five deals landed by 17 Dec (Zenith, Active Nutrition, Castle Rock, Traveling Tom's,
   Lux & Lav) are Other by his decision (`CM_SEED_OTHER`) until he changes one.
+- **New sponsors only** (Matthew 17 Dec: "the 2% only include new sponsors obtained since start of employment"): a desk sponsor whose
+  QuickBooks customer paid Peak before 14 Aug 2026 (`CM_START`, his start date) is left out entirely and named on the page as not counted.
 - **The money:** Peak's QuickBooks Online, read only (Payments, Sales receipts, Refund receipts since 1 Nov 2026), matched to the desk's
   sponsors (deals not removed, signed or with money in; `matt house`, `Brandon test`, `matt test`, `brqnd 2wr` left out) by the customer the
   desk used, else a unique name match. A sponsor QuickBooks has nothing for uses the desk's own payment records, never both. A Payment left
@@ -128,6 +130,27 @@ updated as things go in." A **My commissions** tile on Matthew's own Peak home (
 - **Who:** Matthew's own sign-in only. Every other account (admins, sellers, apps, Claude Check), See someone's home in either direction
   (X-View-As) and J.A.R.V.I.S. (`php desk.php as`, refused) get 403 and no tile; the page holds no figures.
 - Link on the page: the signing-time statement, https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9 ("Statement for the Surge agreement").
+
+## My agreements: Matthew's services agreement with Peak (built 2026-12-17)
+
+Matthew, 17 Dec: "build it so that it can be easily signed by scott and returned to me to be signed similiarlly to how we handle the
+contracts for sponsors", and "allow him to have an esign option as well instead of just signing with finger". His own contract and pay, so
+NOT a desk contract (never in contracts.json, Contracts, anyone else's home, Waypoint, Claude Check, See someone's home or J.A.R.V.I.S.).
+
+- **The words:** `contracts/matthew-peak-services/peak-services-agreement-2026-12-17.md`, put in once on the server:
+  `php desk.php agrnew <name> [--replace] < the.md` (prints Scott's link; nothing is emailed). `php desk.php agrlink` prints the newest one's
+  state and link. Kept with their SHA-256; a page opened on other words, or words changed on disk, cannot be signed.
+- **Scott:** https://traverseplatforms.com/sign-agreement/?t=<64-hex token> (`sign-agreement/index.php` → `api/agreement-sign.php`). 30 days to
+  sign. The whole agreement, name and title (prefilled, editable), Type it for me (Great Vibes, self-hosted) or Draw it, "I agree to sign
+  electronically", Sign. Kept: time, IP, device, browser, typed or drawn, the words' SHA-256. Then read only; the PDF there once both signed.
+  Matthew hears it from J.A.R.V.I.S. (his main thread), not email (Peak staff mail goes through the shared Peak Partnerships mailbox).
+- **Matthew:** the **My agreements** tile on his own Peak home → `agreement/` → `api/desk.php?action=agr|agrsign|agrpdf|agrsend`
+  (`api/desk-agreement.php`). Copy Scott's link; countersign after Scott (Type or Draw); download the PDF; **Send copy to Scott** emails Scott
+  the link from Matthew's own Peak mailbox, only on his press.
+- **The PDF:** the words, both signatures and dates in Section 7, the fingerprint, and a signing record page (who, when, IP, device, browser,
+  typed or drawn).
+- **Where:** `matthew-agreements/` beside public_html (0700), not peak-desk-data/. **Who:** Matthew's own sign-in only; everyone else 403.
+- Tests: `tests/agreement-test.mjs`.
 
 ## Website review tile (built 2026-12-16)
 
