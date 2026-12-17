@@ -24,7 +24,7 @@ function bpage(string $title, string $inner, int $code = 200): never {
         . 'button:hover{border-color:#173a5e}.small{font-size:13.5px;color:#5b6875}.err{background:#fdecea;border:1px solid #f3b8b2;border-radius:8px;padding:9px 11px;color:#8c1d16}'
         . '.ok{background:#eef8f1;border:1px solid #bfe2cb;border-radius:8px;padding:9px 11px}a{color:#173a5e}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}'
         . '.demoband{background:#ffd54a;color:#3a2a00;font-weight:600;text-align:center;padding:8px 12px;border-bottom:2px solid #c99a00}</style></head><body>'
-        . (isDemo() ? '<div class="demoband" role="note">Demo: made-up data. Nothing here is real.</div>' : '') . '<main>' . $inner . '</main></body></html>';
+        . storeBandHtml() . '<main>' . $inner . '</main></body></html>';
     exit;
 }
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();

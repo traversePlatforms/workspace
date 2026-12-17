@@ -356,7 +356,8 @@ ok(hs.why === 'Oldest not yet called', 'then the oldest not yet called', hs.why)
 section('booking');
 const r0 = R[0].id; const sl = await cl.get('slots', { round: r0, days: 14 });
 ok(sl.slots.length >= 26 && sl.slots.every((s) => s.start > Date.now() / 1000), 'open slots, all ahead', String(sl.slots.length));
-const s1 = sl.slots.find((s) => s.cap === 1), s2 = sl.slots.find((s) => s.cap === 2);
+/* 17 Dec 2026: slots from tomorrow on, so both reminders are still ahead whatever the time of day the suite runs (a 3 pm slot today had none after 1 pm) */
+const s1 = sl.slots.find((s) => s.cap === 1 && s.start > Date.now() / 1000 + 86400), s2 = sl.slots.find((s) => s.cap === 2 && s.start > Date.now() / 1000 + 86400);
 const T3 = (await cl.get('list', { loc: L1, q: 'Test Applicant Three' })).rows[0].id, T6 = (await cl.get('list', { loc: L1, q: 'Test Applicant Six' })).rows[0].id, T7 = (await cl.get('list', { loc: L1, q: 'Test Applicant Seven' })).rows[0].id, T8 = (await cl.get('list', { loc: L1, q: 'Test Applicant Eight' })).rows[0].id, T10 = (await cl.get('list', { loc: L1, q: 'Applicant Ten' })).rows[0].id;
 const b1 = await cl.post('book', { id: T3, round: r0, start: s1.start, fromCall: true });
 ok(b1.ok && b1.a.status === 'booked' && b1.a.interviews[0].status === 'booked', 'booked');
@@ -370,7 +371,7 @@ const full = await cl.post('book', { id: T6, round: r0, start: s1.start });
 ok(full.status === 409 && /full/.test(full.error), 'a full slot cannot be overbooked');
 ok((await cl.post('book', { id: T6, round: r0, start: s1.start + 60 })).status === 400, 'a time that is not a slot is refused');
 /* two bookings at once for the last seat */
-const s1b = sl.slots.filter((s) => s.cap === 1)[1];
+const s1b = sl.slots.filter((s) => s.cap === 1 && s.start > s1.start)[0];
 const [x, y] = await Promise.all([cl.post('book', { id: T6, round: r0, start: s1b.start }), cl.post('book', { id: T7, round: r0, start: s1b.start })]);
 ok([x, y].filter((q) => q.ok).length === 1 && [x, y].filter((q) => q.status === 409).length === 1, 'two bookings at once: one gets the last seat', JSON.stringify([x.status, y.status]));
 ok(Number(sql("SELECT COUNT(*) AS n FROM interviews WHERE start = ? AND status = 'booked'", s1b.start)[0].n) === 1, 'and the slot holds one');
@@ -1006,12 +1007,12 @@ section('Cai, 9 Dec (round 4): Process newest first with a search; Call Hub stat
   await own.post('call', { id: t4, outcome: 'lm3' });
   ok((await own.post('unhold', { id: t6 })).a.status === 'contacting', 'setup: Take off hold');
   const tl = await own.get('calltiles', { loc: LT });
-  ok(JSON.stringify(tl.tiles) === JSON.stringify({ open: 3, noanswer: 1, lm1: 1, lm2: 1, lm3: 1, hold: 1, offhold: 2 }), 'tiles: New / Open, No answer, LM1, LM2, LM3, On hold, Came off hold counted from the calls and history', JSON.stringify(tl.tiles));
+  ok(JSON.stringify(tl.tiles) === JSON.stringify({ open: 2, noanswer: 1, lm1: 1, lm2: 1, lm3: 1, react: 1, hold: 1, offhold: 2 }), 'tiles: New / Open, No answer, LM1, LM2, LM3, Reactivation (17 Dec), On hold, Came off hold counted from the calls and history', JSON.stringify(tl.tiles));
   ok(tl.names.open === 'New / Open' && tl.names.offhold === 'Came off hold' && tl.names.lm3 === 'LM3', 'tile names in plain words');
   const ids = async (k) => (await own.get('list', { loc: LT, status: 'c:' + k })).rows.map((x) => x.id).sort((a, b) => a - b).join();
-  const want = { open: [o1, o2, t8], noanswer: [t1], lm1: [t2], lm2: [t3], lm3: [t4], hold: [t5], offhold: [t6, t7] };
+  const want = { open: [o1, o2], noanswer: [t1], lm1: [t2], lm2: [t3], lm3: [t4], react: [t8], hold: [t5], offhold: [t6, t7] };
   let allOk = true; for (const [k, v] of Object.entries(want)) if ((await ids(k)) !== v.sort((a, b) => a - b).join()) { allOk = false; ok(false, 'tile list ' + k, await ids(k)); }
-  ok(allOk, 'tapping a tile lists exactly those people (the last call wins; a call back stays Open; reactivated from Removed is Open, from On hold is Came off hold)');
+  ok(allOk, 'tapping a tile lists exactly those people (the last call wins; a call back stays Open; reactivated from Removed is Reactivation (17 Dec; was Open), from On hold is Came off hold)');
   ok(!(await ids('open')).split(',').includes(String(n1)), 'new applicants not yet processed are under Process, not in New / Open');
   await own.post('call', { id: t6, outcome: 'noanswer' });
   const tl2 = (await own.get('calltiles', { loc: LT })).tiles; ok(tl2.offhold === 1 && tl2.noanswer === 2, 'calling someone who came off hold moves them to their new tile', JSON.stringify(tl2));
@@ -1278,7 +1279,7 @@ section('demo mode (the Demo switch, a separate made-up store)');
   ok(all0 >= 200 && all0 <= 300, 'demo holds about 250 made-up applicants', String(all0));
   const cover = {}; for (const st of Object.keys(dm.statuses)) cover[st] = (await dA.get('list', { loc: 'all', status: st })).rows.length;
   ok(Object.values(cover).every((n) => n > 0), 'every status has people in demo', JSON.stringify(cover));
-  { const dt = (await dA.get('calltiles', { loc: DL1 })).tiles; ok(Object.values(dt).length === 7 && Object.values(dt).every((n) => n > 0), 'demo: every Call Hub tile has people (New / Open, No answer, LM1-3, On hold, Came off hold)', JSON.stringify(dt));
+  { const dt = (await dA.get('calltiles', { loc: DL1 })).tiles; ok(Object.values(dt).length === 8 && Object.values(dt).every((n) => n > 0), 'demo: every Call Hub tile has people (New / Open, No answer, LM1-3, Reactivation, On hold, Came off hold)', JSON.stringify(dt));
     const dl3 = (await dA.get('list', { loc: DL1, status: 'c:lm3' })).rows; ok(dl3.length === dt.lm3 && (await dA.get('next', { loc: DL1, q: dl3[0].name.split(' ')[1] })).others.some((x) => x.id === dl3[0].id), 'demo: a tile lists its people; the Process search finds them on the desk', String(dl3.length)); }
   const team = (await dA.get('team', { loc: DL1 })).people;
   ok(team.length >= 10 && team.filter((p) => p.roles.includes('caller')).length >= 4 && team.filter((p) => p.roles.includes('admin')).length >= 2 && team.filter((p) => p.roles.includes('interviewer')).length >= 3 && team.every((p) => p.owner || /@example\.net$/.test(p.email)), 'invented staff: 2 admins, 4 callers, 3 interviewers (example.net)', JSON.stringify(team.map((p) => p.roles.join('+'))));
@@ -1408,6 +1409,150 @@ section('demo mode (the Demo switch, a separate made-up store)');
   ok(JSON.parse(php(['hire.php', 'check'])).store === 'real' && JSON.parse(php(['hire.php', 'check', '--demo'])).store === 'demo' && JSON.parse(php(['hire.php', 'check'])).applicants === JSON.parse(c0).a + 1, 'the command line: check is real, --demo the demo store');
 }
 
+section('Cai, 17 Dec: her two templates, the booking panel\'s confirmation email, the versions (Blank, ADA export), nothing sends');
+{
+  /* 4: Cai's two templates of 16 Dec, only where missing */
+  const c8 = JSON.parse(php(['hire.php', 'cai8', '--loc', 'surge-englewood'])), c8b = JSON.parse(php(['hire.php', 'cai8', '--loc', 'surge-englewood']));
+  const r0 = R[0].id, vk = 'booked:' + r0 + ':virtual';
+  ok(c8.templates[vk] === 'added' && c8.templates['free:referral-outreach'] === 'added' && c8b.templates[vk] === 'already there (kept)', 'cai8 adds the virtual 1st-round confirmation and Referral outreach once; a second run keeps them', JSON.stringify([c8, c8b]));
+  const tp = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  ok(/^We saved you a seat, \{first_name\}! Interview Confirmation for Surge Inc$/.test(tp[vk].subject) && /preliminary virtual interview/.test(tp[vk].body) && /\[ZOOM LINK NEEDED: paste the plain zoom\.us meeting link here\]/.test(tp[vk].body) && /Zoom ID: 226 444 4576/.test(tp[vk].body) && /Zoom Passcode: FullSend/.test(tp[vk].body) && /\{when\}/.test(tp[vk].body) && !/http/.test(tp[vk].body) && +tp[vk].text_on === 0, 'the virtual confirmation: her words, {when}, a marked Zoom-link blank (no tracking link), no text');
+  ok(tp['free:referral-outreach'].name === 'Referral outreach (email)' && /^We heard you're worth meeting/.test(tp['free:referral-outreach'].subject) && /Englewood - on W\. Hampden/.test(tp['free:referral-outreach'].body) && /Best Regards,$/.test(tp['free:referral-outreach'].body) && tp['free:referral-pr-day-1'] === undefined || tp['free:referral-outreach'], 'Referral outreach is a named template sent by hand');
+  { const pv = await own.post('tplpreview', { loc: L1, tkey: 'free:referral-outreach' }); ok(/Best Regards,$/.test(pv.preview.body.trim()) && !/Thanks,\nSurge/.test(pv.preview.body), 'her "Best Regards," is her sign-off (nothing added)'); }
+  ok(sql("SELECT COUNT(*) n FROM kv WHERE k LIKE 'templates.before-cai8.%'")[0].n >= 1, 'the templates before are kept (kv templates.before-cai8.*)');
+
+  /* 3: the booking panel's confirmation email */
+  const sv = await own.get('slots', { round: r0, days: 21 });
+  ok(sv.formats.map((f) => f.k).join() === ',virtual' && sv.formats[1].needs === true && sv.fmtDefault === '', 'the panel lists in person and virtual (marked: a blank to fill); in person first', JSON.stringify(sv.formats));
+  const fA = (await own.post('add', { loc: L1, name: 'Test Format One', phone: '303-555-0491', email: 'format.one@example.com', source: 'Walk-in', job: 'Sales representative' })).id;
+  const fB = (await own.post('add', { loc: L1, name: 'Test Format Two', phone: '303-555-0492', email: 'format.two@example.com', source: 'Walk-in', job: 'Sales representative' })).id;
+  const fs = sv.slots.filter((s) => s.left >= 2 && s.start > NOW() + 86400);
+  { const bp = await own.post('book', { id: fA, round: r0, start: fs[0].start, format: 'phone' }); ok(bp.status === 400 && /no phone confirmation/.test(bp.error), 'a format the round has no confirmation for is refused', JSON.stringify([bp.status, bp.error, fA, fs.length])); }
+  const bv = await own.post('book', { id: fA, round: r0, start: fs[0].start, format: 'virtual' });
+  const ivv = bv.a.interviews.find((i) => i.status === 'booked');
+  ok(bv.ok && ivv.format === 'virtual' && bv.a.outbox.some((m) => m.trig === vk && m.channel === 'email' && /preliminary virtual interview/.test(m.body) && /ZOOM LINK NEEDED/.test(m.body) && /^held/.test(m.status)) && !bv.a.outbox.some((m) => m.trig === 'booked:' + r0), 'booked with Virtual: the virtual confirmation is written (held), not the in-person one; the format is on the interview', JSON.stringify(bv.a.outbox.map((m) => m.trig)));
+  ok(bv.a.outbox.filter((m) => m.trig === 'reminder:' + r0).length >= 1 && bv.a.history.some((h) => h.kind === 'booked' && h.data.format === 'Virtual'), 'its reminders fall back to the round\'s reminder (no virtual one); history says Virtual');
+  { const ics = bv.a.outbox.find((m) => m.trig === vk && m.channel === 'email'); const raw = sql('SELECT attach FROM outbox WHERE app_id = ? AND trig = ? AND channel = ?', fA, vk, 'email')[0].attach; ok(/LOCATION:Virtual interview/.test(raw), 'the invite says Virtual interview, not the office', ics?.attach_name); }
+  { const cal = await own.get('calendar', { loc: L1, from: fs[0].start - 60, to: fs[0].start + 60 }); ok(cal.interviews.some((i) => i.app_id === fA && i.format === 'virtual'), 'the calendar carries the format'); }
+  const bk2 = await own.post('book', { id: fB, round: r0, start: fs[0].start }); ok(bk2.a.interviews.find((i) => i.status === 'booked').format === '' && bk2.a.outbox.some((m) => m.trig === 'booked:' + r0), 'no format given: in person, as before');
+  /* a move keeps the format and sends the virtual confirmation again (it carries the new time) */
+  const mv = await own.post('book', { id: fA, round: r0, start: fs[1].start }); ok(mv.a.interviews.find((i) => i.status === 'booked').format === 'virtual' && mv.a.outbox.filter((m) => m.trig === vk && m.channel === 'email').length === 2 && !mv.a.outbox.some((m) => m.trig === 'rescheduled'), 'a move keeps Virtual and writes the virtual confirmation with the new time');
+  const sw = await own.post('book', { id: fA, round: r0, start: fs[1].start, format: '' }); ok(sw.ok && sw.a.interviews.find((i) => i.status === 'booked').format === '', 'the same time, switched to in person (rebooked)');
+  /* the location's "virtual until" default */
+  const til = new Date(Date.now() + 5 * 86400e3).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }), past = new Date(Date.now() - 2 * 86400e3).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  ok((await own.post('locsave', { loc: L1, settings: { formatFor: { format: 'virtual', until: til } } })).ok && (await own.get('slots', { round: r0 })).fmtDefault === 'virtual' && (await own.get('slots', { round: R[1].id })).fmtDefault === '', 'Virtual until a date: the panel starts on Virtual (only where the round has one)');
+  ok((await own.post('locsave', { loc: L1, settings: { formatFor: { format: 'virtual', until: past } } })).ok && (await own.get('slots', { round: r0 })).fmtDefault === '', 'after that date: in person again');
+  ok((await own.post('locsave', { loc: L1, settings: { formatFor: { format: 'zoom', until: til } } })).status === 400, 'only in person, virtual or phone');
+  await own.post('locsave', { loc: L1, settings: { formatFor: { format: '', until: '' } } });
+  { const day = new Date(fs[0].start * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); await own.post('book', { id: fB, round: r0, start: fs[0].start, format: 'virtual' });
+    const rs = await own.post('resend', { round: r0, day }); const ob = (await own.get('applicant', { id: fB })).a.outbox; ok(rs.queued >= 1 && ob.some((m) => /^resend/.test(m.trig) && /preliminary virtual interview/.test(m.body)), 'one-tap resend sends each one\'s own format', JSON.stringify(rs)); }
+  /* Admin: a phone version made, refused for a round that is not this location's, taken out */
+  ok((await own.post('tplsave', { loc: L1, tkey: 'booked:' + r0 + ':phone', name: 'Booked: 1st interview (phone)', subject: 'Your phone interview', body: 'Hi {first_name}, we will call you {when}.', text: '' })).ok && (await own.get('slots', { round: r0 })).formats.length === 3, 'Admin: + Phone version shows in the panel');
+  ok((await own.post('tplsave', { loc: L1, tkey: 'booked:99999:phone', name: 'x', subject: 'x', body: 'x', text: '' })).status === 400, 'a version for a round that is not here is refused');
+  ok((await own.post('tpldel', { loc: L1, tkey: vk })).status === 400, 'a version someone is booked with cannot be taken out'); 
+  ok((await own.post('tpldel', { loc: L1, tkey: 'booked:' + r0 })).status === 400 && (await own.post('tpldel', { loc: L1, tkey: 'booked:' + r0 + ':phone' })).ok && (await own.get('slots', { round: r0 })).formats.length === 2, 'the in-person one stays; the phone version is taken out');
+  ok((await cl.post('tplsave', { loc: L1, tkey: 'booked:' + r0 + ':phone', name: 'x', subject: 'x', body: 'x', text: '' })).status === 403 && (await cl.post('tpldel', { loc: L1, tkey: vk })).status === 403, 'templates are for admins');
+
+  /* 1 and 2: the versions. Cai (careers@surgeftw.com) and the owner may pick Blank and ADA export; nobody else */
+  const cai = await own.post('personsave', { loc: L1, name: 'Test Cai', email: 'careers@surgeftw.com', roles: ['admin', 'caller', 'interviewer'] });
+  const cc = client(); ok((await cc.post('signin', { email: 'careers@surgeftw.com', code: cai.code })).ok, 'Cai signs in');
+  ok((await own.get('me')).stores.map((x) => x.k).join() === 'real,demo,blank,ada' && (await cc.get('me')).stores.map((x) => x.k).join() === 'real,demo,blank,ada', 'the owner and Cai see all four versions');
+  ok((await cl.get('me')).stores.map((x) => x.k).join() === 'real,demo' && (await cl.post('store', { store: 'blank' })).status === 403 && (await cl.post('store', { store: 'ada' })).status === 403 && (await a2.post('store', { store: 'ada' })).status === 403, 'anyone else: real and Demo only; Blank and ADA export refused on the server');
+  ok((await client().post('store', { store: 'ada' })).status === 401 && (await own.post('store', { store: 'nope' })).status === 400, 'signed out: no; an unknown version: no');
+  /* a forged marker for a caller is dropped (checked again on every request) */
+  { const tok = cl.cookie.replace('hiredesk=', ''); const f = join(DATA, 'demo', 'sessions', createHash('sha256').update(tok).digest('hex') + '.json'); mkdirSync(join(DATA, 'demo', 'sessions'), { recursive: true });
+    writeFileSync(f, JSON.stringify({ email: 'caller@example.com', name: 'Test Caller', owner: false, roles: ['caller'], at: NOW(), seen: NOW(), store: 'ada' }), { mode: 0o600 });
+    const m = await cl.get('me'); ok(m.store === 'real' && !existsSync(f), 'a hand-made ADA marker for someone else is ignored and removed', m.store); }
+  /* the ADA export: invented rows (never the real file), covering the tag order and duplicates */
+  mkdirSync(join(DATA, 'imports'), { recursive: true, mode: 0o700 });
+  const rows = [['c1', 'Test', 'Ada One', '+13035550301', 'ada1@example.com', '2026-10-01T10:00:00-06:00', 'Nov 02 2026 10:15 AM', 'day 1, responded, estream'],
+    ['c2', 'Test', 'Ada Two', '+13035550302', 'ada2@example.com', '2026-10-02T10:00:00-06:00', '', 'ada reactivation, charity- no response'],
+    ['c3', 'Test', 'Ada Three', '+13035550303', '', '2026-10-03T10:00:00-06:00', 'Oct 05 2026 01:00 PM', 'confirmed, day 1, no show, responded, unconfirmed'],
+    ['c4', 'Test', 'Ada Four', '', 'ada4@example.com', '2026-10-04T10:00:00-06:00', '', 'rejected, day 2'],
+    ['c5', 'Test', 'Ada Five', '+13035550305', 'ada5@example.com', '2026-10-05T10:00:00-06:00', '', 'day 2, day 4'],
+    ['c6', 'Test', 'Ada One Again', '+13035550301', '', '2026-09-01T10:00:00-06:00', '', 'meta, day 2'],
+    ['c7', 'Test', 'Ada Seven', '+13035550307', 'ada7@example.com', '2026-10-07T10:00:00-06:00', '', 'confirmed, todays appointments'],
+    ['c8', 'Test', 'Ada Eight', '+13035550308', '', '2026-10-08T10:00:00-06:00', '', 'upload'],
+    ['c9', 'Test', 'Ada Nine', '+13035550309', '', '2026-10-09T10:00:00-06:00', '', 'on hold, confirmed'],
+    ['c10', 'Test', 'Ada Ten', '123', 'ADA10@Example.com', '2026-10-10T10:00:00-06:00', '', 'open reactivations'],
+    ['c11', 'Test', 'Ada Eleven', '+13035550311', 'ada11@example.com', '2026-10-11T10:00:00-06:00', '', 'no show x 2, no show, confirmed'],
+    ['c12', 'Test', 'Ada Twelve', '+13035550312', 'ada12@example.com', '2026-10-12T10:00:00-06:00', '', 'reschedule requested, no show'],
+    ['c13', 'Test', 'Ada Thirteen', '+13035550313', 'ada13@example.com', '2026-10-13T10:00:00-06:00', '', 'charity- no response, day 1'],
+    ['c14', 'Test', 'Ada Fourteen', '+13035550314', 'ADA4@EXAMPLE.COM', '2026-10-14T10:00:00-06:00', '', 'declined, fb-eventstaff'],
+    ['c15', 'Test', 'Ada Fifteen', '+13035550315', 'ada15@example.com', '2026-10-15T10:00:00-06:00', '', 'day 1, cai, 110']];
+  const csvq = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  writeFileSync(join(DATA, 'imports', 'ada-export-2026-12-14.csv'), '"Contact Id","First Name","Last Name","Phone","Email","Business Name","Created","Last Activity","Tags"\n' + rows.map((r) => [r[0], r[1], r[2], r[3], r[4], '', r[5], r[6], r[7]].map(csvq).join(',')).join('\n') + '\n', { mode: 0o600 });
+  const realFile = () => { const f = join(DATA, 'hire.sqlite'); return createHash('sha256').update(readFileSync(f)).digest('hex') + ':' + (existsSync(f + '-wal') ? statSync(f + '-wal').size : 0); };
+  const vA = client(), vC = client(); await vA.post('signin', { email: OWNER.email, code: OWNER.code }); await vC.post('signin', { email: 'careers@surgeftw.com', code: cai.code });
+  const realTpl = (await own.get('templates', { loc: L1 })).templates.length, realLocs = (await own.get('me')).locations.map((l) => l.name).join('|'), realApps = sql('SELECT COUNT(*) n FROM applicants')[0].n;
+  const toBlank = await vA.post('store', { store: 'blank' });
+  ok(toBlank.ok && toBlank.store === 'blank' && existsSync(join(DATA, 'store-setup.json')) && (statSync(join(DATA, 'store-setup.json')).mode & 0o777) === 0o600 && existsSync(join(DATA, 'blank', 'hire.sqlite')), 'picking Blank from the real desk saves the real setup (0600) and makes hiring-data/blank/');
+  const toAda = await vC.post('store', { store: 'ada' }); ok(toAda.ok && existsSync(join(DATA, 'ada', 'hire.sqlite')), 'Cai picks ADA export: hiring-data/ada/');
+  const h0 = realFile(), c0 = JSON.stringify(sql('SELECT (SELECT COUNT(*) FROM applicants) a, (SELECT COUNT(*) FROM outbox) o, (SELECT COUNT(*) FROM calls) c, (SELECT COUNT(*) FROM interviews) i, (SELECT COUNT(*) FROM templates) t, (SELECT COUNT(*) FROM history) h'));
+  /* Blank */
+  const bm = await vA.get('me'); ok(bm.store === 'blank' && bm.demo === true && /^Blank version/.test(bm.band) && bm.canReset && bm.locations.map((l) => l.name).join('|') === realLocs, 'Blank: the band, the same locations as the real desk', bm.locations.map((l) => l.name).join('|'));
+  const BL = bm.locations.find((l) => l.name === 'Surge – Englewood').id;
+  ok((await vA.get('list', { loc: 'all', status: 'open' })).rows.length === 0 && (await vA.get('templates', { loc: BL })).templates.length === realTpl && (await vA.get('loc', { loc: BL })).loc.rounds.map((r) => r.name).join() === R.map((r) => r.name).join(), 'Blank: no applicants; the real rounds and templates (Cai\'s two new ones too)');
+  /* switch every send setting on in Blank: still nothing can send */
+  await vA.post('locsave', { loc: BL, settings: { email: { send: true }, missedCall: { on: true }, reactivate: { on: true, days: 1 }, cadence: { on: true } } }); await vA.post('schedemail', { loc: BL, on: true }); await vA.post('aiset', { on: true }); writeFileSync(AIKEY, 'test-key-not-real');
+  const bs = await vA.get('schedules', { loc: BL }); ok(bs.emailOn === false && (await vA.get('loc', { loc: BL })).loc.settings.email.send === false, 'Blank: email.send stays false; the scheduler email switch stays off');
+  const ba = await vA.post('add', { loc: BL, name: 'Test Blank Person', phone: '303-555-0401', email: 'blank.person@example.com', source: 'Walk-in', job: 'Sales representative' }); ok(ba.saved, 'Blank: add by hand');
+  await vA.post('process', { id: ba.id, fields: {} }); await vA.post('call', { id: ba.id, outcome: 'lm1' }); await vA.post('booklink', { id: ba.id });
+  const bsl = (await vA.get('slots', { round: r0, days: 21 })); const bbk = await vA.post('book', { id: ba.id, round: r0, start: bsl.slots.find((s) => s.left > 0).start, format: 'virtual' });
+  ok(bbk.ok && bbk.a.interviews[0].format === 'virtual', 'Blank: booking with the virtual confirmation works');
+  await vA.post('missedcall', { loc: BL, number: '303-555-0401' });
+  const bsid = (await vA.post('schedsave', { loc: BL, name: 'Blank test', cfg: { tkey: 'lm1', time: '23:59', days: [1, 2, 3, 4, 5, 6, 7], email: true, sms: true, who: { kind: 'tile', tile: 'open' } } })).id; const brun = await vA.post('schedrun', { loc: BL, id: bsid });
+  ok(brun.run && /dry run/.test(brun.run.mode) && brun.run.written === 0, 'Blank: a scheduler run is a dry run even with its switch on', JSON.stringify(brun.run));
+  { const fd = new FormData(); fd.append('loc', BL); fd.append('files[]', new Blob([Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')]), 'resume.pdf'); const before = aiCalls; await vA.call('resumes', {}, fd); ok(aiCalls === before, 'Blank: no AI read, even with its setting on and a key'); }
+  const bob = JSON.parse(php(['-r', `require 'lib.php'; setMode('blank'); echo json_encode(all('SELECT channel, status FROM outbox'));`]));
+  ok(bob.length >= 4 && bob.every((m) => /^held: Blank version, never sends$|^cancelled/.test(m.status)), 'Blank: every outbox row says "never sends"', JSON.stringify([...new Set(bob.map((m) => m.status))]));
+  /* ADA export */
+  const am = await vC.get('me'); ok(am.store === 'ada' && /^ADA export/.test(am.band) && am.canReset && am.adaImport && am.adaImport.rows === 15, 'ADA export: the band; Cai is admin there', JSON.stringify(am.adaImport));
+  const imp = am.adaImport, AL = am.locations[0].id;
+  ok(imp.people === 13 && imp.mergedDuplicates === 2 && imp.phoneNotUsable === 1 && imp.noTags === 0, 'duplicates by phone (One Again) and by email in another case (Fourteen into Four) merged; a bad phone counted', JSON.stringify(imp));
+  ok(JSON.stringify(Object.fromEntries(Object.entries(imp.placed).filter(([, n]) => n))) === JSON.stringify({ rejected: 1, hold: 1, resched: 1, noshow2: 1, noshow: 1, confirmed: 1, responded: 1, react: 2, noresponse: 1, day4: 1, day1: 1, new: 1 }), 'each placed by its most advanced tag', JSON.stringify(imp.placed));
+  const ad = async (q) => { const r = [...(await vC.get('list', { loc: AL, q })).rows, ...(await vC.get('list', { loc: AL, q, status: 'removed' })).rows].filter((x) => x.name === 'Test ' + q); return r.length ? (await vC.get('applicant', { id: r[0].id })).a : null; };
+  const one1 = await ad('Ada One'), two = await ad('Ada Two'), three = await ad('Ada Three'), four = await ad('Ada Four'), five = await ad('Ada Five'), seven = await ad('Ada Seven'), eight = await ad('Ada Eight'), nine = await ad('Ada Nine'), ten = await ad('Ada Ten'), thirteen = await ad('Ada Thirteen'), fifteen = await ad('Ada Fifteen');
+  ok(one1.status === 'contacting' && one1.tags.join('|') === 'day 1|responded|estream|meta|day 2' && one1.source === 'eStream' && one1.calls[0].outcome === 'callback' && /responded/.test(one1.calls[0].note) && one1.applied_at === Math.floor(Date.parse('2026-09-01T16:00:00Z') / 1000), 'responded: on the call list (New / Open); both rows\' tags kept; the earliest Created; eStream is the source');
+  ok(two.status === 'react' && two.tags.includes('charity- no response') && two.email === 'ada2@example.com', 'ADA reactivation outranks no response: Reactivation');
+  ok(three.status === 'noshow' && four.status === 'removed' && four.removed_reason === 'Not a fit' && four.source === 'Facebook ads' && four.tags.includes('declined') && four.phone === '+13035550314' && five.status === 'contacting' && five.calls[0].outcome === 'lm3' && five.tries === 3, 'no show beats confirmed; rejected = Removed: Not a fit; Day 4 = LM3');
+  ok(seven.status === 'booked' && seven.interviews.length === 0 && seven.ada.booked === 'confirmed' && /date unknown/.test(seven.ada.placed), 'confirmed: Booked, date unknown (no date made up)');
+  ok(eight.status === 'new' && eight.source === 'Import' && nine.status === 'hold' && nine.hold_until === null && /On hold in ADA/.test(nine.hold_note), 'no state tag: New to process; on hold: On hold with no date');
+  ok(ten.phone === '' && ten.email === 'ada10@example.com' && ten.status === 'react' && thirteen.status === 'removed' && thirteen.removed_reason === 'No response' && fifteen.calls[0].outcome === 'lm1' && fifteen.tags.includes('110') && fifteen.tags.includes('cai'), 'bad phone left empty, email lowercased; no response over Day 1; Day 1 = LM1; every tag kept (cai, 110)');
+  ok((await vC.get('list', { loc: AL, q: 'todays appointments' })).rows.some((r) => r.id === seven.id) && (await vC.get('list', { loc: AL, q: 'estream' })).rows.length === 1, 'the search finds people by their tags');
+  const at = (await vC.get('calltiles', { loc: AL })).tiles; ok(at.react === 2 && at.lm3 === 1 && at.lm1 === 1 && at.hold === 1 && at.open === 4, 'the Call Hub tiles: they are not all under New / Open', JSON.stringify(at));
+  ok(JSON.parse(php(['-r', `require 'lib.php'; setMode('ada'); echo json_encode(['o' => (int) val('SELECT COUNT(*) FROM outbox'), 'l' => (int) val('SELECT COUNT(*) FROM booklinks')]);`])).o === 0, 'the import itself writes no message at all');
+  /* in ADA export, every send setting on, every kind of action: nothing can send */
+  await vC.post('locsave', { loc: AL, settings: { email: { send: true }, missedCall: { on: true }, reactivate: { on: true, days: 1 }, cadence: { on: true } } }); await vA.post('store', { store: 'ada' }); await vA.post('schedemail', { loc: AL, on: true }); await vA.post('aiset', { on: true });
+  ok((await vA.get('schedules', { loc: AL })).emailOn === false, 'ADA export: the scheduler email switch cannot turn on');
+  await vC.post('call', { id: one1.id, outcome: 'lm2' }); await vC.post('booklink', { id: five.id }); await vC.post('reactivate', { id: thirteen.id }); await vC.post('send', { id: one1.id, tkey: 'free:referral-outreach' });
+  const asl = (await vC.get('slots', { round: r0, days: 21 })); const abk = await vC.post('book', { id: seven.id, round: r0, start: asl.slots.find((s) => s.left > 0).start, format: 'virtual' }); ok(abk.ok && abk.a.interviews[0].format === 'virtual' && abk.a.status === 'booked', 'ADA export: a "date unknown" booking gets a real time from the panel');
+  await vC.post('missedcall', { loc: AL, number: '303-555-0305' }); await vC.post('resend', { round: r0, day: new Date(asl.slots.find((s) => s.left > 0).start * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }) });
+  const asid = (await vC.post('schedsave', { loc: AL, name: 'ADA test', cfg: { tkey: 'reactivation', time: '23:59', days: [1, 2, 3, 4, 5, 6, 7], email: true, sms: true, who: { kind: 'tile', tile: 'react' } } })).id; const arun = await vC.post('schedrun', { loc: AL, id: asid });
+  ok(/dry run/.test(arun.run.mode) && arun.run.written === 0 && arun.run.n >= 1, 'ADA export: the scheduler finds people but only lists them (dry run)', JSON.stringify(arun.run));
+  JSON.parse(php(['hire.php', 'tick', '--store', 'ada'])); JSON.parse(php(['hire.php', 'sweep', '--store', 'ada']));
+  { const fd = new FormData(); fd.append('loc', AL); fd.append('files[]', new Blob([Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')]), 'resume.pdf'); const before = aiCalls; await vC.call('resumes', {}, fd); ok(aiCalls === before, 'ADA export: no AI read either'); }
+  const aob = JSON.parse(php(['-r', `require 'lib.php'; setMode('ada'); echo json_encode(all('SELECT channel, status, trig FROM outbox'));`]));
+  ok(aob.length >= 5 && aob.every((m) => /^held: ADA export version, never sends$|^cancelled/.test(m.status)), 'ADA export: every outbox row says "never sends"', JSON.stringify([...new Set(aob.map((m) => m.status))]) + ' ' + aob.length);
+  { const r = await vC.raw('export', { loc: AL }); ok(/ADA-EXPORT-hiring-export/.test(r.headers.get('content-disposition')), 'its export file is named ADA-EXPORT-'); await r.arrayBuffer(); }
+  /* the stores stay apart; the real store was never opened */
+  ok(realFile() === h0, 'after busy Blank and ADA export sessions the real hire.sqlite is byte for byte the same');
+  ok(JSON.stringify(sql('SELECT (SELECT COUNT(*) FROM applicants) a, (SELECT COUNT(*) FROM outbox) o, (SELECT COUNT(*) FROM calls) c, (SELECT COUNT(*) FROM interviews) i, (SELECT COUNT(*) FROM templates) t, (SELECT COUNT(*) FROM history) h')) === c0 && sql('SELECT COUNT(*) n FROM applicants')[0].n === realApps, 'and its rows are unchanged');
+  { const lk = JSON.parse(php(['-r', `require 'lib.php'; setMode('ada'); echo json_encode(all("SELECT body FROM outbox WHERE trig = 'bookinglink' AND channel = 'text'"));`]))[0]?.body.match(/book\/\?t=(ada-[a-f0-9]{32})/)?.[1];
+    ok(lk && /ADA export/.test(await (await fetch(new URL('book/?t=' + lk, BASE))).text()) && (await fetch(new URL('book/?t=' + lk.replace('ada-', ''), BASE))).status === 404 && (await fetch(new URL('book/?t=' + lk.replace('ada-', 'blank-'), BASE))).status === 404, 'an ADA export booking link carries ada- and opens only there, with its band'); }
+  ok((await vA.get('list', { loc: 'all', q: 'Test Blank Person' })).rows.length === 0 && (await vC.get('list', { loc: 'all', q: 'Ada' })).rows.length > 0 && (await own.get('list', { loc: 'all', q: 'Ada One' })).rows.length === 0 && (await own.get('list', { loc: 'all', q: 'Test Blank Person' })).rows.length === 0, 'Blank, ADA export and the real desk never see each other\'s people');
+  const h1 = realFile();   /* the checks just above opened the real store on purpose (a real session, a stripped token) */
+  /* reset: ADA export imports again; Blank starts again from the setup */
+  const ar = await vC.post('demoreset', {}); ok(ar.ok && ar.store === 'ada' && ar.import.people === 13 && ar.totals.outbox === 0 && (await vC.get('list', { loc: AL, q: 'Ada Seven' })).rows[0].status === 'booked', 'Reset ADA export: emptied and imported again', JSON.stringify(ar.totals));
+  await vA.post('store', { store: 'blank' }); const br = await vA.post('demoreset', {}); ok(br.ok && br.totals.applicants === 0 && (await vA.get('me')).store === 'blank', 'Reset Blank: no applicants again; still in Blank');
+  ok(JSON.parse(php(['hire.php', 'check', '--store', 'ada'])).applicants === 13 && JSON.parse(php(['hire.php', 'check', '--store', 'blank'])).store === 'blank' && JSON.parse(php(['hire.php', 'storereset', '--store', 'ada'])).import.people === 13, 'the command line: check and storereset per version (counts only)');
+  { const out = php(['hire.php', 'storereset', '--store', 'ada']); ok(!/Ada|example\.com|303555/.test(out), 'the command line prints counts, never a name, phone or email'); }
+  ok(realFile() === h1, 'the resets did not touch the real store');
+  ok((await cl.post('demoreset', {})).status === 403, 'reset is refused on the real desk');
+  ok((await vA.post('store', { store: 'real' })).ok && (await vA.get('me')).store === 'real' && (await vC.post('store', { store: 'demo' })).ok && (await vC.get('me')).store === 'demo' && (await vC.post('store', { store: 'real' })).ok, 'back to the real desk; Demo still works for Cai');
+  rmSync(AIKEY, { force: true }); await own.post('aiset', { on: false });
+}
+
 section('nothing is ever sent');
 const ob = sql('SELECT status, channel FROM outbox');
 ok(ob.length > 10 && ob.every((m) => /^held|^cancelled/.test(m.status)), 'every outbox row is held or cancelled', String(ob.length));
@@ -1466,7 +1611,7 @@ q("INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?, ?, ?, 'Te
   ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
   ok(nr.lm2 && nr.lm2.text === '' && nr.lm2.text_on === 0 && nr.lm2.name === 'Text: Day 2, left message 2' && nr.tson > 5, 'version 6 (11 Dec): the Day 2 placeholder text is gone and its text is off; the others stay on', JSON.stringify(nr.lm2));
   ok(nr.app.hold_note === 'Old hold note' && nr.app.hold_note_by === 'Test Caller' && nr.app.hold_note_at > 0, 'version 7 (11 Dec): the hold note columns, filled from their latest "on hold" entry', JSON.stringify(nr.app));
-  ok(nr.v === 7 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 7) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.v === 8 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 8, 17 Dec: tags and interview format) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

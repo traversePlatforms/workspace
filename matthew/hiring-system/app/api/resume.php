@@ -234,7 +234,8 @@ function zipMiles(string $a, string $b): ?float {
     $h = sin(($la2 - $la1) / 2) ** 2 + cos($la1) * cos($la2) * sin(($lo2 - $lo1) / 2) ** 2;
     return round(3958.8 * 2 * asin(min(1, sqrt($h))), 1);
 }
-function aiOn(): bool { return kvGet('ai.on', false) === true && is_readable(aiKeyFile()); }
+/* 17 Dec 2026: never in Blank or ADA export (a resume there would otherwise leave the server for the read) */
+function aiOn(): bool { return !in_array(storeName(), ['blank', 'ada'], true) && kvGet('ai.on', false) === true && is_readable(aiKeyFile()); }
 function resumeRead(string $text, array $loc, array $app = []): array {
     $r = textContacts($text) + ['ai' => false];
     $zip = ($app['zip'] ?? '') !== '' ? $app['zip'] : $r['zip']; $office = (string) locSettings($loc)['zip'];
@@ -244,6 +245,7 @@ function resumeRead(string $text, array $loc, array $app = []): array {
 }
 /* the AI read (off in phase 1): one Messages API request over plain HTTP (no SDK on the shared host), JSON back by a schema */
 function aiRead(string $text): ?array {
+    if (in_array(storeName(), ['blank', 'ada'], true)) return null;   /* 17 Dec 2026: the only outside call, never from Blank or ADA export */
     $key = trim((string) @file_get_contents(aiKeyFile())); if ($key === '' || !function_exists('curl_init')) return null;
     $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['work', 'skills', 'sales', 'city'], 'properties' => [
         'work' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['role', 'company', 'years'], 'properties' => ['role' => ['type' => 'string'], 'company' => ['type' => 'string'], 'years' => ['type' => 'string']]]],

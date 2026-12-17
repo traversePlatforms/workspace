@@ -72,6 +72,8 @@ const run = async (w, hgt, tag) => {
   await page.evaluate(() => document.querySelector('#dlink')?.click()); await wait(500); await need('#lgo', 'booking link panel'); await snap('link'); await page.evaluate(() => document.querySelector('#lx')?.click());
   await page.evaluate(() => document.querySelector('#dx')?.click());
   await view('calendar'); await need('#rsp', 'Resend'); await page.click('#rsp'); await wait(600); await snap('calendar');
+  /* 17 Dec (Cai): the booking panel's Confirmation email picker (Reschedule from the calendar opens the panel) */
+  await page.evaluate(() => document.querySelector('[data-rs]')?.click()); await wait(900); await need('#bfmt', 'the Confirmation email picker'); await snap('book-confirmation'); await page.evaluate(() => document.querySelector('#bx')?.click()); await wait(300);
   await view('hired'); await snap('hired');
   await view('reports'); await page.evaluate(() => document.querySelector('.tabs2 button[data-k="activity"]').click()); await wait(600); await snap('report-activity');
   await view('admin'); await need('#lqn', 'quick notes setting'); await need('#lre', 'reactivation setting'); await need('#lmc', 'missed-call setting'); await need('#lhr', 'roles setting'); await snap('admin');
@@ -129,6 +131,20 @@ await runDemo(1366, 900, 'demo-desktop'); await runDemo(390, 844, 'demo-phone');
   if (!(await page.$('#demoband'))) errors.push('demo reset: the band is gone after a reset');
   await page.evaluate(() => { const x = document.querySelector('#demosw'); x.checked = false; x.dispatchEvent(new Event('change')); }); await new Promise((r) => setTimeout(r, 1500));
   if (await page.$('#demoband')) errors.push('demo off: the band is still there'); await page.close(); }
+/* 17 Dec 2026: the version picker (the owner sees Blank and ADA export too): each version's band, its Reset, every main screen without a script error */
+for (const [w, hgt, tag] of [[1366, 900, 'versions-desktop'], [390, 844, 'versions-phone']]) {
+  const page = await browser.newPage(); await page.setViewport({ width: w, height: hgt, isMobile: w < 500 }); page.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`)); page.on('dialog', (d) => d.accept());
+  const wait = (ms = 900) => new Promise((r) => setTimeout(r, ms)); await page.goto(BASE, { waitUntil: 'networkidle0' });
+  if (!(await page.$('#storesel'))) errors.push(`${tag}: no version picker for the owner`);
+  for (const [st, re] of [['blank', /^Blank version/], ['ada', /^ADA export/]]) {
+    await page.select('#storesel', st); await wait(2000);
+    if (!re.test(await page.evaluate(() => document.querySelector('#demoband')?.textContent || ''))) errors.push(`${tag}: no ${st} band`);
+    for (const v of ['dash', 'hub', 'calendar', 'admin']) { await page.evaluate((v) => document.querySelector(`nav button[data-v="${v}"]`)?.click(), v); await wait(); const x = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (x > 2) errors.push(`${tag}: ${st} ${v} is ${x}px wider than the screen`); }
+    await page.evaluate(() => document.querySelector('.tabs2 button[data-k="demo"]')?.click()); await wait(); if (!(await page.$('#dreset'))) errors.push(`${tag}: no Reset in ${st}`);
+    if (SHOTS) { await page.screenshot({ path: join(SHOTS, `${tag}-${st}.png`) }); shots++; }
+  }
+  await page.select('#storesel', 'real'); await wait(1500); if (await page.$('#demoband')) errors.push(`${tag}: the band stayed on the real desk`); await page.close();
+}
 /* the self-booking page at phone size */
 { const tok = (execFileSync('php', ['-r', "require 'lib.php'; echo json_encode(all(\"SELECT body FROM outbox WHERE trig = 'bookinglink' AND channel = 'text'\"));"], { env, cwd: join(APP, 'api') }).toString().match(/t=([a-f0-9]{32})/) || [])[1];
   const page = await browser.newPage(); await page.setViewport({ width: 390, height: 844, isMobile: true }); page.on('pageerror', (e) => errors.push('book: ' + e.message));

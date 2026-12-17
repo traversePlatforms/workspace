@@ -36,4 +36,4 @@ if ($locIds) {
     }
 }
 header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="interviews.ics"');
-echo icsDoc('PUBLISH', $events, isDemo() ? 'DEMO interviews (made-up data)' : 'Interviews (Hiring desk)');
+echo icsDoc('PUBLISH', $events, ['real' => 'Interviews (Hiring desk)', 'demo' => 'DEMO interviews (made-up data)', 'blank' => 'BLANK version interviews', 'ada' => 'ADA export interviews (copy, nothing sends)'][storeName()]);

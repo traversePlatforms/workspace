@@ -26,6 +26,13 @@
  *   php hire.php surgetemplates --loc <slug>       Cai's email templates (surge-templates.php) onto that location's triggers;
  *                                                  fills the office address, ZIP and directions only where they are empty
  *   --demo                                         with check, sweep, tick, missedcall, readq or surgetemplates: the demo store instead
+ *   --store blank|ada                              the same for the Blank or ADA export version (17 Dec 2026)
+ *   php hire.php setupsnap                         the real desk's setup (locations, rounds, templates, schedules; no applicants) into
+ *                                                  hiring-data/store-setup.json, for Blank and ADA export to start from
+ *   php hire.php storereset --store blank|ada      empty that version and set it up again from the snapshot; ADA export then imports
+ *                                                  the newest hiring-data/imports/ada-export-*.csv. Counts only, never a name.
+ *   php hire.php cai8 --loc <slug>                 Cai's two templates of 16 Dec (virtual 1st-round confirmation, referral outreach),
+ *                                                  only where missing
  *
  * Demo mode (SPEC, Demo mode): the Demo switch in the top bar. The store for each request is chosen here from the session (lib.php,
  * demoSession()): Demo on = every action, report, export, file and log uses hiring-data/demo/ and the real hire.sqlite is not opened. */
@@ -36,19 +43,30 @@ require __DIR__ . '/reports.php';
 require __DIR__ . '/demo.php';
 require __DIR__ . '/surge-templates.php';
 require __DIR__ . '/dash.php';
+require __DIR__ . '/stores.php';
 
 /* ---- the command line ---- */
 if (PHP_SAPI === 'cli') {
     $cmd = $argv[1] ?? '';
     $cliOpt = fn(string $k) => ($i = array_search($k, $argv, true)) !== false ? (string) ($argv[$i + 1] ?? '') : '';
     if (in_array('--demo', $argv, true) || $cmd === 'demoreset') setMode('demo');
+    if (($i = array_search('--store', $argv, true)) !== false) { $w = (string) ($argv[$i + 1] ?? ''); if (!in_array($w, ['real', 'demo', 'blank', 'ada'], true)) { fwrite(STDERR, "--store real|demo|blank|ada\n"); exit(1); } setMode($w); }
+    if ($cmd === 'setupsnap') { if (!isReal()) { fwrite(STDERR, "setupsnap reads the real store only\n"); exit(1); } echo jenc(['ok' => true] + setupSnapshot()), "\n"; exit(0); }
+    if ($cmd === 'storereset') {
+        if (!in_array(storeName(), ['blank', 'ada'], true)) { fwrite(STDERR, "storereset --store blank|ada\n"); exit(1); }
+        $r = storeReset(storeName()); echo jenc(['ok' => true, 'store' => storeName()] + $r), "\n"; exit(0);
+    }
+    if ($cmd === 'cai8') {
+        $l = one('SELECT * FROM locations WHERE slug = ?', [$cliOpt('--loc')]); if (!$l) { fwrite(STDERR, "--loc <slug>: no such location\n"); exit(1); }
+        echo jenc(['ok' => true, 'store' => storeName(), 'loc' => $l['slug']] + surgeTemplatesAdd8((int) $l['id'], 'command line')), "\n"; exit(0);
+    }
     if ($cmd === 'demoreset') {
         $seed = $cliOpt('--seed') !== '' ? (int) $cliOpt('--seed') : DEMO_SEED; $at = $cliOpt('--now') !== '' ? (int) $cliOpt('--now') : null;
         $base = $cliOpt('--base'); if ($base !== '' && !preg_match('#^https?://[a-z0-9.:-]+(/[A-Za-z0-9._/-]*)?/$#i', $base)) { fwrite(STDERR, "--base: an address ending in /\n"); exit(1); }
         $r = demoReset($seed, $at, $base); echo jenc(['ok' => true, 'store' => 'demo', 'seed' => $r['seed'], 'totals' => $r['totals'], 'status' => $r['status'], 'source' => $r['source']]), "\n"; exit(0);
     }
     if ($cmd === 'init') {
-        if (isDemo()) { fwrite(STDERR, "init is for the real store; the demo store is made by demoreset\n"); exit(1); }
+        if (!isReal()) { fwrite(STDERR, "init is for the real store; the demo store is made by demoreset, Blank and ADA export by storereset\n"); exit(1); }
         if (val('SELECT COUNT(*) FROM locations')) { echo "already set up: " . val('SELECT COUNT(*) FROM locations') . " location(s)\n"; exit(0); }
         $id = locCreate('Surge – Englewood', ['tz' => 'America/Denver'], 'setup'); echo "location $id made with " . count(rounds($id)) . " rounds\n"; exit(0);
     }
@@ -64,15 +82,15 @@ if (PHP_SAPI === 'cli') {
     }
     if ($cmd === 'check') {
         echo jenc(['people' => (int) val('SELECT COUNT(*) FROM people'), 'owners' => (int) val('SELECT COUNT(*) FROM people WHERE owner = 1'), 'locations' => array_map(fn($l) => ['id' => (int) $l['id'], 'slug' => $l['slug'], 'name' => $l['name'], 'rounds' => count(rounds((int) $l['id']))], all('SELECT * FROM locations')),
-            'applicants' => (int) val('SELECT COUNT(*) FROM applicants'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'emailSend' => false, 'aiOn' => aiOn(), 'build' => HIRE_BUILD, 'store' => isDemo() ? 'demo' : 'real']), "\n";
+            'applicants' => (int) val('SELECT COUNT(*) FROM applicants'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'emailSend' => false, 'aiOn' => aiOn(), 'build' => HIRE_BUILD, 'store' => storeName()]), "\n";
         exit(0);
     }
     if ($cmd === 'sweep') { echo jenc(sweep(true)), "\n"; exit(0); }
-    if ($cmd === 'tick') { $sw = sweep(true); $sc = schedTick(true); echo jenc(['store' => isDemo() ? 'demo' : 'real', 'sweep' => $sw, 'scheduler' => array_map(fn($r) => ['id' => $r['id'], 'people' => $r['n'], 'mode' => $r['mode']], $sc['ran'] ?? [])]), "\n"; exit(0); }
-    if ($cmd === 'readq') { echo jenc(['read' => rqReadPending(600), 'store' => isDemo() ? 'demo' : 'real']), "\n"; exit(0); }
+    if ($cmd === 'tick') { $sw = sweep(true); $sc = schedTick(true); echo jenc(['store' => storeName(), 'sweep' => $sw, 'scheduler' => array_map(fn($r) => ['id' => $r['id'], 'people' => $r['n'], 'mode' => $r['mode']], $sc['ran'] ?? [])]), "\n"; exit(0); }
+    if ($cmd === 'readq') { echo jenc(['read' => rqReadPending(600), 'store' => storeName()]), "\n"; exit(0); }
     if ($cmd === 'surgetemplates') {
         $l = one('SELECT * FROM locations WHERE slug = ?', [$cliOpt('--loc')]); if (!$l) { fwrite(STDERR, "--loc <slug>: no such location\n"); exit(1); }
-        echo jenc(['ok' => true, 'store' => isDemo() ? 'demo' : 'real', 'loc' => $l['slug']] + surgeTemplatesApply((int) $l['id'], 'command line', !isDemo())), "\n"; exit(0);
+        echo jenc(['ok' => true, 'store' => storeName(), 'loc' => $l['slug']] + surgeTemplatesApply((int) $l['id'], 'command line', !isDemo())), "\n"; exit(0);
     }
     if ($cmd === 'missedcall') {
         $opt = fn(string $k) => ($i = array_search($k, $argv, true)) !== false ? (string) ($argv[$i + 1] ?? '') : '';
@@ -81,7 +99,7 @@ if (PHP_SAPI === 'cli') {
         try { echo jenc(['ok' => true] + missedCall((int) $l['id'], $opt('--from'), 'Missed call')), "\n"; exit(0); }
         catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     }
-    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | tick | readq | surgetemplates --loc <slug> | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL]  (--demo: the demo store)\n"); exit(1);
+    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | tick | readq | surgetemplates --loc <slug> | cai8 --loc <slug> | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL] | setupsnap | storereset --store blank|ada  (--demo or --store <name>: that version's store)\n"); exit(1);
 }
 
 /* ---- the web ---- */
@@ -163,7 +181,7 @@ function handle(string $action, bool $isPost, array $b): array {
     /* the store for this request, from the session: Demo on = the demo store only; the real one is not opened (SPEC, Demo mode) */
     $DM = demoSession($tokRaw);
     if ($DM) {
-        setMode('demo'); if (!demoSeeded()) demoReset();
+        setMode($DM['store']); if (!storeSeeded()) storeFill($DM['store']);
         $s = demoPerson($DM);
     } else {
         setMode('real');
@@ -207,24 +225,34 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     $me = ['id' => (int) $s['id'], 'name' => (string) $s['name'], 'email' => (string) $s['email'], 'owner' => (bool) $s['owner']]; $ME = $me['name'];
     deskBase(true);
-    /* the Demo switch: on = a marker for this session (with the person's name, owner mark and roles, mirrored into the demo store); off = gone */
-    if ($action === 'demo') {
+    /* the version picker (17 Dec 2026; was the Demo switch): real = no marker; demo, blank or ada = a marker for this session (with the
+       person's name, owner mark and roles, mirrored into that store). Blank and ADA export: the owner and Cai only (mayPickStore). Picking
+       Blank or ADA export from the real desk first saves the real desk's setup (setupSnapshot) for them to start from; the real store is
+       open in this request anyway, and the other versions never open it. action=demo {on} is kept for the old switch. */
+    if ($action === 'demo' || $action === 'store') {
         if (!$isPost) fail('POST required', 405);
-        $on = !empty($b['on']);
-        if ($on && !$DM) {
-            $roles = []; foreach (myRoles($me) as $rs) foreach ($rs as $r) if ($r !== 'owner') $roles[$r] = 1;
-            $m = ['email' => $me['email'], 'name' => $me['name'], 'owner' => $me['owner'], 'roles' => array_keys($roles), 'at' => $now, 'seen' => $now];
-            logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'demo on']);
-            demoSessionSave($tokRaw, $m); setMode('demo'); if (!demoSeeded()) demoReset(); demoPerson($m, true);
-        } elseif (!$on && $DM) demoSessionDrop($tokRaw);
-        return ['demo' => $on];
+        $want = $action === 'demo' ? (!empty($b['on']) ? 'demo' : 'real') : (string) ($b['store'] ?? '');
+        if (!isset(STORES[$want])) fail('No such version.');
+        if (!mayPickStore($me, $want)) fail('Blank and ADA export are for Matthew and Cai only.', 403);
+        $cur = $DM ? $DM['store'] : 'real';
+        if ($want !== $cur) {
+            if ($want === 'real') demoSessionDrop($tokRaw);
+            else {
+                if (!$DM && in_array($want, ['blank', 'ada'], true)) setupSnapshot();
+                if ($DM) $roles = (array) ($DM['roles'] ?? []); else { $roles = []; foreach (myRoles($me) as $rs) foreach ($rs as $r) if ($r !== 'owner') $roles[$r] = 1; $roles = array_keys($roles); }
+                $m = ['email' => $me['email'], 'name' => $me['name'], 'owner' => $me['owner'], 'roles' => $roles, 'at' => $now, 'seen' => $now, 'store' => $want];
+                logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'version: ' . $want]);
+                demoSessionSave($tokRaw, $m); setMode($want); if (!storeSeeded()) storeFill($want); demoPerson($m, true);
+            }
+        }
+        return ['demo' => $want !== 'real', 'store' => $want];
     }
     if ($action === 'demoreset') {
         if (!$isPost) fail('POST required', 405);
-        if (!$DM) fail('Reset is for demo mode only.', 403);
+        if (!$DM) fail('Reset is for the Demo, Blank and ADA export versions only.', 403);
         if (!$me['owner'] && !array_filter(myRoles($me), fn($r) => in_array('admin', $r, true))) fail('Admins only.', 403);
-        $r = demoReset(); demoPerson($DM, true);
-        return ['totals' => $r['totals'], 'status' => $r['status']];
+        $r = storeFill($DM['store']); demoPerson($DM, true);
+        return ['totals' => $r['totals'], 'status' => $r['status'] ?? null, 'import' => $r['import'] ?? null, 'store' => $DM['store']];
     }
     if ($action === 'demosample') {   /* made-up job-board emails, resumes and a CSV for trying intake in demo */
         if (!$DM) fail('Samples are for demo mode only.', 403);
@@ -243,7 +271,9 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     if ($action === 'me') {
         $locs = []; foreach (myRoles($me) as $lid => $roles) { $l = loc($lid); $locs[] = ['id' => $lid, 'name' => $l['name'], 'slug' => $l['slug'], 'roles' => $roles]; }
-        return ['name' => $ME, 'owner' => $me['owner'], 'locations' => $locs, 'build' => HIRE_BUILD, 'statuses' => STATUSES, 'outcomes' => OUTCOMES, 'demo' => isDemo(), 'band' => isDemo() ? DEMO_BAND : '',
+        return ['name' => $ME, 'owner' => $me['owner'], 'locations' => $locs, 'build' => HIRE_BUILD, 'statuses' => STATUSES, 'outcomes' => OUTCOMES, 'demo' => isDemo(), 'band' => storeBand(),
+            'store' => storeName(), 'stores' => array_values(array_map(fn($k) => ['k' => $k, 'name' => STORES[$k]], array_filter(array_keys(STORES), fn($k) => mayPickStore($me, $k)))),
+            'adaImport' => storeName() === 'ada' ? kvGet('ada.import', null) : null,
             'canReset' => isDemo() && ($me['owner'] || (bool) array_filter(myRoles($me), fn($r) => in_array('admin', $r, true)))];
     }
     /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat, kept in hiring-data/jarvis/ (the
@@ -316,7 +346,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $qq = trim((string) ($b['q'] ?? ''));
         if ($qq !== '') { [$qw, $qa] = searchWhere($qq); $w[] = $qw; array_push($a, ...$qa); }
         $order = ($b['sort'] ?? '') === 'rating' ? 'rating IS NULL, rating DESC, applied_at DESC' : (($b['sort'] ?? '') === 'idle' ? 'updated ASC' : 'applied_at DESC');
-        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by, hold_note, hold_note_at FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
+        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by, hold_note, hold_note_at, tags FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
         /* 9 Dec 2026: where each one is in the call-list sequence (step and day) */
         $LC = []; foreach ($rows as &$r) { $LC[$r['loc_id']] ??= loc((int) $r['loc_id']); $full = one('SELECT * FROM applicants WHERE id = ?', [$r['id']]); $r['seq'] = $full ? cadInfo($full, $LC[$r['loc_id']], $now) : null; } unset($r);
         if ($st === 'sequence') $rows = array_values(array_filter($rows, fn($r) => $r['seq'] && $r['seq']['when'] !== 'ahead'));
@@ -372,7 +402,8 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'hubstats') { $ids = scope($me, $L, 'work'); return ['stats' => hubStats($ids, ($b['mine'] ?? '') === '1' ? $ME : '')]; }
     if ($action === 'slots') {
         $r = one('SELECT * FROM rounds WHERE id = ?', [(int) ($b['round'] ?? 0)]); if (!$r) fail('No such round.', 404); need($me, (int) $r['loc_id'], 'mark');
-        return ['slots' => slotsFor($r, loc((int) $r['loc_id']), min(60, max(1, (int) ($b['days'] ?? 14))))];
+        $rl = loc((int) $r['loc_id']);
+        return ['slots' => slotsFor($r, $rl, min(60, max(1, (int) ($b['days'] ?? 14)))), 'formats' => fmtList((int) $r['loc_id'], (int) $r['id']), 'fmtDefault' => fmtDefault($rl, (int) $r['id'])];
     }
     if ($action === 'calendar') {
         $ids = scope($me, $L, 'mark'); $from = (int) ($b['from'] ?? $now); $to = (int) ($b['to'] ?? $from + 7 * 86400);
@@ -388,7 +419,7 @@ function handle(string $action, bool $isPost, array $b): array {
         return ['rows' => $rows];
     }
     if ($action === 'templates') { $lid = (int) $L; need($me, $lid, 'view'); return ['templates' => all('SELECT tkey, name, subject, body, text, text_on FROM templates WHERE loc_id = ? ORDER BY tkey', [$lid])]; }
-    if ($action === 'report') { $ids = scope($me, $L, 'admin'); $r = report($ids, (string) ($b['kind'] ?? 'show'), $b); if (($b['csv'] ?? '') === '1') csvOut($r, (isDemo() ? 'DEMO-' : '') . 'hiring-' . preg_replace('/[^a-z]/', '', (string) ($b['kind'] ?? 'report')) . '.csv'); return ['report' => $r]; }
+    if ($action === 'report') { $ids = scope($me, $L, 'admin'); $r = report($ids, (string) ($b['kind'] ?? 'show'), $b); if (($b['csv'] ?? '') === '1') csvOut($r, filePrefix() . 'hiring-' . preg_replace('/[^a-z]/', '', (string) ($b['kind'] ?? 'report')) . '.csv'); return ['report' => $r]; }
     if ($action === 'team') {
         $lid = (int) $L; need($me, $lid, 'admin');
         $rows = all('SELECT p.id, p.name, p.email, p.owner, p.active, GROUP_CONCAT(r.role) AS roles FROM people p LEFT JOIN roles r ON r.person_id = p.id AND r.loc_id = ? GROUP BY p.id ORDER BY p.name', [$lid]);
@@ -582,7 +613,7 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     if ($action === 'book') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'mark');
-        return tx(function () use ($a, $b, $ME, $now, $me) { $iv = bookSlot($a, (int) ($b['round'] ?? 0), (int) ($b['start'] ?? 0), $ME, $now, !empty($b['fromCall'])); return ['iv' => (int) $iv['id'], 'a' => detail(app((int) $a['id']), $me)]; });
+        return tx(function () use ($a, $b, $ME, $now, $me) { $iv = bookSlot($a, (int) ($b['round'] ?? 0), (int) ($b['start'] ?? 0), $ME, $now, !empty($b['fromCall']), false, array_key_exists('format', $b) ? (string) $b['format'] : null); return ['iv' => (int) $iv['id'], 'a' => detail(app((int) $a['id']), $me)]; });
     }
     if ($action === 'mark') {
         $iv = one('SELECT * FROM interviews WHERE id = ?', [(int) ($b['iv'] ?? 0)]); if (!$iv) fail('No such interview.', 404); need($me, (int) $iv['loc_id'], 'mark');
@@ -610,7 +641,9 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'tplsave') {
         $lid = (int) $L; need($me, $lid, 'admin'); $k = (string) ($b['tkey'] ?? '');
         if ($k === 'new') { $k = 'free:' . slugify((string) ($b['name'] ?? 'message')); }
-        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|outreach|questionnaire|cad:[a-z0-9-]+|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
+        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|outreach|questionnaire|cad:[a-z0-9-]+|(booked|reminder):\d+(:(virtual|phone))?|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
+        /* 17 Dec 2026: a virtual / phone version belongs to a round of this location that already has its in-person one */
+        if (preg_match('/^(booked|reminder):(\d+):/', $k, $vm) && !val('SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $vm[1] . ':' . $vm[2]])) fail('No such round here.');
         /* 11 Dec 2026 (Cai): textOn, the template's own text on/off; left out, it stays as it was (a new template starts on) */
         $on = array_key_exists('textOn', $b) ? (!empty($b['textOn']) ? 1 : 0) : (int) (val('SELECT text_on FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $k]) ?? 1);
         q('INSERT INTO templates (loc_id, tkey, name, subject, body, text, text_on) VALUES (?,?,?,?,?,?,?) ON CONFLICT (loc_id, tkey) DO UPDATE SET name = excluded.name, subject = excluded.subject, body = excluded.body, text = excluded.text, text_on = excluded.text_on',
@@ -618,14 +651,25 @@ function handle(string $action, bool $isPost, array $b): array {
         logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template saved', 'loc' => $lid, 'tkey' => $k, 'textOn' => $on]);
         return ['tkey' => $k];
     }
+    /* 17 Dec 2026: a virtual / phone version of a round's confirmation or reminder can be taken out again (the in-person ones and the
+       desk's own triggers stay); a free template too. Kept in kv templates.deleted.<time> first. */
+    if ($action === 'tpldel') {
+        $lid = (int) $L; need($me, $lid, 'admin'); $k = (string) ($b['tkey'] ?? '');
+        if (!preg_match('/^((booked|reminder):\d+:(virtual|phone)|free:[a-z0-9-]+)$/', $k)) fail('Only a virtual or phone version, or a free template, can be taken out.');
+        if (val('SELECT COUNT(*) FROM interviews WHERE loc_id = ? AND status = \'booked\' AND format <> \'\' AND ? = \'booked:\' || round_id || \':\' || format', [$lid, $k])) fail('Someone is booked with this one; move or cancel them first.');
+        $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $k]); if (!$t) fail('No such template.', 404);
+        kvSet('templates.deleted.' . $now . '.' . $lid, $t); q('DELETE FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $k]);
+        logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template taken out', 'loc' => $lid, 'tkey' => $k]);
+        return ['ok' => true];
+    }
     if ($action === 'tplpreview') {
         $lid = (int) $L; need($me, $lid, 'view'); $l = loc($lid);
         $t = ['subject' => (string) ($b['subject'] ?? ''), 'body' => (string) ($b['body'] ?? ''), 'text' => (string) ($b['text'] ?? ''), 'text_on' => !array_key_exists('textOn', $b) || !empty($b['textOn']) ? 1 : 0];
         if (($b['tkey'] ?? '') !== '' && !isset($b['body'])) $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $b['tkey']]) ?: $t;
         $app = !empty($b['id']) ? needApp($me, (int) $b['id'], 'view') : ['id' => 0, 'loc_id' => $lid, 'name' => 'Test Applicant', 'phone' => '+15550100', 'email' => 'test.applicant@example.com', 'job' => (string) (locSettings($l)['jobs'][0] ?? 'Sales representative')];
         $r = one('SELECT * FROM rounds WHERE loc_id = ? AND active = 1 ORDER BY pos LIMIT 1', [$lid]);
-        if (preg_match('/^(booked|reminder):(\d+)$/', (string) ($b['tkey'] ?? ''), $m)) $r = one('SELECT * FROM rounds WHERE id = ?', [(int) $m[2]]) ?: $r;
-        $iv = $r ? ['id' => 0, 'round_id' => $r['id'], 'start' => $now + 2 * 86400] : null;
+        if (preg_match('/^(booked|reminder):(\d+)(?::(virtual|phone))?$/', (string) ($b['tkey'] ?? ''), $m)) $r = one('SELECT * FROM rounds WHERE id = ?', [(int) $m[2]]) ?: $r;
+        $iv = $r ? ['id' => 0, 'round_id' => $r['id'], 'start' => $now + 2 * 86400, 'format' => (string) ($m[3] ?? '')] : null;
         return ['preview' => tplRender($t, $app, $l, $iv, $ME, ['{booking_link}' => deskBase() . 'book/?t=(a private link, made when it is written)', '{questionnaire_link}' => deskBase() . 'q/?t=(a private link, made when it is written)'])];
     }
 
@@ -647,6 +691,12 @@ function handle(string $action, bool $isPost, array $b): array {
         if (isset($in['reactivate'])) { $s['reactivate']['on'] = !empty($in['reactivate']['on']); if (isset($in['reactivate']['days'])) $s['reactivate']['days'] = max(1, min(365, (int) $in['reactivate']['days'])); }
         if (isset($in['missedCall'])) $s['missedCall']['on'] = !empty($in['missedCall']['on']);
         if (isset($in['directions'])) $s['directions'] = clean($in['directions'], 1000);
+        if (isset($in['formatFor'])) {   /* 17 Dec 2026 (Cai): "for the rest of the week we have to do virtual" */
+            $ff = (array) $in['formatFor']; $fk = (string) ($ff['format'] ?? ''); $fu = trim((string) ($ff['until'] ?? ''));
+            if (!isset(IV_FORMATS[$fk])) fail('Pick in person, virtual or phone.');
+            if ($fk !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fu)) fail('Until which day?');
+            $s['formatFor'] = ['format' => $fk, 'until' => $fk === '' ? '' : $fu];
+        }
         if (isset($in['cadence'])) {   /* the call-list sequence (9 Dec 2026): on/off, work days, reactivation days, the steps */
             $c = (array) $in['cadence']; $cur = $s['cadence'];
             if (isset($c['on'])) $cur['on'] = !empty($c['on']);
@@ -824,7 +874,8 @@ function handle(string $action, bool $isPost, array $b): array {
 /* the search box (People list, Call Hub list, Process): name, email, phone (by its digits), job, source, ad / detail, city, ZIP */
 function searchWhere(string $qq): array {
     $like = '%' . str_replace(['%', '_'], '', $qq) . '%'; $d = preg_replace('/\D/', '', $qq);
-    return ['(name LIKE ? OR email LIKE ? OR phone LIKE ? OR job LIKE ? OR source LIKE ? OR source_detail LIKE ? OR city LIKE ? OR zip LIKE ?)', [$like, $like, $d !== '' ? '%' . $d . '%' : $like, $like, $like, $like, $like, $like]];
+    /* 17 Dec 2026: and the tags they came with (the ADA export's tags) */
+    return ['(name LIKE ? OR email LIKE ? OR phone LIKE ? OR job LIKE ? OR source LIKE ? OR source_detail LIKE ? OR city LIKE ? OR zip LIKE ? OR tags LIKE ?)', [$like, $like, $d !== '' ? '%' . $d . '%' : $like, $like, $like, $like, $like, $like, $like]];
 }
 function detail(array $a, array $me): array {
     $l = loc((int) $a['loc_id']); $s = locSettings($l); $x = extra($a);
@@ -838,12 +889,13 @@ function detail(array $a, array $me): array {
         'hire_role' => $a['hire_role'], 'start_date' => $a['start_date'], 'onboard_by' => $a['onboard_by'], 'no_email' => (int) $a['no_email'], 'opted_out' => (int) $a['opted_out'],
         'react_at' => $a['react_at'] === null ? null : (int) $a['react_at'], 'react_n' => (int) $a['react_n'], 'updated' => (int) $a['updated'],
         'hold_note' => $a['hold_note'], 'hold_note_at' => $a['hold_note_at'] === null ? null : (int) $a['hold_note_at'], 'hold_note_by' => $a['hold_note_by'], 'offHold' => cameOffHold($a),
+        'tags' => $a['tags'] === '' ? [] : array_map('trim', explode(',', (string) $a['tags'])), 'ada' => $x['ada'] ?? null,
         'canReact' => !(int) $a['opted_out'] && (reactEligible($a, time()) || $a['status'] === 'hold'),
         'dups' => in_array($a['status'], ['removed'], true) ? [] : dupFind((int) $a['loc_id'], $a, (int) $a['id']),
         'files' => array_map(fn($f) => ['id' => (int) $f['id'], 'name' => $f['name'], 'size' => (int) $f['size'], 'mime' => $f['mime'], 'text' => mb_substr($f['text'], 0, 20000)], all('SELECT * FROM files WHERE app_id = ? ORDER BY id', [$a['id']])),
         'history' => array_map(fn($h) => ['at' => (int) $h['at'], 'by' => $h['by'], 'kind' => $h['kind'], 'data' => json_decode($h['data'], true)], all('SELECT * FROM history WHERE app_id = ? ORDER BY id DESC', [$a['id']])),
         'calls' => all('SELECT at, by, outcome, note FROM calls WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
-        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
+        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self, i.format FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
         'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
         'questionnaire' => qDetail($a), 'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
 }
@@ -949,7 +1001,8 @@ function resendRun(array $r, string $day, string $by, bool $go): array {
         if (val('SELECT 1 FROM outbox WHERE iv_id = ? AND trig = ? AND at >= ?', [$iv['id'], $trig, $today])) { $n['already']++; continue; }
         if (!empty($a['opted_out']) || ($a['phone'] === '' && ($a['email'] === '' || (int) $a['no_email']))) { $n['noContact']++; continue; }
         $n['toSend']++;
-        if ($go) { $q = queueMsg($a, 'booked:' . $r['id'], $by, $iv, null, ['trig' => $trig, 'ics' => icsFor($iv, 'REQUEST')]); $n['queued'] += $q; if ($q) hist($a, $by, 'confirmation resent', ['round' => $r['name'], 'start' => (int) $iv['start']]); }
+        $ck = ($iv['format'] ?? '') !== '' && val('SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ?', [$r['loc_id'], fmtTpl((int) $r['loc_id'], (int) $r['id'], (string) $iv['format'])]) ? fmtTpl((int) $r['loc_id'], (int) $r['id'], (string) $iv['format']) : 'booked:' . $r['id'];   /* 17 Dec: its own format's confirmation */
+        if ($go) { $q = queueMsg($a, $ck, $by, $iv, null, ['trig' => $trig, 'ics' => icsFor($iv, 'REQUEST')]); $n['queued'] += $q; if ($q) hist($a, $by, 'confirmation resent', ['round' => $r['name'], 'start' => (int) $iv['start']]); }
     }
     if ($go) logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'resend', 'loc' => (int) $r['loc_id'], 'round' => (int) $r['id'], 'day' => $day, 'people' => $n['toSend'], 'messages' => $n['queued']]);
     return $n;
@@ -1023,7 +1076,7 @@ function exportZip(int $lid, string $by): never {
         all('SELECT r.*, b.name AS bname, f.name AS fname FROM rqueue r JOIN rbatches b ON b.id = r.batch_id JOIN files f ON f.id = r.file_id WHERE r.loc_id = ? ORDER BY r.id', [$lid]))));
     foreach (all('SELECT r.id AS rid, f.* FROM rqueue r JOIN files f ON f.id = r.file_id WHERE r.loc_id = ? AND f.app_id IS NULL ORDER BY r.id', [$lid]) as $f) { $p = dataDir() . '/files/' . $lid . '/' . basename($f['stored']); if (is_file($p)) $z->addFile($p, 'resume-queue/' . $f['rid'] . '-' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $f['name'])); }
     $z->close(); logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'export', 'loc' => $lid, 'applicants' => count($apps)]);
-    header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="' . (isDemo() ? 'DEMO-' : '') . 'hiring-export-' . $l['slug'] . '-' . date('Y-m-d') . '.zip"'); header('Content-Length: ' . filesize($tmp));
+    header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="' . filePrefix() . 'hiring-export-' . $l['slug'] . '-' . date('Y-m-d') . '.zip"'); header('Content-Length: ' . filesize($tmp));
     readfile($tmp); @unlink($tmp); exit;
 }
 

@@ -344,3 +344,69 @@ Cai (14 Dec, forwarded by Matthew: "yes do all three"): "So in the call hub, on 
 - **Their full page in the middle.** On the Call Hub, for people who call, "Open their page" (call card and New to process), "Also on the desk" results, and alerts or View notes' "Open their page" opened while on the Call Hub, put the full applicant page in the middle column instead of the slide-in drawer, with "Back to the call card" (or "Back to New to process") which reopens the same person's card (in Next to call: the next one due). Actions on the page reload it there and refresh the tiles and list. Everywhere else (Dashboard, Calendar, Brought on board, Reports) and for people who can't call it is the drawer as before. On a phone (one column) the middle scrolls into view when a name in the list opens there.
 - **Dashboard:** "Waiting in Process" reads "Waiting to process"; Processed's tip says "from New to process on the Call Hub".
 - **Demo:** the same front end, so all of it works in Demo; the demo seed already has 15 new applicants (fates new and newold) for the New to process tile. No schema change, no reseed.
+
+## Cai, 17 Dec: Blank / Demo / ADA export versions, the confirmation email picker, her two new templates (build 2026-12-17.1, schema v8)
+
+Matthew (17 Dec, his notes of Cai's call, and her 16 Dec emails): "we should have the blank version, the demo version, and then the export version. So she can compare it with her current system ... Make sure that none of it has sending functionality that would cause an email or something go out." Cai: "a drop down to give which email template to give them like one over phone and one in person ... instead of having to go into the admin and switch a bunch of stuff over." And on her ADA export: "the tags ... should tell you like where in the loop they are ... day 1 day 2 day 3 ... so that we know where to place people so they aren't all in the open".
+
+### Versions (the version picker)
+
+- Four stores, each its own folder with its own hire.sqlite, files and logs, picked per session on the server (lib.php `storeName()`, `storeDir()`): **Real desk** (hiring-data/, untouched), **Demo** (hiring-data/demo/, as before), **Blank** (hiring-data/blank/), **ADA export** (hiring-data/ada/). The session's marker stays demo/sessions/<sha256 of the cookie>.json with a `store` field (no field = Demo, so earlier Demo sessions carry on).
+- **Who:** everyone signed in has the Demo switch as before. **Blank and ADA export: the owner and Cai only** (`SANDBOX_FULL` = careers@surgeftw.com), checked on the server when picking (403 otherwise) and again on every request (a marker for anyone else is deleted). The top bar shows a **Version** picker (Real desk / Demo / Blank / ADA export) only to them. Reset (the band, or Admin's last tab) for the owner and admins of that version.
+- **The real hire.sqlite is never opened by the other versions** (tested byte for byte, as Demo). Blank and ADA export start from **hiring-data/store-setup.json** (0600): the real desk's locations, settings, rounds (same ids), templates and schedules, no applicants or people. It is written only by a real-store request: picking Blank or ADA export from the real desk, or `php hire.php setupsnap`. With no snapshot, a new "Surge – Englewood" with Cai's templates.
+- **Blank** = that setup, no applicants: what a new office would start with. **ADA export** = that setup plus the import below. Reset: Blank empties and sets up again; ADA export empties and imports again (the newest hiring-data/imports/ada-export-*.csv). Command line: `php hire.php storereset --store blank|ada`, `check|tick|sweep --store blank|ada` (counts only).
+- Links and feeds made there carry `blank-` / `ada-` in the token and open only there; files are named BLANK- / ADA-EXPORT-; each has its own band and colour (green / indigo).
+- **Ticks:** the VM's hiring-tick timer is NOT run for Blank or ADA export. Their sweep (hold dates) runs with the screens as everywhere; their scheduler is a dry run regardless, so a timer adds nothing.
+
+### Nothing sends from Blank or ADA export (enforced in code, keyed on the store)
+
+- `mayReallySend()` is false for every store but the real one (and false there too in phase 1). `queueMsg()` marks every Blank / ADA export outbox row "held: <version> version, never sends" whatever the trigger; `schedEmailOn()` is false there whatever kv sched.email says (every run a dry run, nothing written); the AI resume read (the only outside call) never runs there (`aiOn()` and `aiRead()`); email.send stays forced false everywhere. There is still no sender anywhere in the code. The import itself writes no messages at all. Tested with every send setting switched on (email.send, missed call, reactivation, sequence, scheduler email, AI with a key).
+
+### The ADA export import (stores.php `adaImport()`)
+
+- Columns: Contact Id, First Name, Last Name, Phone, Email, Business Name (empty), Created, Last Activity, Tags. Name = First + Last; phone normalised (+1…; unusable numbers left empty, counted); email lowercased; Created = applied; Last Activity kept (on the call rows and the profile). Location = the first (Surge – Englewood); job empty (Cai's tracks are not in the export).
+- **Duplicates inside the file** (same phone, or same email in any case) become one person: tags joined, the earliest Created kept, every Contact Id kept.
+- **Every original tag stays on the person** (new column applicants.tags): shown as chips on their page, and the search finds them by any tag.
+- **Placed by the most advanced tag** (the first rule that matches wins):
+
+| Order | ADA tag(s) | Placed on the desk as |
+|---|---|---|
+| 1 | rejected | Removed: Not a fit |
+| 2 | declined | Removed: Not interested |
+| 3 | no availability | Removed: No availability |
+| 4 | duplicate | Removed: Duplicate |
+| 5 | on hold | On hold, no date (hold note "On hold in ADA") |
+| 6 | reschedule requested, management reschedule, weather reschedules, rescheduled, cancelled | Call list, New / Open (a call row "needs a new interview time") |
+| 7 | no show x 2 | No-show (noted: twice) |
+| 8 | no show | No-show |
+| 9 | confirmed, todays appointments | Booked, **date unknown** (confirmed in ADA): status Booked, 1st round, no interview row; their page says so and Book gives it a time |
+| 10 | unconfirmed | Booked, date unknown (unconfirmed) |
+| 11 | responded | Call list, New / Open (a "Call back" call row: replied in ADA) |
+| 12 | ada reactivation, open reactivations | Reactivation (the Call Hub's new **Reactivation** tile) |
+| 13 | charity- no response, no response | Removed: No response (Reactivate brings them back) |
+| 14 | day 4 | Call list, LM3 (the desk's last day step; tries 3) |
+| 15 | day 2 | Call list, LM2 |
+| 16 | day 1 | Call list, LM1 |
+| — | none of these | New to process |
+
+  Source tags go to Source (the tag itself in Source detail): fb-eventstaff, fb-clientrep, fb ad, meta = Facebook ads; estream = eStream; upload = Import; otherwise "ADA import". Tags with no meaning found (cai, 110, ada, database, out of office: an auto-reply, not a state) stay as tags only. Call rows the import writes are by "ADA import" at the Last Activity time.
+- **Not in the export:** no hired, brought on board, fired, left or moved tags, so nobody is placed as Brought on board or Left; ask Cai for a fuller export (ADA's pipeline stage, or those tags) if she wants them placed. Interview dates are not in it either (hence "date unknown").
+- The live counts are kept in the ADA store (kv ada.import) and shown in Admin, ADA export. Names, phones and emails are never printed by the import or the command line.
+
+### Call Hub: the Reactivation tile
+
+- New tile **Reactivation** between LM3 and On hold, in every version: status Reactivation and not called since being reactivated (by hand, the rule, the sequence's end, or an ADA reactivation tag). Before, they showed under New / Open. Came off hold (reactivated from On hold) is unchanged.
+
+### The booking panel's Confirmation email (interview format)
+
+- Next to Round, **Confirmation email** lists that round's in-person confirmation (the default, `booked:<round>`) and any **virtual** (`booked:<round>:virtual`) or **phone** (`booked:<round>:phone`) version. The pick goes on the interview (new column interviews.format: '' in person, virtual, phone), shows as a chip on their page and the calendar, and the history says it. The confirmation written (held) is the picked one; reminders use `reminder:<round>:<format>` if there is one, else the round's reminder; a move keeps the format and writes that format's confirmation with the new time (in person: Rescheduled, as before); one-tap Resend writes each interview's own format; the invite's LOCATION reads "Virtual interview" / "Phone interview". A format the round has no template for is refused.
+- **Admin, Templates:** on a round's confirmation (or reminder), **+ Virtual version** / **+ Phone version** start a copy (text off) to edit and save; a version can be **taken out** (not while someone is booked with it; kept in kv templates.deleted.*). The list marks versions and any template with a blank to fill ("NEEDED:").
+- **Admin, Location: "Interviews for a while"**: Virtual (or Phone) until a date. While it lasts the panel starts on that format for rounds that have it; after the date, in person again. The self-booking page uses it too (a self-move keeps its format).
+
+### Cai's two templates of 16 Dec (`php hire.php cai8 --loc surge-englewood`, only where missing; backup kv templates.before-cai8.*)
+
+- **"We saved you a seat, {first_name}! Interview Confirmation for Surge Inc"**: the virtual version of the first round's confirmation (live: Booked: Preliminary (virtual)). Her words; her "{date} {time}" written {when} as in the in-person one; Zoom ID 226 444 4576, passcode FullSend. **The Zoom link is a marked blank** ("[ZOOM LINK NEEDED: paste the plain zoom.us meeting link here]"): her email had only a click-tracking redirect. Cai or Matthew pastes the plain link in Admin, Templates. No text (she wrote none; the in-person text names the office): text off.
+- **"We heard you're worth meeting, {first_name}!"**: **Referral outreach (email)**, a named template sent by hand (free:referral-outreach), beside the existing "Referral / PR Day 1" text. It ends "Best Regards," with no name, as she wrote it.
+- Both on the real Englewood, in Blank (from the setup) and in Demo (seed). Demo also has every third upcoming 1st interview at its Englewood as Virtual, and made-up tags on some made-up applicants.
+
+Schema v8: applicants.tags, interviews.format (added by the migration; nothing else changes). Tests: hiring-test 703/703 (versions access, the byte-for-byte check, every send setting on with nothing sendable, import mapping, precedence and dedupe on invented rows, the picker).

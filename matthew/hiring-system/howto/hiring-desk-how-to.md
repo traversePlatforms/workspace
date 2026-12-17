@@ -11,6 +11,7 @@ For Surge's hiring team: admins, callers and interviewers. Some tabs only show f
 3. The tabs run along the top: **Dashboard**, **Resumes**, **Call Hub**, **Calendar**, **Brought on board**, **Reports** and **Admin**.
 4. **+ Add applicant** is at the top right. **My calendar feed** puts your interviews in your own calendar.
 5. The **Demo** switch runs the whole desk on made-up data, to practise. A yellow band says when it's on. Nothing done in Demo touches the real desk.
+6. Cai and Matthew also have a **Version** picker: **Blank** (a fresh desk set up like Englewood, no applicants) and **ADA export** (the ADA contacts, placed by their ADA tags, for comparing). Nothing sends from either, whatever a setting says.
 
 ![The top bar: 1 the tabs, 2 + Add applicant.](shots/h-dash.png)
 
@@ -35,7 +36,7 @@ The search box at the top finds anyone already on the desk. Today's numbers sit 
 
 ## 4. Call Hub: calling
 
-1. Open **Call Hub**. Tap a tile on the left: **New / Open**, **No answer**, **LM1**, **LM2**, **LM3** (left message 1, 2, 3), **On hold**, **Came off hold**, or **Follow-up due** and **Everyone**.
+1. Open **Call Hub**. Tap a tile on the left: **New / Open**, **No answer**, **LM1**, **LM2**, **LM3** (left message 1, 2, 3), **Reactivation** (brought back, not called since), **On hold**, **Came off hold**, or **Follow-up due** and **Everyone**.
 2. The first person in that list opens in the middle. Tap the number to call.
 3. Type a note on the call if you want one.
 4. Tap how it went: **No answer**, **Left message 1**, **2** or **3**, **Wrong number** or **Not interested**. The follow-up date sets itself, and the next person opens.
@@ -55,6 +56,7 @@ On a phone the tiles sit above the person, and the call buttons below.
 2. On each booking, tap **Confirmed**, **Showed**, **No-show**, **Reschedule** or **Cancel**.
 3. **Showed** asks who ran it and offers the next round. A no-show goes back on the call list.
 4. **Resend confirmations**: pick the round and day, then write them. A second tap the same day writes nothing twice.
+5. **Booking**: pick the round, then the **Confirmation email**: In person, or the round's Virtual or Phone version (Admin, Templates: **+ Virtual version**). The interview shows Virtual or Phone. For a week of virtual interviews, Admin, Location, **Interviews for a while**: Virtual until a date.
 
 ![Calendar: 1 Confirmed, Showed, No-show, Reschedule and Cancel on a booking.](shots/h-calendar.png)
 

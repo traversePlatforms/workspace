@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-14.1';
+const HIRE_BUILD = '2026-12-17.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -55,33 +55,76 @@ function ensureDir(string $d): void { if (!is_dir($d)) { if (!@mkdir($d, 0700, t
    then every query, file and log of that request goes to the demo store; the real hire.sqlite is not opened at all. Self-booking links and
    calendar feeds made in demo carry "demo-" in their token and open only the demo store; real ones open only the real store. */
 $GLOBALS['HIRE_MODE'] = 'real';
-function isDemo(): bool { return ($GLOBALS['HIRE_MODE'] ?? 'real') === 'demo'; }
-function setMode(string $m): void { $GLOBALS['HIRE_MODE'] = $m === 'demo' ? 'demo' : 'real'; }
+/* 17 Dec 2026 (Matthew, for Cai: "the blank version, the demo version, and then the export version"): the Demo switch became a version
+   picker with four stores, each in its own folder with its own hire.sqlite, files and logs, chosen here on the server per request:
+     real   DATA_DIR                 the real desk (untouched by the others)
+     demo   DATA_DIR/demo/           made-up applicants (demo.php)
+     blank  DATA_DIR/blank/          a fresh desk set up like a new customer would start: the Englewood setup (rounds, templates,
+                                     settings) copied from the real desk's snapshot, no applicants (stores.php)
+     ada    DATA_DIR/ada/            Cai's ADA / GoHighLevel export, imported and placed by its tags (stores.php)
+   The marker for a session that picked a version other than the real one is DATA_DIR/demo/sessions/<sha256 of the cookie>.json (the
+   folder Demo always used), now with "store" in it (no "store" = demo, as before). Only the owner and Cai (SANDBOX_FULL) may pick Blank
+   or ADA export; Demo is for everyone signed in.
+   isDemo() keeps its old meaning for the code that asks it, "not the real store" (no codes, DEMO- file names, the band); storeName()
+   says which one. NOTHING SENDS from any store but the real one, whatever a setting says (mayReallySend(), queueMsg(), schedEmailOn()). */
+const STORES = ['real' => 'Real desk', 'demo' => 'Demo', 'blank' => 'Blank', 'ada' => 'ADA export'];
+const SANDBOX_FULL = ['careers@surgeftw.com'];   /* Cai's sign-in: Blank and ADA export besides the owner */
+function storeName(): string { $m = (string) ($GLOBALS['HIRE_MODE'] ?? 'real'); return isset(STORES[$m]) ? $m : 'real'; }
+function isDemo(): bool { return storeName() !== 'real'; }
+function isReal(): bool { return storeName() === 'real'; }
+function setMode(string $m): void { $GLOBALS['HIRE_MODE'] = isset(STORES[$m]) ? $m : 'real'; }
 function demoDir(): string { return DATA_DIR . '/demo'; }
-function dataDir(): string { return isDemo() ? demoDir() : DATA_DIR; }
+function storeDir(string $st): string { return $st === 'real' || !isset(STORES[$st]) ? DATA_DIR : DATA_DIR . '/' . $st; }
+function dataDir(): string { return storeDir(storeName()); }
 const DEMO_TOK = 'demo-';
-/* a token from a link: "demo-…" chooses the demo store (and is returned without the prefix) */
-function tokMode(string $t): string { if (str_starts_with($t, DEMO_TOK)) { setMode('demo'); return substr($t, strlen(DEMO_TOK)); } setMode('real'); return $t; }
-function tokPrefix(): string { return isDemo() ? DEMO_TOK : ''; }
+/* a token from a link: "demo-…", "blank-…" or "ada-…" chooses that store (and is returned without the prefix); none = the real one */
+function tokMode(string $t): string {
+    foreach (['demo', 'blank', 'ada'] as $st) if (str_starts_with($t, $st . '-')) { setMode($st); return substr($t, strlen($st) + 1); }
+    setMode('real'); return $t;
+}
+function tokPrefix(): string { return isReal() ? '' : storeName() . '-'; }
+/* the name prefix of files made from a version other than the real one (reports, exports) */
+function filePrefix(): string { return ['real' => '', 'demo' => 'DEMO-', 'blank' => 'BLANK-', 'ada' => 'ADA-EXPORT-'][storeName()]; }
+/* the hard guard: true only for the real store, and even there phase 1 never sends (email.send is forced false, texting is phase 2).
+   Any future sender must ask this first; the other stores can never send, whatever their settings say. */
+function mayReallySend(): bool {
+    if (!isReal()) return false;   /* Demo, Blank and ADA export: never, keyed on the store, not on any setting */
+    return false;                  /* the real store, phase 1: nothing sends yet either */
+}
+/* the band across every screen of a version other than the real one */
+const STORE_BANDS = ['demo' => 'Demo: made-up data. Nothing here is real.',
+    'blank' => 'Blank version: a fresh desk set up like a new office would start. Nothing here sends.',
+    'ada' => 'ADA export: a copy of the ADA contacts, for comparing. Nothing here ever sends or contacts anyone.'];
+function storeBand(): string { return STORE_BANDS[storeName()] ?? ''; }
+function storeBandHtml(): string { return isReal() ? '' : '<div class="demoband" role="note">' . htmlspecialchars(storeBand()) . '</div>'; }
+/* who may pick Blank and ADA export (checked on the server): the owner and Cai */
+function mayPickStore(array $me, string $st): bool {
+    if ($st === 'real' || $st === 'demo') return true;
+    if (!isset(STORES[$st])) return false;
+    return !empty($me['owner']) || in_array(strtolower((string) ($me['email'] ?? '')), SANDBOX_FULL, true);
+}
 const DEMO_SES_DAYS = 60;
 function demoSesFile(string $tok): string { return demoDir() . '/sessions/' . hash('sha256', $tok) . '.json'; }
-/* the demo marker for this cookie, if Demo is on for it (and not stale); refreshes its "seen" at most hourly */
+/* the version marker for this cookie, if one is picked (and not stale); refreshes its "seen" at most hourly. Its "store": demo (default),
+   blank or ada */
 function demoSession(string $tok): ?array {
     if ($tok === '' || !preg_match('/^[a-f0-9]{48}$/', $tok)) return null;
     $f = demoSesFile($tok); if (!is_file($f)) return null;
     $m = json_decode((string) @file_get_contents($f), true); $now = time();
     if (!is_array($m) || ($m['email'] ?? '') === '' || (int) ($m['seen'] ?? 0) < $now - DEMO_SES_DAYS * 86400) { @unlink($f); return null; }
+    $m['store'] = in_array($m['store'] ?? 'demo', ['demo', 'blank', 'ada'], true) ? ($m['store'] ?? 'demo') : 'demo';
+    if ($m['store'] !== 'demo' && !mayPickStore($m, $m['store'])) { @unlink($f); return null; }   /* belt and braces: the marker is checked again */
     if ((int) $m['seen'] < $now - 3600) { $m['seen'] = $now; @file_put_contents($f, jenc($m), LOCK_EX); }
     return $m;
 }
 function demoSessionSave(string $tok, array $m): void { ensureDir(demoDir()); ensureDir(demoDir() . '/sessions'); $f = demoSesFile($tok); file_put_contents($f, jenc($m), LOCK_EX); @chmod($f, 0600); }
 function demoSessionDrop(string $tok): void { @unlink(demoSesFile($tok)); }
-/* a person's demo markers go when their real sign-in is reset (new code, owner set again) */
+/* a person's version markers go when their real sign-in is reset (new code, owner set again) */
 function demoSessionsDropFor(string $email): void {
     foreach (glob(demoDir() . '/sessions/*.json') ?: [] as $f) { $m = json_decode((string) @file_get_contents($f), true); if (is_array($m) && strcasecmp((string) ($m['email'] ?? ''), $email) === 0) @unlink($f); }
 }
 /* for the web pages: the store this request uses, from the session cookie (null = real) */
-function modeFromCookie(): ?array { $m = demoSession((string) ($_COOKIE['hiredesk'] ?? '')); setMode($m ? 'demo' : 'real'); return $m; }
+function modeFromCookie(): ?array { $m = demoSession((string) ($_COOKIE['hiredesk'] ?? '')); setMode($m ? $m['store'] : 'real'); return $m; }
 $GLOBALS['HIRE_DB'] = [];
 function db(): PDO {
     $f = dataDir() . '/hire.sqlite';
@@ -150,8 +193,10 @@ SQL);
    Version 6 (11 Dec 2026, Cai): each template's text has its own on/off (templates.text_on, 1 = on). Day 2's text (cad:lm2) is off and its
    placeholder wording is gone ("Day 2 doesn't have a text"); a Day 2 text she has written herself is kept, only switched off.
    Version 7 (11 Dec 2026, Cai): the hold note on the applicant (hold_note, hold_note_at, hold_note_by), shown when they come off hold;
-   filled from each one's latest "on hold" history entry, so notes written before stay with them. */
-const SCHEMA_V = 7;
+   filled from each one's latest "on hold" history entry, so notes written before stay with them.
+   Version 8 (17 Dec 2026, Cai): applicants.tags (the tags a person came with, e.g. from the ADA export: kept as they were, shown and
+   searched); interviews.format (the interview's format picked with its confirmation email: '' = in person, 'virtual', 'phone'). */
+const SCHEMA_V = 8;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -170,6 +215,8 @@ function migrate(PDO $p): void {
         $add('people', ['feed_hash' => "TEXT NOT NULL DEFAULT ''", 'feed_at' => 'INTEGER']);
         $add('templates', ['text_on' => 'INTEGER NOT NULL DEFAULT 1']);
         $add('applicants', ['hold_note' => "TEXT NOT NULL DEFAULT ''", 'hold_note_at' => 'INTEGER', 'hold_note_by' => "TEXT NOT NULL DEFAULT ''"]);
+        $add('applicants', ['tags' => "TEXT NOT NULL DEFAULT ''"]);
+        $add('interviews', ['format' => "TEXT NOT NULL DEFAULT ''"]);
         $p->exec("CREATE TABLE IF NOT EXISTS booklinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, tok_hash TEXT NOT NULL UNIQUE,
             by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
         $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
@@ -252,6 +299,8 @@ function locDefaults(): array {
         'cadence' => ['on' => false, 'workdays' => [1, 2, 3, 4, 5], 'reactDays' => 90, 'steps' => CADENCE_STEPS],
         /* 9 Dec 2026: the round questionnaire (questionnaire.php). autoRound: the round id that sends it when someone is booked (0 = by hand only) */
         'questionnaire' => ['autoRound' => 0, 'days' => 7, 'questions' => []],
+        /* 17 Dec 2026 (Cai): "for the rest of the week we have to do virtual": the booking panel starts on this format until this date */
+        'formatFor' => ['format' => '', 'until' => ''],
     ];
 }
 function locSettings(array $loc): array {
@@ -397,8 +446,11 @@ function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int 
     if (!isset($vars['{questionnaire_link}']) && str_contains($t['subject'] . $t['body'] . $t['text'], '{questionnaire_link}')) { $ql = qLinkForMessage($app, $iv, $by); if ($ql !== null) $vars['{questionnaire_link}'] = $ql; }
     $r = tplRender($t, $app, $loc, $iv, $by, $vars);
     $ch = (array) ($o['channels'] ?? ['email', 'text']); $trig = (string) ($o['trig'] ?? $tkey); $rows = [];
-    if (in_array('email', $ch, true) && $app['email'] !== '' && empty($app['no_email']) && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], 'held: email sending is off (phase 1)', $o['ics'] ?? null];
-    if (in_array('text', $ch, true) && $app['phone'] !== '' && trim($r['text']) !== '') $rows[] = ['text', $app['phone'], '', $r['text'], (string) ($o['textStatus'] ?? 'held: texting is phase 2'), null];
+    /* 17 Dec 2026: Blank and ADA export are marked as never sending, whatever the trigger or a setting says (mayReallySend()) */
+    $never = in_array(storeName(), ['blank', 'ada'], true) ? 'held: ' . STORES[storeName()] . ' version, never sends' : '';
+    $eSt = $never !== '' ? $never : 'held: email sending is off (phase 1)'; $tSt = $never !== '' ? $never : (string) ($o['textStatus'] ?? 'held: texting is phase 2');
+    if (in_array('email', $ch, true) && $app['email'] !== '' && empty($app['no_email']) && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], $eSt, $o['ics'] ?? null];
+    if (in_array('text', $ch, true) && $app['phone'] !== '' && trim($r['text']) !== '') $rows[] = ['text', $app['phone'], '', $r['text'], $tSt, null];
     foreach ($rows as [$c, $to, $sub, $body, $st, $att]) {
         q('INSERT INTO outbox (app_id, loc_id, at, by, trig, channel, dest, subject, body, due_at, status, iv_id, attach_name, attach) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$app['id'], $app['loc_id'], $now, $by, $trig, $c, $to, $sub, $body, $due ?? $now, $st, $iv['id'] ?? null, $att['name'] ?? '', $att['body'] ?? '']);
@@ -457,7 +509,9 @@ function cadOutcome(array $a, string $o, string $by, int $now): ?array {
    and not called since. Otherwise the last call since they came back on the list: No answer, LM1, LM2, LM3 (the Left message 1-3
    buttons). open = not called yet since they came on the list (or reactivated), or the last call was something else (a call back,
    a booking link sent, a no-show back on the list). New applicants not yet processed are under the Call Hub's New to process, not here. */
-const CALL_TILES = ['open' => 'New / Open', 'noanswer' => 'No answer', 'lm1' => 'LM1', 'lm2' => 'LM2', 'lm3' => 'LM3', 'hold' => 'On hold', 'offhold' => 'Came off hold'];
+/* 17 Dec 2026 (Cai: "so they aren't all in the open"): react = brought back by reactivation (by hand, the rule, the sequence, or an ADA
+   reactivation tag) and not called since; before, they showed under New / Open */
+const CALL_TILES = ['open' => 'New / Open', 'noanswer' => 'No answer', 'lm1' => 'LM1', 'lm2' => 'LM2', 'lm3' => 'LM3', 'react' => 'Reactivation', 'hold' => 'On hold', 'offhold' => 'Came off hold'];
 function callStates(array $locIds): array {
     $in = inList($locIds); $out = [];
     $rows = all("SELECT id, status, react_at FROM applicants WHERE loc_id IN ($in) AND status IN ('hold','" . implode("','", ON_CALL_LIST) . "')");
@@ -470,6 +524,7 @@ function callStates(array $locIds): array {
         $c = $last[$id] ?? null; $cAt = $c ? (int) $c['at'] : 0; $offAt = $off[$id] ?? 0;
         if ($offAt > 0 && $offAt > $cAt) { $out[$id] = 'offhold'; continue; }
         if ($c && $cAt > (int) ($r['react_at'] ?? 0) && in_array($c['outcome'], TRIES, true)) { $out[$id] = $c['outcome']; continue; }
+        if ($r['status'] === 'react' && (!$c || $cAt <= (int) ($r['react_at'] ?? 0))) { $out[$id] = 'react'; continue; }
         $out[$id] = 'open';
     }
     return $out;
@@ -660,6 +715,7 @@ function icsDoc(string $method, array $events, string $calName = ''): string {
     return implode("\r\n", array_map('icsFold', $L)) . "\r\n";
 }
 function ivWhere(array $iv, ?array $round = null, ?array $loc = null): string {
+    if (($iv['format'] ?? '') !== '' && isset(IV_FORMATS[$iv['format']])) return IV_FORMATS[$iv['format']] . ' interview';   /* 17 Dec: virtual / phone */
     $round ??= one('SELECT * FROM rounds WHERE id = ?', [$iv['round_id']]); $loc ??= loc((int) $iv['loc_id']);
     $w = (string) (roundCfg($round ?? ['cfg' => '{}'])['where'] ?? ''); return $w !== '' ? $w : (string) locSettings($loc)['address'];
 }
@@ -738,31 +794,58 @@ function missedCall(int $locId, string $number, string $by): array {
     });
 }
 
-/* one booking (staff screens and the self-booking page): the slot must be open and have a seat, checked inside the caller's tx (BEGIN IMMEDIATE) */
-function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool $fromCall, bool $self = false): array {
+/* ---- the interview's format and its confirmation email (17 Dec 2026, Cai: "a drop down to give which email template to give them, like one
+   over phone and one in person ... instead of having to go into the admin and switch a bunch of stuff over") ----
+   Each round's confirmation is booked:<round> (in person, the default); a round may also have booked:<round>:virtual and
+   booked:<round>:phone (Admin, Templates: "+ Virtual version" / "+ Phone version"). The booking panel lists the ones that exist; the pick
+   is kept on the interview (interviews.format) and its reminders use reminder:<round>:<format> when there is one, else the round's own.
+   A location may say "virtual (or phone) until <date>" (settings formatFor): the panel starts on that one while it lasts. */
+const IV_FORMATS = ['' => 'In person', 'virtual' => 'Virtual', 'phone' => 'Phone'];
+function fmtTpl(int $locId, int $roundId, string $fmt, string $kind = 'booked'): string { return $kind . ':' . $roundId . ($fmt !== '' ? ':' . $fmt : ''); }
+function fmtList(int $locId, int $roundId): array {
+    $o = []; foreach (IV_FORMATS as $k => $n) { $t = one('SELECT name, subject, body FROM templates WHERE loc_id = ? AND tkey = ?', [$locId, fmtTpl($locId, $roundId, $k)]); if ($t || $k === '') $o[] = ['k' => $k, 'name' => $n, 'tpl' => (string) ($t['name'] ?? ''), 'subject' => (string) ($t['subject'] ?? ''), 'needs' => $t ? str_contains((string) $t['body'] . $t['subject'], 'NEEDED:') : false]; }
+    return $o;
+}
+/* the format the panel starts on: the location's "until" format while it lasts (and only where that round has it), else in person */
+function fmtDefault(array $loc, int $roundId, ?int $now = null): string {
+    $f = (array) (locSettings($loc)['formatFor'] ?? []); $k = (string) ($f['format'] ?? ''); $until = (string) ($f['until'] ?? '');
+    if ($k === '' || !isset(IV_FORMATS[$k]) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) return '';
+    $today = (new DateTimeImmutable('@' . ($now ?? time())))->setTimezone(tzOf($loc))->format('Y-m-d'); if ($until < $today) return '';
+    return val('SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ?', [$loc['id'], fmtTpl((int) $loc['id'], $roundId, $k)]) ? $k : '';
+}
+/* one booking (staff screens and the self-booking page): the slot must be open and have a seat, checked inside the caller's tx (BEGIN IMMEDIATE).
+   $format: '' in person, 'virtual', 'phone' (that round's confirmation for it must exist); null = as before (a move keeps the old one;
+   a new booking takes the location's default) */
+function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool $fromCall, bool $self = false, ?string $format = null): array {
     if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Bring them back first.');
     $r = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ? AND active = 1', [$roundId, $a['loc_id']]); if (!$r) fail('Pick a round.');
     $l = loc((int) $a['loc_id']); $slot = null; foreach (slotsFor($r, $l, 60) as $sl) if ($sl['start'] === $start) { $slot = $sl; break; }
     if (!$slot) fail('That time is not one of the open slots.');
     if ($slot['left'] < 1) fail('That slot is full. Pick another time.', 409);
     $old = one("SELECT * FROM interviews WHERE app_id = ? AND round_id = ? AND status = 'booked'", [$a['id'], $roundId]);
-    if ($old && (int) $old['start'] === $start) fail('Already booked for that time.');
+    if ($format !== null && !isset(IV_FORMATS[$format])) fail('Pick the confirmation email.');
+    $format ??= $old ? (string) ($old['format'] ?? '') : fmtDefault($l, $roundId, $now);
+    if ($format !== '' && !val('SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ?', [$a['loc_id'], fmtTpl((int) $a['loc_id'], $roundId, $format)])) fail('This round has no ' . strtolower(IV_FORMATS[$format]) . ' confirmation yet (Admin, Templates).');
+    if ($old && (int) $old['start'] === $start && (string) ($old['format'] ?? '') === $format) fail('Already booked for that time.');
     if ($old) { q("UPDATE interviews SET status = 'rescheduled', marked_by = ?, marked_at = ? WHERE id = ?", [$by, $now, $old['id']]); cancelReminders((int) $old['id']); }
     /* the invite's UID stays with the interview through a move; SEQUENCE goes up (addition 8). Done by = the round's "who runs it" (addition 3). */
     $uid = $old ? ivUid($old) : 'hire-' . bin2hex(random_bytes(10)) . '@hiring-desk'; $seq = $old ? (int) $old['seq'] + 1 : 0;
-    q('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at, done_by, self, uid, seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, $start, $slot['len'], 'booked', $by, $now, (string) roundCfg($r)['who'], $self ? 1 : 0, $uid, $seq]);
+    q('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at, done_by, self, uid, seq, format) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, $start, $slot['len'], 'booked', $by, $now, (string) roundCfg($r)['who'], $self ? 1 : 0, $uid, $seq, $format]);
     $iv = one('SELECT * FROM interviews WHERE id = ?', [(int) db()->lastInsertId()]);
     if ($fromCall) q('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $now, $by, 'booked', '']);
     $set = ['status' => 'booked', 'round_id' => $roundId, 'next_at' => null, 'hold_until' => null, 'updated' => $now]; if ($a['booked_by'] === '') $set['booked_by'] = $by; if ($a['owner'] === '' && !$self) $set['owner'] = $by;
     if ($a['status'] === 'new') $set['processed_at'] = $now;
     $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
-    $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start] + ($self ? ['by' => 'the applicant, from their link'] : []));
-    queueMsg($a2, $old ? 'rescheduled' : 'booked:' . $roundId, $by, $iv, null, ['ics' => icsFor($iv, 'REQUEST')]);
+    $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start] + ($format !== '' ? ['format' => IV_FORMATS[$format]] : []) + ($self ? ['by' => 'the applicant, from their link'] : []));
+    /* a move sends "Rescheduled" (in person) or that format's own confirmation (it carries the new time and the Zoom details) */
+    $conf = $format !== '' ? fmtTpl((int) $a['loc_id'], $roundId, $format) : ($old ? 'rescheduled' : 'booked:' . $roundId);
+    queueMsg($a2, $conf, $by, $iv, null, ['ics' => icsFor($iv, 'REQUEST')]);
+    $remK = $format !== '' && val('SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ?', [$a['loc_id'], fmtTpl((int) $a['loc_id'], $roundId, $format, 'reminder')]) ? fmtTpl((int) $a['loc_id'], $roundId, $format, 'reminder') : 'reminder:' . $roundId;
     qAutoOnBook($a2, $roundId, (bool) $old, $by);
     /* reminders, at the location's times, while still ahead */
     $rem = locSettings($l)['reminders']; $tz = tzOf($l);
-    if (($rem['dayBefore'] ?? '') !== '') { $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->modify('-1 day'); [$hh, $mm] = array_map('intval', explode(':', $rem['dayBefore'])); $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
-    if ((int) ($rem['hoursBefore'] ?? 0) > 0) { $t = $start - (int) $rem['hoursBefore'] * 3600; if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
+    if (($rem['dayBefore'] ?? '') !== '') { $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->modify('-1 day'); [$hh, $mm] = array_map('intval', explode(':', $rem['dayBefore'])); $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $now) queueMsg($a2, $remK, $by, $iv, $t); }
+    if ((int) ($rem['hoursBefore'] ?? 0) > 0) { $t = $start - (int) $rem['hoursBefore'] * 3600; if ($t > $now) queueMsg($a2, $remK, $by, $iv, $t); }
     return $iv;
 }
 /* ---- the resume read ---- */

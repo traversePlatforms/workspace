@@ -361,3 +361,85 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
         return ['templates' => $done, 'texts' => $textDone, 'settingsFilled' => $set];
     });
 }
+
+/* ---- Cai's two templates of 16 Dec 2026 (build 2026-12-17.1; from cai@hr.surgeftw.com, forwarded by Matthew 17 Dec) ----
+ * "We saved you a seat ... Interview Confirmation for Surge Inc": her VIRTUAL preliminary (1st round) confirmation. It goes on as the
+ *   virtual version of the first round's confirmation (booked:<round 1>:virtual), picked in the booking panel's "Confirmation email".
+ *   Her email had only a click-tracking redirect for the Zoom link, so the link is a marked placeholder until she or Matthew pastes the
+ *   plain zoom.us address in Admin, Templates. Her date line "{date} {time}" is written {when}, as in the in-person version. No text
+ *   (she wrote none; the in-person text names the office, wrong for a virtual one), so its text is off until she writes one.
+ * "We heard you're worth meeting": a REFERRAL outreach email, a named template sent by hand (free:referral-outreach), beside the
+ *   "Referral / PR Day 1" text that was already there. Her email ends "Best Regards," with no name after it; kept as she wrote it.
+ * Added only where missing, so a later run never overwrites her edits; the templates before are kept in kv templates.before-cai8.<time>. */
+const ZOOM_PLACEHOLDER = '[ZOOM LINK NEEDED: paste the plain zoom.us meeting link here]';
+function surgeTemplates8(): array {
+    return [
+        'virtual' => ['Booked: {round} (virtual)', 'We saved you a seat, {first_name}! Interview Confirmation for Surge Inc', <<<T
+Hi {first_name},
+
+We're looking forward to meeting you for your preliminary virtual interview at Surge, and learning more about you and your goals!
+
+Here's what you need to know:
+
+You'll be interviewing with one of our hiring managers at {when}
+
+Zoom Meeting Link: ZOOMLINK
+Zoom ID: 226 444 4576
+Zoom Passcode: FullSend
+
+Quick Tips for a Great Interview:
+
+Dress for Success: Business professional attire is the way to go.
+
+Be Prepared: Bring a notebook and pen—questions for us are a great way to show your interest!
+
+Do Some Homework: Check out our social media links below or visit our Linktr.ee bio to get a feel for Surge.
+
+Confirm: Please confirm you received the details by replying to this email.
+
+We appreciate your interest in joining our team and can't wait to meet you!
+
+If you need any help finding our office or need anything before your interview, don't hesitate to reach out.
+
+The Executive Team
+Surge Inc
+720-719-5495
+T],
+        'referral' => ['Referral outreach (email)', "We heard you're worth meeting, {first_name}!", <<<T
+Hi {first_name},
+
+You were recently referred to us by someone on our team who thought you would be a good fit for an opportunity here at Surge. We are currently expanding and would love to connect and share more about what we do, the team, and the growth potential available!
+
+We'd love to set up a time for an introduction! If you are actively looking and open to learning more, please reply directly to this email and attach a copy of your resume for our hiring team's consideration.
+
+In the meantime, you can check out our Linktree Bio to get a feel for Surge. Please attach a copy of your resume for our hiring team's consideration and reply to this email directly confirming the following logistics:
+
+Location: We are in Englewood - on W. Hampden, right off Santa Fe. This is a fully in-office role. Would that be a comfortable commute for you?
+
+Availability: Are you available to start within the next 30 days? If so, when would your ideal start date be?
+
+Interview Availability: If everything aligns, would you be able to come into the office for an in-person interview?
+
+Schedule: This is a full-time position with hours falling between 7a.m.– 6p.m., depending on the client schedule. Does that time frame align with your availability?
+
+Looking forward to hearing from you!
+
+Best Regards,
+T],
+    ];
+}
+function surgeTemplatesAdd8(int $locId, string $by): array {
+    return tx(function () use ($locId, $by) {
+        $R = surgeRoundMap($locId); $T = surgeTemplates8(); $now = time(); $done = [];
+        kvSet('templates.before-cai8.' . $now, all('SELECT * FROM templates WHERE loc_id = ?', [$locId]));
+        $keys = ['referral' => 'free:referral-outreach']; if ($R['seat']) $keys['virtual'] = 'booked:' . $R['seat']['id'] . ':virtual';
+        foreach ($keys as $k => $tkey) {
+            [$name, $subject, $body] = $T[$k]; $name = str_replace('{round}', (string) ($R['seat']['name'] ?? '1st interview'), $name); $body = str_replace('ZOOMLINK', ZOOM_PLACEHOLDER, $body);
+            $n = q('INSERT OR IGNORE INTO templates (loc_id, tkey, name, subject, body, text, text_on) VALUES (?,?,?,?,?,?,?)', [$locId, $tkey, $name, $subject, $body, '', 0])->rowCount();
+            $done[$tkey] = $n ? 'added' : 'already there (kept)';
+        }
+        logLine('audit.log', ['at' => $now, 'by' => $by, 'kind' => 'cai templates (17 Dec)', 'loc' => $locId, 'templates' => $done]);
+        return ['templates' => $done];
+    });
+}
+

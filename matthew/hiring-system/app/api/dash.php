@@ -92,7 +92,8 @@ function dashboard(int $locId, string $range, ?int $now = null): array {
 const SCHED_WHO = ['iv' => 'Interviews on a day', 'status' => 'Everyone in a status', 'tile' => 'A Call Hub list'];
 const SCHED_DAYS = [0 => 'today', 1 => 'tomorrow', 2 => 'in 2 days'];
 const SCHED_MAX = 500;
-function schedEmailOn(int $locId): bool { return (bool) kvGet('sched.email.' . $locId, false); }
+/* 17 Dec 2026: Blank and ADA export are always a dry run, whatever the switch says (keyed on the store) */
+function schedEmailOn(int $locId): bool { return !in_array(storeName(), ['blank', 'ada'], true) && (bool) kvGet('sched.email.' . $locId, false); }
 function schedCfg(array $row): array {
     $c = json_decode((string) $row['cfg'], true) ?: [];
     return $c + ['tkey' => '', 'time' => '09:00', 'days' => [1, 2, 3, 4, 5], 'email' => true, 'sms' => false, 'who' => ['kind' => 'iv', 'round' => 0, 'day' => 1, 'status' => '', 'tile' => '']];

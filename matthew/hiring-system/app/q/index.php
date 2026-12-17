@@ -21,7 +21,7 @@ function qpage(string $title, string $inner, int $code = 200): never {
         . 'button{font:inherit;padding:12px 20px;border:1px solid #173a5e;border-radius:8px;background:#173a5e;color:#fff;min-height:48px;cursor:pointer}.small{font-size:13.5px;color:#5b6875}'
         . '.err{background:#fdecea;border:1px solid #f3b8b2;border-radius:8px;padding:9px 11px;color:#8c1d16}.ok{background:#eef8f1;border:1px solid #bfe2cb;border-radius:8px;padding:9px 11px}'
         . '.req{color:#8c1d16}h2.sec{font-size:19px;margin:24px 0 4px;border-top:1px solid #e3e8ee;padding-top:16px}h2.sec:first-child{margin-top:0;border:0;padding:0}.q>b{white-space:pre-line}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}.demoband{background:#ffd54a;color:#3a2a00;font-weight:600;text-align:center;padding:8px 12px;border-bottom:2px solid #c99a00}</style></head><body>'
-        . (isDemo() ? '<div class="demoband" role="note">Demo: made-up data. Nothing here is real.</div>' : '') . '<main>' . $inner . '</main></body></html>';
+        . storeBandHtml() . '<main>' . $inner . '</main></body></html>';
     exit;
 }
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();

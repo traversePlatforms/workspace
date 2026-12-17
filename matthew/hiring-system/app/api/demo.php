@@ -105,7 +105,8 @@ final class DemoSeed {
         /* 9 Dec 2026: Cai's email templates on the demo Englewood too (its own made-up address; made-up directions) */
         $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$this->L[0]['id']]), true); $s['directions'] = 'Park in any open spot out front and check in at the front desk on the second floor.';
         q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
-        $this->questionnaire(); $this->schedules();
+        surgeTemplatesAdd8($this->L[0]['id'], 'demo seed');   /* 17 Dec 2026: Cai's virtual 1st-round confirmation and referral outreach */
+        $this->questionnaire(); $this->schedules(); $this->formatsAndTags();
         q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
@@ -113,6 +114,21 @@ final class DemoSeed {
             'interviews' => (int) val('SELECT COUNT(*) FROM interviews'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'files' => (int) val('SELECT COUNT(*) FROM files'), 'people' => (int) val('SELECT COUNT(*) FROM people')]];
     }
 
+    /* 17 Dec 2026: the booking panel's confirmation picker and the tags, in demo too: every third upcoming 1st interview at the demo
+       Englewood is a virtual one (its confirmation is the virtual version, with the made-up Zoom placeholder as live), and some made-up
+       applicants carry made-up tags (as the ADA export's people do) */
+    private function formatsAndTags(): void {
+        $L = $this->L[0]; $r1 = (int) $L['rounds'][0]['id']; $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$L['id'], 'booked:' . $r1 . ':virtual']); $loc = loc((int) $L['id']);
+        if ($t) foreach (all("SELECT * FROM interviews WHERE loc_id = ? AND round_id = ? AND status = 'booked' AND start > ? ORDER BY id", [$L['id'], $r1, $this->now]) as $i => $iv) {
+            if ($i % 3 !== 0) continue;
+            q("UPDATE interviews SET format = 'virtual' WHERE id = ?", [$iv['id']]); $iv['format'] = 'virtual'; $A = app((int) $iv['app_id']);
+            $r = tplRender($t, $A, $loc, $iv, (string) $iv['booked_by']);
+            q("UPDATE outbox SET trig = ?, subject = ?, body = ? WHERE iv_id = ? AND trig = ? AND channel = 'email'", [$t['tkey'], $r['subject'], $r['body'], $iv['id'], 'booked:' . $r1]);
+            q("DELETE FROM outbox WHERE iv_id = ? AND trig = ? AND channel = 'text'", [$iv['id'], 'booked:' . $r1]);
+        }
+        $tags = ['job fair', 'referral', 'spanish speaker', 'evenings only', 'returning applicant', 'day 1', 'responded'];
+        foreach (all('SELECT id FROM applicants ORDER BY id') as $a) if ($this->ch(0.15)) { $n = $this->r(1, 2); $pick = []; for ($j = 0; $j < $n; $j++) $pick[$this->pick($tags)] = 1; q('UPDATE applicants SET tags = ? WHERE id = ?', [implode(', ', array_keys($pick)), $a['id']]); }
+    }
     /* 9 Dec 2026: the round questionnaire in demo: Cai's real questions (loaded by surgeTemplatesApply, as live) with MADE-UP answers on four made-up
        applicants, an open link on one (demo- token, as booking links), and alerts for the interviewer who runs that round */
     private function questionnaire(): void {
