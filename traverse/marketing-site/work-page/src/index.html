@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- /work/: the portfolio page (17 Dec 2026, Matthew: "open up traverse platforms. Add any more portfolio stuff that we have built out").
+     Clients are described by TYPE only, never named (Matthew 17 Dec); surgeftw.com is the one site named (OK'd for the site only).
+     Every app picture is a throwaway copy on made-up data (work-page/shots.mjs; the sponsor desk from
+     matthew/peak-pickleball-sponsorship/tests/portfolio-shots.mjs). Built by build-work.cjs; upload the minified copy in dist/. -->
+<link rel="canonical" href="https://traverseplatforms.com/work/">
+<title>Our work · Traverse Platforms</title>
+<meta name="description" content="Business apps and websites built by Traverse Platforms: a hiring desk, a sponsor sales desk with online contracts and payments, a marketing calendar, email automations, a field sales app and more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Traverse Platforms">
+<meta property="og:title" content="Our work · Traverse Platforms">
+<meta property="og:description" content="Business apps and websites we have built: hiring, sponsor sales with online contracts, marketing, email automations and a field sales app.">
+<meta property="og:url" content="https://traverseplatforms.com/work/">
+<meta property="og:image" content="https://traverseplatforms.com/work/img/og-work.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/atkinson-400-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/familjen-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/*FONTS*/
+:root{--navy:#13294b;--orange:#d6400c;--orange-ink:#b83608;--ink:#0f1b2d;--muted:#566476;--line:#dce2ea;--bg:#f4f6f9;--soft:#fde6dc}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-size:17px;line-height:1.55}
+a{color:var(--navy)}a:hover{color:var(--orange)}
+h1,h2,h3{font-family:"Familjen Grotesk",sans-serif;margin:0;text-wrap:balance;letter-spacing:-0.015em}
+img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.kicker{margin:0;font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--orange-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 20px;border-radius:10px;font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
+.btn.primary{background:var(--orange);color:#fff}.btn.primary:hover{background:#b83608;color:#fff}
+.btn.ghost{border:1.5px solid var(--navy);color:var(--navy);background:#fff}.btn.ghost:hover{border-color:var(--orange);color:var(--orange)}
+
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.brand span{font-family:"Familjen Grotesk",sans-serif;font-size:22px;letter-spacing:-0.02em;white-space:nowrap}
+header nav{display:flex;align-items:center;gap:22px;font-weight:700;font-size:15px}
+header nav a.plain{text-decoration:none}
+header nav a.plain[aria-current]{color:var(--orange-ink)}
+header nav .btn{height:44px;font-size:15px;padding:0 18px}
+
+.hero{padding:72px 0 40px}
+.hero h1{font-size:54px;line-height:1.04;letter-spacing:-0.025em;margin:14px 0 18px;max-width:16em}
+.hero p.lead{margin:0 0 12px;font-size:19px;color:#33425a;max-width:40em}
+.hero p.fine{margin:0 0 26px;font-size:15px;color:var(--muted);max-width:44em}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.jump a{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:14px;color:var(--navy)}
+.jump a:hover{border-color:var(--orange);color:var(--orange)}
+
+section.block{padding:64px 0;border-top:1px solid var(--line)}
+section.block h2{font-size:38px;line-height:1.1;margin:10px 0 12px}
+section.block p.sub{margin:0 0 40px;color:var(--muted);max-width:42em}
+
+.work{display:grid;gap:72px}
+.item{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:center}
+.item.flip{grid-template-columns:1.2fr .8fr}
+.item.flip>.text{order:2}
+.item>*{min-width:0}
+.item h3{font-size:28px;font-weight:600;margin:8px 0 10px}
+.item p{margin:0 0 12px;color:#33425a}
+.item ul{margin:0 0 12px;padding-left:18px;color:#33425a;font-size:16px}
+.item ul li{margin:4px 0}
+.item .link{font-weight:700}
+.for{display:inline-block;margin:0 0 4px;font-size:14px;font-weight:700;color:var(--navy);background:#e7edf6;border-radius:999px;padding:3px 10px}
+.shot{position:relative;padding-right:70px;padding-bottom:30px}
+.shot.solo{padding-right:0;padding-bottom:0}
+.browser{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 24px 44px -28px rgba(15,27,45,.45)}
+.browser .bar{height:30px;background:#eef1f5;display:flex;align-items:center;gap:6px;padding:0 12px;font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--muted)}
+.browser .bar i{width:9px;height:9px;border-radius:50%;background:#cfd6df}
+.browser .bar span{margin-left:10px;background:#fff;border-radius:6px;padding:2px 10px}
+.browser .crop{aspect-ratio:16/9;overflow:hidden}
+.browser .crop img{width:100%;height:100%;object-fit:cover;object-position:left top}
+.phone{position:absolute;right:0;bottom:0;width:150px;border:6px solid var(--ink);border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 20px 40px -20px rgba(15,27,45,.6)}
+.phone img{width:100%;aspect-ratio:390/700;object-fit:cover;object-position:top}
+.sample{display:inline-block;margin-top:4px;font-size:13px;color:var(--muted)}
+
+/* the sample automations screen (HTML, made-up data) */
+.auto{background:#fff}
+.auto .head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.auto .head b{font-family:"Familjen Grotesk",sans-serif;font-size:18px}
+.auto .ws{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.auto table{width:100%;border-collapse:collapse;font-size:14px}
+.auto th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:10px 18px;border-bottom:1px solid var(--line)}
+.auto td{padding:12px 18px;border-bottom:1px solid #eef1f5;vertical-align:top}
+.auto td small{display:block;color:var(--muted);font-size:12px}
+.auto td.n{font-family:"JetBrains Mono",monospace;text-align:right}
+.auto th.n{text-align:right}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.run{background:#e3f4ea;color:#17803d}.pill.wait{background:var(--soft);color:var(--orange-ink)}.pill.test{background:#e7edf6;color:var(--navy)}
+.auto .foot{padding:10px 18px;font-size:12px;color:var(--muted)}
+
+/* more tools */
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tool{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.tool h3{font-size:20px;font-weight:600;display:flex;align-items:center;gap:10px}
+.tool h3 svg{flex:none;width:30px;height:30px;padding:6px;border-radius:9px;background:var(--navy);stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool p{margin:0;color:#33425a;font-size:16px}
+
+/* websites */
+.sites{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.site h3{font-size:20px;font-weight:600;margin:16px 0 6px}
+.site p{margin:0 0 8px;color:#33425a;font-size:16px}
+.site .browser img{aspect-ratio:2/1;object-fit:cover;object-position:top}
+
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.how div{border-top:3px solid var(--orange);padding-top:14px}
+.how h3{font-size:20px;font-weight:600;margin:0 0 6px}
+.how p{margin:0;color:#33425a;font-size:16px}
+
+.start{background:var(--navy);color:#fff;border-radius:20px;padding:44px;display:grid;grid-template-columns:1.2fr .8fr;gap:32px;align-items:center}
+.start h2{color:#fff}
+.start p{margin:0;color:#c9d6ea}
+.start .row{display:flex;flex-direction:column;gap:12px}
+.start .btn.ghost{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+.start .btn.ghost:hover{border-color:#fff;color:#fff}
+.start .small{font-size:15px;color:#c9d6ea}
+.start .small a{color:#fff}
+.start .sig{margin-top:14px;font-size:15px;color:#fff}
+
+footer{background:var(--ink);color:#c9d6ea;margin-top:64px;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-top:28px;padding-bottom:28px}
+footer a{color:#c9d6ea;text-decoration:none;margin-left:18px}
+footer a:hover{color:#fff}
+
+@media (max-width:1000px){
+  .hero h1{font-size:44px}
+  .item,.item.flip{grid-template-columns:minmax(0,1fr);gap:20px}
+  .item.flip>.text{order:0}
+  .tools{grid-template-columns:1fr 1fr}
+  .sites{grid-template-columns:1fr 1fr}
+  .how{grid-template-columns:1fr}
+  .start{grid-template-columns:1fr;padding:32px}
+  .start .row{flex-direction:row;flex-wrap:wrap}
+}
+@media (max-width:620px){
+  body{font-size:16px}
+  header nav a.plain{display:none}
+  .brand span{font-size:18px}
+  .brand svg{width:32px;height:32px}
+  header nav .btn{padding:0 14px}
+  .hero{padding:44px 0 32px}
+  .hero h1{font-size:36px}
+  section.block{padding:48px 0}
+  section.block h2{font-size:30px}
+  .item h3{font-size:24px}
+  .tools,.sites{grid-template-columns:1fr}
+  .shot{padding-right:46px;padding-bottom:24px}
+  .phone{width:112px;border-width:5px;border-radius:18px}
+  .auto th:nth-child(3),.auto td:nth-child(3){display:none}
+  .auto td,.auto th{padding-left:12px;padding-right:12px}
+  .start{padding:26px 20px}
+  .start .row{flex-direction:column}
+  .start .btn{white-space:normal;text-align:center;height:auto;min-height:48px;padding:10px 16px}
+  footer a{margin:0 18px 0 0}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="wrap">
+<a class="brand" href="/">
+<svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13294b"></rect><g transform="translate(8.5 8.5) scale(0.734)"><polyline points="9,47 24,31 37,40 53,17" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></polyline><circle cx="9" cy="47" r="5.2" fill="#13294b" stroke="#ffffff" stroke-width="3.6"></circle><circle cx="24" cy="31" r="5.2" fill="#13294b" stroke="#ffffff" stroke-width="3.6"></circle><circle cx="37" cy="40" r="5.2" fill="#13294b" stroke="#ffffff" stroke-width="3.6"></circle><circle cx="53" cy="17" r="8" fill="#d6400c"></circle></g></svg>
+<span><b style="font-weight:700">Traverse</b> <span style="font-weight:500;font-size:inherit">Platforms</span></span>
+</a>
+<nav aria-label="Main">
+<a class="plain" href="/">The app</a>
+<a class="plain" href="/services/">Services</a>
+<a class="plain" href="/work/" aria-current="page">Work</a>
+<a class="btn primary" href="#start">Start a project</a>
+</nav>
+</div>
+</header>
+
+<main>
+<section class="hero">
+<div class="wrap">
+<p class="kicker">Our work</p>
+<h1>Business apps and websites we have built</h1>
+<p class="lead">Traverse Platforms builds software for small and field-service businesses: sales and hiring desks, online contracts and payments, marketing tools, email automations, a field sales app and websites. Each one below was built for a working business.</p>
+<p class="fine">Every screen on this page shows made-up sample data. Clients are described by the kind of business they are, not by name.</p>
+<ul class="jump" aria-label="On this page">
+<li><a href="#hiring">Hiring desk</a></li>
+<li><a href="#sponsor">Sponsor desk and contracts</a></li>
+<li><a href="#calendar">Marketing calendar</a></li>
+<li><a href="#emails">Email automations</a></li>
+<li><a href="#field">Field sales app</a></li>
+<li><a href="#numbers">Numbers and reports</a></li>
+<li><a href="#more">More tools</a></li>
+<li><a href="#sites">Websites</a></li>
+</ul>
+</div>
+</section>
+
+<section class="block" id="apps">
+<div class="wrap">
+<p class="kicker">Business apps</p>
+<h2>Apps built around how a team works</h2>
+<p class="sub">Each app works on a phone and at a desk, signs people in by role, and keeps a record of who did what.</p>
+<div class="work">
+
+<div class="item" id="hiring">
+<div class="text">
+<span class="for">Built for a field sales company</span>
+<h3>Hiring desk</h3>
+<p>Applicant tracking for a team that hires every week. New applicants land in one call list, callers log each call with one tap, and interviews are booked into rounds on a shared calendar.</p>
+<ul>
+<li>Call hub with follow-ups for no answer and left messages</li>
+<li>Interview rounds with seats, a self-booking link and confirmation email templates</li>
+<li>Résumés, ratings, notes and a dashboard of the day's numbers</li>
+<li>Several offices, each with its own jobs, sources and templates</li>
+</ul>
+<span class="sample">Sample data</span>
+</div>
+<div class="shot">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Hiring desk</span></div><img src="img/hiring-desk-desktop.webp" width="1440" height="816" alt="The hiring desk's call hub: the call list by stage, the next applicant to call and one-tap call outcomes, with made-up applicants" loading="lazy"></div>
+<div class="phone"><img src="img/hiring-desk-phone.webp" width="585" height="1050" alt="The hiring desk on a phone, with made-up applicants" loading="lazy"></div>
+</div>
+</div>
+
+<div class="item flip" id="sponsor">
+<div class="text">
+<span class="for">Built for a pickleball club</span>
+<h3>Sponsor desk, online contracts and payments</h3>
+<p>A sales desk for sponsorships and event space: leads by stage, calls, emails, texts, tours and follow-ups, on phone and desktop.</p>
+<ul>
+<li>Proposals that turn into online contracts</li>
+<li>The sponsor signs by typing their name or drawing a signature</li>
+<li>A signed PDF on file for every contract</li>
+<li>Payments on a schedule, including automatic bank (ACH) payments</li>
+</ul>
+<span class="sample">Sample data</span>
+</div>
+<div class="shot">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Sponsor desk</span></div><img src="img/sponsor-desk-desktop.webp" width="1200" height="600" alt="The sponsor desk's leads by stage, with made-up companies" loading="lazy"></div>
+<div class="phone"><img src="img/sponsor-desk-phone.webp" width="390" height="700" alt="The sponsor desk on a phone, with made-up companies" loading="lazy"></div>
+</div>
+</div>
+
+<div class="item" id="calendar">
+<div class="text">
+<span class="for">Built for small businesses that post every week</span>
+<h3>Marketing calendar</h3>
+<p>Social posts and email newsletters on one calendar. Someone drafts, the owner approves with one tap or asks for changes, and approved posts go to Facebook and Instagram on their day.</p>
+<ul>
+<li>Posts, photo sets and newsletters with a preview of each</li>
+<li>Posting days, skipped days and a rule list per business</li>
+<li>Nothing goes out without an approval</li>
+</ul>
+<span class="sample">Sample data</span>
+</div>
+<div class="shot">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Marketing Calendar</span></div><img src="img/calendar-desktop.webp" width="1440" height="816" alt="The marketing calendar for a made-up lawn company: a newsletter waiting for approval and a post with changes requested" loading="lazy"></div>
+<div class="phone"><img src="img/calendar-phone.webp" width="585" height="1050" alt="The marketing calendar on a phone" loading="lazy"></div>
+</div>
+</div>
+
+<div class="item flip" id="emails">
+<div class="text">
+<span class="for">Built for member and customer businesses</span>
+<h3>Email automations</h3>
+<p>Emails that start from what happens in a business's own system: a welcome for someone new, a birthday offer, a win-back for people who haven't been back, a review request after a visit.</p>
+<ul>
+<li>Each automation runs in a test mode first, then goes live once approved</li>
+<li>Sent, opened and clicked for every email</li>
+<li>Bulk sends with unsubscribes and bounces handled</li>
+</ul>
+<span class="sample">Sample screen, made-up business and numbers</span>
+</div>
+<div class="shot solo">
+<div class="browser auto">
+<div class="bar"><i></i><i></i><i></i><span>Dispatch</span></div>
+<div class="head"><b>Automations</b><span class="ws">Sample Fitness Club</span></div>
+<table>
+<thead><tr><th>Name</th><th>Status</th><th class="n">Sent</th><th class="n">Opened</th><th class="n">Clicked</th></tr></thead>
+<tbody>
+<tr><td>Welcome email<small>Someone new signs up</small></td><td><span class="pill run">Running</span></td><td class="n">64</td><td class="n">41</td><td class="n">18</td></tr>
+<tr><td>Birthday offer<small>Birth month, 9 am</small></td><td><span class="pill run">Running</span></td><td class="n">37</td><td class="n">26</td><td class="n">12</td></tr>
+<tr><td>We miss you<small>No visit in 45 days</small></td><td><span class="pill test">Test mode</span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+<tr><td>Review request<small>A day after a visit</small></td><td><span class="pill wait">Waiting for approval</span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+</tbody>
+</table>
+<div class="foot">Sample data · last 30 days</div>
+</div>
+</div>
+</div>
+
+<div class="item" id="field">
+<div class="text">
+<span class="for">Our own product</span>
+<h3>The Traverse field sales app</h3>
+<p>A territory sales platform for field-service companies: properties on a map with the facts that matter for the trade, quotes, jobs, a pipeline and the office, on the phone and at the desk.</p>
+<ul>
+<li>Set up by trade: roofing, lawn and landscape, solar, pest control and security</li>
+<li>Works with no signal and catches up when the phone is back online</li>
+<li>Your company's name and colours on the app</li>
+</ul>
+<a class="link" href="/">See the app</a> · <a class="link" href="/editions/">The trades</a><br>
+<span class="sample">Sample data</span>
+</div>
+<div class="shot">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Traverse</span></div><img src="/shots/desk-workspace.webp" width="1440" height="900" alt="The Traverse office screen with a property list, a map and a property card" loading="lazy"></div>
+<div class="phone"><img src="/shots/lawn-lot-phone.webp" width="390" height="700" alt="A Traverse phone screen" loading="lazy"></div>
+</div>
+</div>
+
+<div class="item flip" id="numbers">
+<div class="text">
+<span class="for">Part of the field app; also built on its own</span>
+<h3>Numbers and the end-of-day email</h3>
+<p>One page for leads by source, quotes sent, close rate, jobs booked and money in, by week or month and by person. An evening email sends the day's results to the owners.</p>
+<span class="sample">Sample data</span>
+</div>
+<div class="shot solo">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Stats</span></div><div class="crop"><img src="/shots/stats-desktop.webp" width="1280" height="1600" alt="A stats page: new leads, estimates sent, close rate, jobs booked and money in, with leads by source" loading="lazy"></div></div>
+</div>
+</div>
+
+</div>
+</div>
+</section>
+
+<section class="block" id="more">
+<div class="wrap">
+<p class="kicker">More tools</p>
+<h2>Smaller tools we have built</h2>
+<p class="sub">Each of these runs inside one of the apps above or on its own.</p>
+<div class="tools">
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5 0s2 2 3.5 0"/></svg>Quotes signed online</h3>
+<p>A quote the customer opens on their phone, accepts and signs, with an optional link to pay.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>Review replies</h3>
+<p>Drafted replies to new Google reviews. A person reads and approves each one before it posts.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Design studio</h3>
+<p>Social posts, stories and flyers laid out in a business's own colours, logo and photos, in the size each platform needs.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>QR codes and digital business cards</h3>
+<p>QR codes that can be pointed somewhere new after they are printed, with scan counts, and business cards on the phone with a Save contact button.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Website visitor stats</h3>
+<p>Visitor numbers for a website without cookies or a cookie banner: pages, where visitors came from, and the actions that matter, like a booked call or a quote request.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Staff home screen</h3>
+<p>One home screen for a company's staff, with a tile for each app they use and what is waiting in each.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Built-in assistant</h3>
+<p>A chat assistant inside each app that answers staff questions and makes small changes. Approving, paying and sending stay a person's tap.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/></svg>Prospect desk</h3>
+<p>A list of target companies with email outreach, replies, bounces and unsubscribes kept in one place, and a person's go before anything is queued.</p>
+</article>
+
+<article class="tool">
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Online checkout</h3>
+<p>Plan sign-up with card payment, a free trial and a welcome page, connected to the app it pays for.</p>
+</article>
+
+</div>
+</div>
+</section>
+
+<section class="block" id="sites">
+<div class="wrap">
+<p class="kicker">Websites</p>
+<h2>Websites we have built</h2>
+<p class="sub">Built for phones first, fast to load, with the forms going straight to the office. <a href="/services/">Website prices</a></p>
+<div class="sites">
+
+<div class="site">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>traverseplatforms.com</span></div><img src="img/traverseplatforms-desktop.webp" width="1200" height="600" alt="The traverseplatforms.com homepage" loading="lazy"></div>
+<h3>traverseplatforms.com</h3>
+<p>Our own site: the app, the trades it is set up for, pricing, demo booking and checkout.</p>
+<a class="link" href="/">Visit the site</a>
+</div>
+
+<div class="site">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>Lawn care company</span></div><img src="img/lawn-site-desktop.webp" width="1200" height="600" alt="A lawn care company's homepage" loading="lazy"></div>
+<h3>A lawn care company</h3>
+<p>Services, the area it covers, and a quote form that goes straight to the office, with online quotes and signing behind it.</p>
+<span class="sample">Name and logo blurred</span>
+</div>
+
+<div class="site">
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>surgeftw.com</span></div><img src="img/surge-desktop.webp" width="1200" height="600" alt="The surgeftw.com homepage" loading="lazy"></div>
+<h3>surgeftw.com</h3>
+<p>Built the website: careers, the team, the blog and contact, on phone and desktop.</p>
+<a class="link" href="https://surgeftw.com/" rel="noopener">Visit the site</a>
+</div>
+
+</div>
+</div>
+</section>
+
+<section class="block" id="how">
+<div class="wrap">
+<p class="kicker">How we work</p>
+<h2>From a call to a working app</h2>
+<div class="how" style="margin-top:28px">
+<div><h3>1. A call</h3><p>You tell us how your team works today and what keeps slipping.</p></div>
+<div><h3>2. A fixed price</h3><p>You get a written scope and a price before any work starts.</p></div>
+<div><h3>3. Built and handed over</h3><p>We build it, test it on your phones and computers, set your team up, and keep it running.</p></div>
+</div>
+</div>
+</section>
+
+<section class="block" id="start" style="border-top:0;padding-top:24px">
+<div class="wrap">
+<div class="start">
+<div>
+<p class="kicker" style="color:#ffb08f">Start a project</p>
+<h2>Need something like this built?</h2>
+<p>Send a few lines about your business and what you want built, or book a 30-minute call. We reply with a price and a date.</p>
+<p class="sig">Matthew Sharpe · Traverse Platforms</p>
+</div>
+<div class="row">
+<a class="btn primary" href="mailto:m.sharpe@traverseplatforms.com?subject=Project%20inquiry">Email m.sharpe@traverseplatforms.com</a>
+<a class="btn ghost" href="/demo/">Book a 30-minute call</a>
+<span class="small">Or call <a href="tel:+13035969515">(303) 596-9515</a></span>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<span>© 2026 Traverse Platforms</span>
+<span><a href="/">Home</a><a href="/services/">Services</a><a href="/privacy/">Privacy</a><a href="/terms-of-use/">Terms of use</a></span>
+</div>
+</footer>
+</body>
+</html>

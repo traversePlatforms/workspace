@@ -3,7 +3,7 @@
    two invented sellers, and activity made through the desk's own API (touches, stages, follow-ups, tours, notes). Nothing from
    desk-data-local or the live desk is copied; the real seed is only READ, to fail the run if any of its names shows on screen.
      node matthew/peak-pickleball-sponsorship/tests/portfolio-shots.mjs [outDir]
-   writes peak-desk-desktop.webp (1200x600, Leads board) and peak-desk-phone.webp (390x700, Leads list) to outDir
+   writes sponsor-desk-desktop.webp (1200x600, Leads board) and sponsor-desk-phone.webp (390x700, Leads list) to outDir
    (default: traverse/marketing-site/services-page/src/img). The folder is deleted at the end. */
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync } from 'node:fs';
@@ -138,14 +138,22 @@ const signIn = async (w, h, mobile) => {
   /* the "What's new" note: Got it (kept on this device); the chat button hidden so it does not cover a card */
   await js("(document.querySelector('[data-act=\\\"note-seen\\\"]')||{click(){}}).click()"); await sleep(300);
   await js("(()=>{const s=document.createElement('style');s.textContent='.jvfab{display:none!important}';document.head.appendChild(s);return 1})()");
+  await scrub();
 };
+/* 17 Dec 2026 (Matthew: clients by TYPE only on the site): the desk's own title and list names say the club's name; on these pictures they read as a
+   made-up club, and the run stops if the club's name is still on screen */
+const scrub = () => js(`(()=>{const P=[['Peak Sponsor Desk','Sponsor Desk'],['Peak Pickleball','Sample Club'],['Peak sponsors','Current sponsors'],['For Peak','For the club'],['Peak','Club']];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){let t=n.nodeValue;for(const[a,b]of P)t=t.split(a).join(b);if(t!==n.nodeValue)n.nodeValue=t}
+document.querySelectorAll('header img, .brand img, .logo, [class*=logo]').forEach(e=>e.style.visibility='hidden');const st=document.createElement('style');st.textContent='[id^=jv],[class^=jv],[class*=" jv"]{display:none!important}';document.head.appendChild(st);return 1})()`);
+const checkClub = async (label) => { const t = await js('document.body.innerText'); const m = /peak|pickleball|surge|sixfold|j\.a\.r\.v\.i\.s/i.exec(t || ''); if (m) { console.error(label + ': "' + m[0] + '" still on screen'); process.exit(1); } console.log('  ok  ' + label + ': no client name on screen'); };
 await send('Network.enable');
 /* desktop: the Leads board */
 await signIn(1200, 600, false);
-await js("(document.querySelector('.controls [data-view=\"board\"]')||{click(){}}).click()"); await until("document.querySelectorAll('.bhead').length>0"); await sleep(3500);   /* toasts gone */
-await checkNames('desktop board'); await shot('peak-desk-desktop.webp');
+await js("(document.querySelector('.controls [data-view=\"board\"]')||{click(){}}).click()"); await until("document.querySelectorAll('.bhead').length>0"); await sleep(1500);
+/* 17 Dec 2026: the Leads page now opens on stage tiles; open one so companies show */
+await js(`(()=>{const b=[...document.querySelectorAll('button,[role=button],a')].filter(e=>/Emailed/.test(e.textContent)&&e.getClientRects().length&&e.textContent.length<40)[0];if(b)b.click();return !!b})()`); await sleep(3000);   /* toasts gone */
+await scrub(); await checkNames('desktop board'); await checkClub('desktop board'); await shot('sponsor-desk-desktop.webp');
 /* phone: the Leads list */
 await signIn(390, 700, true);
 await js("(document.querySelector('.controls [data-view=\"list\"]')||{click(){}}).click()"); await until("!!document.querySelector('.list .row')"); await sleep(3500);
-await checkNames('phone list'); await shot('peak-desk-phone.webp');
+await scrub(); await checkNames('phone list'); await checkClub('phone list'); await shot('sponsor-desk-phone.webp');
 ws.close(); process.exit(0);

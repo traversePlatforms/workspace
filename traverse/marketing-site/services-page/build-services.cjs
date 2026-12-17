@@ -18,14 +18,19 @@ let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
 const fonts = fs.readFileSync(path.join(SRC, 'fonts.css'), 'utf8').trim();
 if (!html.includes('/*FONTS*/')) throw new Error('src/index.html lost the /*FONTS*/ marker');
 html = html.replace('/*FONTS*/', () => fonts);
+/* 17 Dec 2026: our own cookie-free visit counting, as on every other public page (build-site.cjs); the page had been missing it */
+const SV_TAG = '<script src="/sv/v.js" defer></script>';
+if (html.split('</head>').length !== 2) throw new Error('expected one </head>');
+html = html.replace('</head>', SV_TAG + '</head>');
 
 // guards: indexable (public since 6 Dec 2026), no personal data (Surge OK'd by Matthew 30 Nov: site only; Peak's sponsor desk OK'd 30 Nov, sample data only)
 if (/<meta name="robots"[^>]*noindex/i.test(html)) throw new Error('the page still has a noindex meta: it is public since 6 Dec 2026');
 const visible = html.replace(/<!--[\s\S]*?-->/g, '');
-for (const w of [/\b(cammie|tyler|brandon|jen)\b/i, /fonts\.(googleapis|gstatic)/])
+for (const w of [/\b(cammie|tyler|brandon|jen|scott|cai)\b/i, /\b(peak|sixfold|365\s?aeration)\b/i, /j\.?a\.?r\.?v\.?i\.?s|\bwaypost\b/i, /fonts\.(googleapis|gstatic)/])   /* clients by TYPE only (17 Dec 2026); surgeftw.com is the one named site */
   if (w.test(visible)) throw new Error('the page shows a word it must not: ' + w);
 for (const m of visible.matchAll(/src="([^"]+)"/g)) {
   const s = m[1];
+  if (s === '/sv/v.js') continue;
   if (s.startsWith('/shots/')) { if (!fs.existsSync(path.join(HERE, '..', 'site-src', s.slice(1)))) throw new Error('missing ' + s); }
   else if (!fs.existsSync(path.join(SRC, s))) throw new Error('missing ' + s);
 }

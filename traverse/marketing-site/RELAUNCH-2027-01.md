@@ -4,6 +4,16 @@ Matthew, 12 Dec 2026: "put the traverse site back up in january. We will make so
 
 The site has been paused since 10 Dec (503 "We'll be back soon" on the home page, services, editions, demo and start; legal pages, Find my app and every app stay up). It comes back only on Matthew's word, on a day he picks, after he approves the changes below. Traverse posts start 1 Jan 2027, so the relaunch should land on or before the first post that links to the site.
 
+## 17 Dec 2026: SITE REOPENED, with a portfolio page (Matthew: "open up traverse platforms. Add any more portfolio stuff that we have built out")
+
+Reopened early on his word (the January plan below is superseded for the reopening; the open items stay open). Done the same day:
+- [x] **/work/** (new, linked as "Work" in the homepage and editions nav and "Our work" in the footer, and from /services/): hiring desk, sponsor desk with online contracts and payments, marketing calendar, email automations (HTML sample screen), the field app, numbers and the end-of-day email; cards for quotes signed online, review replies, design studio, QR codes and digital business cards, website visitor stats, staff home screen, built-in assistant, prospect desk, online checkout; websites (traverseplatforms.com, a lawn care company with name and logo blurred, surgeftw.com). Source traverse/marketing-site/work-page/ (build-work.cjs, shots.mjs, make-og.cjs, blur-lawn.cjs).
+- [x] Clients by TYPE only (Matthew 17 Dec): /services/ no longer names the club or the lawn company; build guards refuse client, staff and internal names on both pages.
+- [x] Screenshots: throwaway app copies on made-up data only; each picture is checked for client/staff/internal words before it is saved.
+- [x] Cookie-free site stats on /work/ and (newly) /services/; /work/ in sitemap.xml and the root .htaccess indexable list; title, description, share image.
+- [x] The SITE PAUSED block removed from the root .htaccess; every public page answers 200; apps keep noindex; demo booking slots answer.
+- Still open: the assistant's public name (described generically on the site, no name); everything marked (M) below.
+
 Status key: [ ] open · [~] in progress · [x] done · (M) = Matthew's call
 
 ---
@@ -28,7 +38,7 @@ Built since the site went up. **Matthew 12 Dec: all of these go on the site** ("
 ## 2. Site structure
 
 - [ ] (M) One site with two halves (the field app + services), or the services as the front door with the app as one product among them?
-- [ ] Navigation that reaches every product and service in one tap.
+- [~] Navigation that reaches every product and service in one tap (Work and Services in the homepage nav, 17 Dec).
 - [ ] Home page headline and first screen rewritten for the chosen structure.
 - [ ] A page per product or service that's going public (what it does, who it's for, starting price or "ask", one real screenshot).
 - [ ] Pricing: field app pricing (7-day trial, Stripe live) and services starting prices on one consistent pricing page, or kept on each page (M).
@@ -36,10 +46,10 @@ Built since the site went up. **Matthew 12 Dec: all of these go on the site** ("
 
 ## 3. Proof and examples
 
-- [ ] Recent work: traverseplatforms.com, Sixfold 365 / 365aeration.com, the Traverse app, surgeftw.com (Brandon OK'd site only, no clients), Peak sponsor desk (sample data only, never Peak's real data).
+- [x] Recent work: on /work/ since 17 Dec (clients by type only; surgeftw.com the one named site).
 - [ ] Proof wording rule: "a client has had success"; never lawn-trade proof (proof-wording note).
 - [ ] No client logos or names without their written OK.
-- [ ] Screenshots: real app screens with made-up data only.
+- [x] Screenshots: real app screens with made-up data only (work-page/shots.mjs).
 
 ## 4. Rules the copy has to follow
 
@@ -53,10 +63,10 @@ Built since the site went up. **Matthew 12 Dec: all of these go on the site** ("
 - [ ] Copy and design changes built in traverse/marketing-site and reviewed by Matthew on a private preview first.
 - [ ] Legal pages current with the new services (privacy: QuickBooks/Intuit and Google already in; add anything new the services collect).
 - [ ] Demo booking (/demo/) and Start (/start/) still work end to end.
-- [ ] Site stats on every new page (cookie-free, already on the site).
+- [x] Site stats on every new page (cookie-free; /work/ and /services/ since 17 Dec).
 - [ ] sitemap.xml and page titles/descriptions for the new pages; Search Console re-check after launch.
 - [ ] Open graph images for the new pages.
-- [ ] The deploy keeps the "SITE PAUSED" block until launch day, then removes it in one step (open-site.sh); check every page answers 200 after.
+- [x] The "SITE PAUSED" block removed 17 Dec (by hand, not open-site.sh, which is the October launch script); every page checked 200.
 - [ ] Old /services-8ff344/ private URL still redirects to /services/.
 
 ## 6. Launch day
