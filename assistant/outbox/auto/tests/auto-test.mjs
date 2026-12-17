@@ -646,6 +646,37 @@ try {
       ok(!refused.length && files() === fz, 'level full: the Peak settings, the switches, approving and the daily run stay refused' + (refused.length ? ' NOT: ' + refused.join(', ') : ''));
       ok((await call('remove', { w: 'peak', a: cr.j.id }, {}, fc)).j.ok, 'and it can take its own draft away again');
       ok(!fs.readFileSync(path.join(DATA, 'users.json'), 'utf8').includes('Nneka Test'), 'no user record for a full handoff either'); }
+    /* 17 Dec 2026 (Cammie asked J.A.R.V.I.S. for the slogan logo at the bottom of every email; Matthew: "yes go ahead and swap it in. Allow
+       her the abulity to change the brand kit please"): Cammie (full) edits the brand kit and adds logo files; nobody else below owner does;
+       the tagline image goes under every email; the dark tagline band comes out of each email as a new version. */
+    { const cc = (await hand(tok({ level: 'full', role: undefined, name: 'Cammie' }))).cookie, nc = (await hand(tok({ level: 'full', role: undefined, name: 'Nneka Test' }))).cookie;
+      const cs = (await call('state', null, { w: 'peak' }, cc)).j, ns = (await call('state', null, { w: 'peak' }, nc)).j;
+      ok(cs.me.can.brand === true && cs.me.can.settings === false && cs.me.can.sendswitch === false && ns.me.can.brand === false && (await call('state', null, { w: 'peak' })).j.me.can.brand === true, 'brand kit: Cammie and Matthew may change it; Nneka Test (also full) may not; Cammie still has no Settings or send switch');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+      const up = async (ck, body, name) => { const r = await fetch(BASE + 'api.php?' + new URLSearchParams({ action: 'brandasset', w: 'peak', name }), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-OB': '1', Cookie: ck }, body }); return { status: r.status, j: await r.json().catch(() => ({})) }; };
+      const wsF = path.join(DATA, 'ws', 'peak', 'workspace.json'), auF = path.join(DATA, 'ws', 'peak', 'automations.json'), keepWs = fs.readFileSync(wsF, 'utf8'), keepAu = fs.readFileSync(auF, 'utf8');   /* put back at the end: later checks use Peak as it was */
+      const assetsDir = path.join(DATA, 'ws', 'peak', 'assets'), before = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).length : 0;
+      ok((await up(nc, png, 'x.png')).status === 403 && (await up(hc, png, 'x.png')).status === 403 && (await up('', png, 'x.png')).status === 401, 'adding a logo file: Nneka Test and Tyler (view) 403, signed out 401');
+      ok((await up(cc, Buffer.from('<?php echo 1;'), 'evil.php')).status === 415 && (fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).length : 0) === before, 'not a picture: 415, nothing kept');
+      let u = await up(cc, png, 'Peak Slogan Black.png'); const u2 = await up(cc, png, 'Peak Slogan Black.png');
+      ok(u.j.ok && u.j.file === 'peak-slogan-black.png' && u2.j.file === 'peak-slogan-black-2.png' && fs.existsSync(path.join(assetsDir, 'peak-slogan-black.png')), 'Cammie adds the logo file: a clean name, never over another (' + u.j.file + ', ' + u2.j.file + ')');
+      ok((await call('brandkit', { w: 'peak', brand: { taglineImg: 'nope.png' } }, {}, cc)).status === 400 && (await call('brandkit', { w: 'peak', brand: { taglineImg: 'peak-slogan-black.png' } }, {}, nc)).status === 403, 'brand kit: a file that is not there 400; Nneka Test 403');
+      const fz = files(); ok((await call('settings', { w: 'peak', settings: { brand: { taglineImg: 'peak-slogan-black.png' } } }, {}, cc)).status === 403 && files() === fz, 'Cammie still cannot use the owner\'s Settings save');
+      const bk = await call('brandkit', { w: 'peak', brand: { taglineImg: 'peak-slogan-black.png', tagline: 'Learn. Play. CONNECT. Belong.' } }, {}, cc), W1 = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8'));
+      ok(bk.j.ok && W1.brand.taglineImg === 'peak-slogan-black.png' && W1.brand.tagline === 'Learn. Play. CONNECT. Belong.' && fs.readFileSync(path.join(DATA, 'ws', 'peak', 'log.jsonl'), 'utf8').includes('"by":"Cammie","what":"brand kit saved'), 'Cammie saves the brand kit (logged under her name)');
+      ok((await call('brandkit', { w: 'peak', brand: { colors: { button: '#FFFFFF', buttonText: '#FFFFFF' } } }, {}, cc)).status === 400, 'the contrast check still holds for her');
+      const cmpr = (await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 })).j;
+      ok(cmpr.ok && /<img src="[^"]*a\.php\?w=peak&amp;f=peak-slogan-black\.png" alt="Learn\. Play\. CONNECT\. Belong\." width="260"/.test(cmpr.new.html) && !/font:600 13px[^>]*>Learn\. Play/.test(cmpr.new.html), 'the email: the tagline image under it, centred, the words as its alt; no tagline text line');
+      /* the band in an email's own HTML: tagline-image takes it out as a new version (an Approved automation back to waiting) */
+      const af = path.join(DATA, 'ws', 'peak', 'automations.json'), AJ = JSON.parse(fs.readFileSync(af, 'utf8')), ba = AJ.automations.find(a => a.id === 'birthday'), st0 = ba.steps[0], cur = st0.versions[st0.versions.length - 1];
+      const band = '<tr><td style="background:#231F20;padding:22px 20px;border-radius:0 0 12px 12px;font:800 16px/1.4 Inter;color:#FFFFFF">Learn. Play. CONNECT. <span style="color:#23C5E2">Belong.</span></td></tr>\n';
+      st0.versions.push({ ...cur, v: cur.v + 1, design: 'full', blocks: [{ t: 'html', html: '<table><tr><td>Happy birthday</td></tr>' + band + '</table>' }] }); ba.state = 'Approved'; fs.writeFileSync(af, JSON.stringify(AJ));
+      const dry = spawnSync('php', [path.join(AUTO, 'cli.php'), 'tagline-image', 'peak', 'peak-slogan-black.png', '--dry']);
+      ok(dry.status === 0 && /DRY: .* band taken out of 1 emails/.test(dry.stdout) && fs.readFileSync(af, 'utf8') === JSON.stringify(AJ), '--dry: counts, changes nothing');
+      const run = spawnSync('php', [path.join(AUTO, 'cli.php'), 'tagline-image', 'peak', 'peak-slogan-black.png', '--by', 'Matthew Sharpe']), A2 = JSON.parse(fs.readFileSync(af, 'utf8')).automations.find(a => a.id === 'birthday'), n2 = A2.steps[0].versions.slice(-1)[0];
+      ok(run.status === 0 && n2.v === cur.v + 2 && !/CONNECT/.test(n2.blocks[0].html) && /Happy birthday/.test(n2.blocks[0].html) && A2.steps[0].versions.length === st0.versions.length + 1 && A2.state === 'Awaiting approval' && /tagline band taken out/.test(A2.hist.slice(-1)[0].what), 'tagline-image: the band out as a new version (the one before kept), Approved back to waiting');
+      ok(/band taken out of 0 emails/.test(spawnSync('php', [path.join(AUTO, 'cli.php'), 'tagline-image', 'peak', 'peak-slogan-black.png']).stdout), 'a second run finds nothing to change');
+      fs.writeFileSync(wsF, keepWs); fs.writeFileSync(auF, keepAu); for (const f of ['peak-slogan-black.png', 'peak-slogan-black-2.png']) fs.rmSync(path.join(assetsDir, f), { force: true }); }
     /* 10 Dec 2026 (peak-email-approve; Matthew: "In the approval sectin for the patch retention show the name of the email. And when it gets
        clicked have a side by side comparison with the old version against the new version. allow Cammie to approve or decline and then allow
        her to make notes and changes to the email"; and: everything for Cammie or Tyler stays hidden until he reviews it). The comparison is

@@ -204,7 +204,7 @@ function oaFullDoc(array $W, array $v, array $vals, array $fb, string $assetBase
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">'
         . (($v['logo'] ?? true) !== false ? '<tr><td style="padding:28px 32px 4px">' . $logo . '</td></tr>' : '')
         . $html . '<tr><td style="height:16px;line-height:16px;font-size:1px">&nbsp;</td></tr></table>'
-        . (trim((string) $B['tagline']) !== '' ? '<p style="margin:16px 0 0;font:600 13px ' . $fontB . ';color:' . $E($C['heading']) . '">' . $E((string) $B['tagline']) . '</p>' : '')
+        . oaTaglineFoot($W, $assetBase, $fontB)
         . '<div style="max-width:600px;margin:14px auto 0;font:12px/1.5 Arial, Helvetica, sans-serif;color:#6b7280">' . $foot . '</div>'
         . '</td></tr></table></body></html>';
     return [$doc, $txt];

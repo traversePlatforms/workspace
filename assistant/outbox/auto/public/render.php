@@ -94,7 +94,7 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . oaH($C['bg']) . '"><tr><td align="center" style="padding:24px 12px">'
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px"><tr><td style="padding:32px 32px 28px">'
         . $logo . $html . '</td></tr></table>'
-        . (trim((string) $B['tagline']) !== '' ? '<p style="margin:16px 0 0;font:600 13px ' . $fontB . ';color:' . oaH($C['heading']) . '">' . oaH((string) $B['tagline']) . '</p>' : '')
+        . oaTaglineFoot($W, $assetBase, $fontB)
         . '<div style="max-width:600px;margin:14px auto 0;font:12px/1.5 Arial, Helvetica, sans-serif;color:#6b7280">' . $foot . '</div>'
         . '</td></tr></table></body></html>';
     $text = implode("\n\n", $text) . "\n\n--\n" . $name . ($addr !== '' ? "\n" . $addr : '') . ((string) $W['phone'] !== '' ? "\n" . $W['phone'] : '') . "\nUnsubscribe: " . $unsub . "\n";

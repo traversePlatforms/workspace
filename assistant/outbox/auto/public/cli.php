@@ -52,6 +52,15 @@ if ($cmd === 'design') {
     if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(3); }
     echo "version {$r['v']} (full design, {$r['bytes']} bytes of HTML), state {$r['state']}, subject: {$r['subject']}\n"; exit(0);
 }
+/* 17 Dec 2026: php cli.php tagline-image <ws> <asset file> [--dry] [--by "Name"]: the brand kit's tagline image set, and the dark tagline
+   band taken out of every email's own HTML as a new version (lib.php oaDropTaglineBand). Nothing sends. */
+if ($cmd === 'tagline-image') {
+    $ws = (string) ($a[2] ?? ''); $f = (string) ($a[3] ?? ''); $dry = in_array('--dry', $a, true); $i = array_search('--by', $a, true); $by = $i === false ? 'Matthew Sharpe' : (string) ($a[$i + 1] ?? 'Matthew Sharpe');
+    $W = oaWs($ws); if (!$W || $f === '' || !is_file(oaData() . '/ws/' . $ws . '/assets/' . basename($f))) { fwrite(STDERR, "usage: tagline-image <ws> <file in ws/<ws>/assets> [--dry] [--by Name]\n"); exit(2); }
+    $r = oaDropTaglineBand($ws, $by, $dry); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(1); }
+    if (!$dry) { $W['brand']['taglineImg'] = basename($f); if (!oaWsSave($W)) { fwrite(STDERR, "could not save the workspace\n"); exit(1); } oaLog($ws, ['by' => $by, 'what' => 'brand kit tagline image: ' . basename($f)]); }
+    echo ($dry ? 'DRY: ' : '') . 'tagline image ' . basename($f) . '; band taken out of ' . count($r['emails']) . " emails\n" . implode("\n", $r['emails']) . "\n"; exit(0);
+}
 if ($cmd === 'brand') {
     $ws = (string) ($a[2] ?? ''); $sub = (string) ($a[3] ?? 'status');
     if (!isset(OA_BRAND_WS[$ws]) || !oaWs($ws)) { fwrite(STDERR, "usage: brand <" . implode('|', array_keys(OA_BRAND_WS)) . "> status|run|notified\n"); exit(2); }

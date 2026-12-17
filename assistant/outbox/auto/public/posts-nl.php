@@ -175,7 +175,7 @@ function oaPnlMessage(array $W, array $is, array $person): array {
             . '<body style="margin:0;padding:0;background:' . oaH($C['bg']) . '">' . $preH
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . oaH($C['bg']) . '"><tr><td align="center" style="padding:24px 12px 0">'
             . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px"><tr><td style="padding:32px 32px 28px">' . $logo . $in . '</td></tr></table>'
-            . (trim((string) $B['tagline']) !== '' ? '<p style="margin:16px 0 0;font:600 13px Arial, Helvetica, sans-serif;color:' . oaH($C['heading']) . '">' . oaH((string) $B['tagline']) . '</p>' : '')
+            . oaTaglineFoot($W, oaBase() . '/a.php?w=' . rawurlencode((string) $W['id']) . '&f=', 'Arial, Helvetica, sans-serif')
             . '</td></tr></table>' . $footH . '</body></html>';
         $text = ($fromA !== '' ? 'Add ' . $fromA . " to your contacts so you never miss an issue.\n\n" : '') . $tx . "\n\n" . $footT;
     }

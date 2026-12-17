@@ -142,6 +142,7 @@ function oaCan(?array $u, array $W, string $what): bool {
         'pause' => in_array($r, ['owner', 'editor', 'approver'], true),
         'approve' => $r === 'approver' || ($r === 'owner' && !empty($W['ownerMayApprove'])) || ($r === 'editor' && oaReviewTeamMember($u, (string) $W['id']) && oaReviewTeamOn((string) $W['id'])),
         'settings' => $r === 'owner',
+        'brand' => $r === 'owner' || ($r === 'editor' && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_BRAND_KIT_PEOPLE[(string) $W['id']] ?? [], true)),   /* 17 Dec 2026 */
         'sendswitch' => !empty($u['super']),   /* only Matthew: never a client user, whatever their role */
         default => false,
     };
@@ -165,6 +166,9 @@ function oaCan(?array $u, array $W, string $what): bool {
    Off: the team sees Approvals as before and cannot approve. On: the people named here (exact name, on that workspace only, as editor)
    get the comparison view and approve as well as edit. Matthew always has the comparison. Approving never turns sending on. */
 const OA_REVIEW_TEAM = ['peak' => ['Cammie']];
+/* the brand kit for named editors (17 Dec 2026, Matthew: "Allow her the abulity to change the brand kit please", Cammie): logo, tagline image,
+   colours, fonts, sign-off and tagline, and adding a logo file (api.php brandkit, brandasset). Never the rest of Settings, sending or approvals. */
+const OA_BRAND_KIT_PEOPLE = ['peak' => ['Cammie']];
 function oaReviewTeamConf(string $ws): array { $j = oaJ('ws/' . $ws . '/review-team.json', []); return is_array($j) ? $j : []; }
 function oaReviewTeamOn(string $ws): bool { return isset(OA_REVIEW_TEAM[$ws]) && (oaReviewTeamConf($ws)['on'] ?? false) === true; }
 function oaReviewTeamMember(?array $u, string $ws): bool { return $u !== null && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_REVIEW_TEAM[$ws] ?? [], true) && in_array($u['roles'][$ws] ?? null, ['editor', 'approver'], true); }
@@ -205,7 +209,7 @@ function oaWs(string $id): ?array {
     return oaWsDefaults($w + ['id' => $id]);
 }
 function oaWsDefaults(array $w): array {
-    $w['brand'] = (array) ($w['brand'] ?? []) + ['logo' => '', 'logoAlt' => (string) ($w['name'] ?? ''), 'signoff' => '', 'tagline' => '', 'fontHeading' => 'Arial', 'fontBody' => 'Arial'];
+    $w['brand'] = (array) ($w['brand'] ?? []) + ['logo' => '', 'logoAlt' => (string) ($w['name'] ?? ''), 'signoff' => '', 'tagline' => '', 'taglineImg' => '', 'fontHeading' => 'Arial', 'fontBody' => 'Arial'];
     $w['brand']['colors'] = (array) ($w['brand']['colors'] ?? []) + ['accent' => '#0f766e', 'button' => '#0f766e', 'buttonText' => '#ffffff', 'heading' => '#111827', 'text' => '#1f2937', 'bg' => '#f3f4f6'];
     $w['rules'] = (array) ($w['rules'] ?? []) + ['quietFrom' => 20, 'quietTo' => 7, 'capOn' => true, 'capN' => 3, 'capDays' => 7, 'serviceExempt' => true];   /* consent for service emails: per automation since 2 Dec 2026 (purpose) */
     $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan', 'company' => '', 'visits_60' => 'a few', 'saving_line' => '', 'visit_count' => ''];
@@ -1047,6 +1051,41 @@ function oaAskApproval(string $ws, array $ids, string $by, string $note): array 
         oaLog($ws, ['by' => $by, 'what' => count(array_filter($out, fn($x) => str_starts_with($x, 'sent'))) . ' automations sent for approval from the command line']);
     }
     return $out;
+}
+/* ---- the tagline under every email (17 Dec 2026, Cammie via J.A.R.V.I.S., Matthew: "yes go ahead and swap it in"): the brand kit's tagline
+   image (taglineImg, a file in the workspace's assets) when there is one, else the tagline as text, else nothing. Centred below the card in
+   every layout (light, full, the plain newsletter); the plain-text copy keeps the words. */
+function oaTaglineFoot(array $W, string $assetBase, string $font): string {
+    $B = $W['brand']; $t = trim((string) ($B['tagline'] ?? '')); $f = trim((string) ($B['taglineImg'] ?? ''));
+    if ($f !== '') return '<p style="margin:18px 0 0;text-align:center"><img src="' . oaH($assetBase . rawurlencode($f)) . '" alt="' . oaH($t !== '' ? $t : oaPublicName($W)) . '" width="260" style="display:inline-block;width:260px;max-width:70%;height:auto;border:0"></p>';
+    return $t !== '' ? '<p style="margin:16px 0 0;font:600 13px ' . $font . ';color:' . oaH((string) $B['colors']['heading']) . '">' . oaH($t) . '</p>' : '';
+}
+/** the dark tagline band at the bottom of each email's own HTML (the 14 Dec tagline) comes out once the tagline image is in the footer, as a
+    new version of every email that has it (an Approved automation goes back to waiting, as oaRetagline). */
+function oaDropTaglineBand(string $ws, string $by, bool $dry = false): array {
+    $re = '#<tr>\s*<td\b[^>]*>\s*learn\.?\s+play\.?\s+connect\.?\s+(<span\b[^>]*>\s*)?belong\.?(\s*</span>)?\s*</td>\s*</tr>\s*#i';
+    $A = array_map('oaAutoDefaults', oaAutos($ws)); $now = obNow(); $emails = [];
+    foreach ($A as &$a) {
+        $changed = [];
+        foreach ($a['steps'] as $k => &$st) {
+            if (($st['ch'] ?? 'email') === 'sms' || empty($st['versions'])) continue;
+            $cur = oaStepCur($st); $n = $cur; $hit = 0;
+            foreach ($n['blocks'] as &$b) if (($b['t'] ?? '') === 'html') { $b['html'] = (string) preg_replace($re, '', (string) $b['html'], -1, $c); $hit += $c; } unset($b);
+            if (!$hit) continue;
+            $n['v'] = (int) $cur['v'] + 1; $n['at'] = $now; $n['by'] = $by; $n['note'] = 'the tagline band moved to the brand kit footer (the tagline logo)'; unset($n['from'], $n['fill']);
+            $st['versions'][] = $n; $changed[] = (string) $st['label']; $emails[] = $a['id'] . ':' . ($k + 1);
+        } unset($st);
+        if (!$changed) continue;
+        $what = 'the tagline band taken out of ' . implode(', ', $changed) . ' (the tagline logo is in the footer now)';
+        if ($a['state'] === 'Approved') { $a['state'] = 'Awaiting approval'; $a['sentForApproval'] = ['at' => $now, 'by' => $by]; $what .= ': back to waiting for approval'; }
+        elseif ($a['state'] === 'Awaiting approval') $what .= ': still waiting for approval';
+        $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => $what, 'ap' => false]; $a['updated'] = $now;
+    } unset($a);
+    if (!$dry && $emails) {
+        if (!oaAutosSave($ws, $A)) return ['error' => 'could not save the emails'];
+        oaLog($ws, ['by' => $by, 'what' => 'tagline band taken out of ' . count($emails) . ' emails (the tagline logo is in the footer)']);
+    }
+    return ['emails' => $emails];
 }
 /* ---- a new tagline in every email (14 Dec 2026, Matthew: Peak's tagline is now "Learn. Play. CONNECT. Belong."): the workspace's brand
    tagline, and the old tagline (any case or spacing, a <span> around its last word kept) in the current version of every email, as a new

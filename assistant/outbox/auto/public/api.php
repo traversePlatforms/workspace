@@ -35,7 +35,7 @@ if ($action === 'handoff') {
     header('Cache-Control: no-store'); header('Location: ' . OB_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;   /* 12 Dec 2026: the one Emails page, its Automations tab */
 }
 /* 14 Dec 2026: a photo upload's body is the photo itself (raw bytes, not JSON); its workspace comes in the address */
-$B = $isPost ? ($action === 'upload' ? ['w' => (string) ($_GET['w'] ?? '')] : (json_decode((string) file_get_contents('php://input'), true) ?: [])) : [];
+$B = $isPost ? (in_array($action, ['upload', 'brandasset'], true) ? ['w' => (string) ($_GET['w'] ?? '')] : (json_decode((string) file_get_contents('php://input'), true) ?: [])) : [];
 if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');
 
 /* ---- sign-in for workspace users (Matthew uses Outbox's own). Ten wrong tries in 15 minutes from one place pause it. */
@@ -165,7 +165,7 @@ if ($action === 'state') {
     }
     $blasts = array_map(fn($b) => $b + ['reach' => oaBlastAudience($W, (array) $b['audience'], $F), 'blockers' => oaBlastBlockers($W, $b)], oaBlasts($wid));
     $days = array_map(fn($f) => basename($f, '.json'), glob(oaData() . '/ws/' . $wid . '/shadow/*.json') ?: []); rsort($days);
-    out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'comment', 'settings', 'sendswitch'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
+    out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'comment', 'settings', 'sendswitch', 'brand'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
         'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on'])], $mine),
         'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
@@ -362,16 +362,38 @@ if ($action === 'remove') {
     $need('edit'); $i = $autoIdx(); if ($A[$i]['state'] !== 'Draft') fail('Only a Draft can be removed. Move it back to Draft first.', 409);
     $old = $A[$i]; array_splice($A, $i, 1); $save(); oaW('ws/' . $wid . '/removed/' . $old['id'] . '-' . $now . '.json', $old); oaLog($wid, ['by' => $by, 'what' => 'removed (kept a copy)', 'a' => $old['id']]); out(['ok' => true]);
 }
+/* the brand kit's fields (settings, and brandkit for the named editors: 17 Dec 2026) */
+$brandApply = function (array $w, array $b) use ($assets): array {
+    foreach (['logoAlt' => 80, 'signoff' => 120, 'tagline' => 120, 'fontHeading' => 40, 'fontBody' => 40] as $k => $n) if (isset($b[$k])) $w['brand'][$k] = mb_substr(trim((string) $b[$k]), 0, $n);
+    foreach (['logo' => 'logo', 'taglineImg' => 'tagline image'] as $k => $l) if (isset($b[$k])) { if ((string) $b[$k] !== '' && !in_array((string) $b[$k], $assets(), true)) fail('That ' . $l . ' file is not in this workspace.'); $w['brand'][$k] = (string) $b[$k]; }
+    foreach ((array) ($b['colors'] ?? []) as $k => $v) { if (!isset($w['brand']['colors'][$k])) continue; if (!oaHex((string) $v)) fail('Colours are #RRGGBB.'); $w['brand']['colors'][$k] = strtoupper((string) $v); }
+    if (oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) < 4.5) fail('The button text fails the contrast check on the button colour (needs 4.5:1, has ' . oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) . ').');
+    return $w;
+};
+if ($action === 'brandkit') {
+    $need('brand'); $b = (array) ($B['brand'] ?? []); if (!$b) fail('Nothing to save.');
+    $w = $brandApply($W, $b);
+    if (!oaWsSave($w)) fail('Could not save.', 500); oaLog($wid, ['by' => $by, 'what' => 'brand kit saved: ' . implode(', ', array_keys($b))]); out(['ok' => true]);
+}
+/* a logo file for the brand kit (17 Dec 2026): the image itself as the body (PNG, JPEG or WebP, 5 MB at most), its name in ?name=; kept in
+   the workspace's assets as a clean name (letters, digits, dashes), never over an existing file. */
+if ($action === 'brandasset') {
+    $need('brand');
+    $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0); if ($len > 5 * 1024 * 1024) fail('That file is too big (5 MB at most).', 413);
+    $raw = (string) file_get_contents('php://input', false, null, 0, 5 * 1024 * 1024 + 1); if (strlen($raw) > 5 * 1024 * 1024) fail('That file is too big (5 MB at most).', 413);
+    $info = @getimagesizefromstring($raw); $X = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+    if (!$info || !isset($X[$info[2]])) fail('That is not a PNG, JPEG or WebP picture.', 415);
+    $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(pathinfo((string) ($_GET['name'] ?? 'logo'), PATHINFO_FILENAME))), '-'); $base = substr($base !== '' ? $base : 'logo', 0, 60);
+    $dir = oaData() . '/ws/' . $wid . '/assets'; if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $f = $base . '.' . $X[$info[2]]; for ($i = 2; is_file($dir . '/' . $f); $i++) $f = $base . '-' . $i . '.' . $X[$info[2]];
+    if (file_put_contents($dir . '/' . $f, $raw, LOCK_EX) === false) fail('Could not save.', 500);
+    oaLog($wid, ['by' => $by, 'what' => 'logo file added: ' . $f, 'px' => $info[0] . 'x' . $info[1], 'bytes' => strlen($raw)]); out(['ok' => true, 'file' => $f]);
+}
 if ($action === 'settings') {
     $need('settings'); $s = (array) ($B['settings'] ?? []); $w = $W;
     foreach (['name' => 80, 'publicName' => 80, 'address' => 200, 'phone' => 40] as $k => $n) if (isset($s[$k])) $w[$k] = mb_substr(trim((string) $s[$k]), 0, $n);
     if (isset($s['tz'])) { try { new DateTimeZone((string) $s['tz']); $w['tz'] = (string) $s['tz']; } catch (Throwable) { fail('Unknown time zone.'); } }
-    if (isset($s['brand'])) {
-        $b = (array) $s['brand']; foreach (['logoAlt' => 80, 'signoff' => 120, 'tagline' => 120, 'fontHeading' => 40, 'fontBody' => 40] as $k => $n) if (isset($b[$k])) $w['brand'][$k] = mb_substr(trim((string) $b[$k]), 0, $n);
-        if (isset($b['logo'])) { if ((string) $b['logo'] !== '' && !in_array((string) $b['logo'], $assets(), true)) fail('That logo file is not in this workspace.'); $w['brand']['logo'] = (string) $b['logo']; }
-        foreach ((array) ($b['colors'] ?? []) as $k => $v) { if (!isset($w['brand']['colors'][$k])) continue; if (!oaHex((string) $v)) fail('Colours are #RRGGBB.'); $w['brand']['colors'][$k] = strtoupper((string) $v); }
-        if (oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) < 4.5) fail('The button text fails the contrast check on the button colour (needs 4.5:1, has ' . oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) . ').');
-    }
+    if (isset($s['brand'])) $w = $brandApply($w, (array) $s['brand']);
     if (isset($s['rules'])) { $r = (array) $s['rules']; foreach (['quietFrom' => [0, 23], 'quietTo' => [0, 23], 'capN' => [1, 50], 'capDays' => [1, 60]] as $k => [$lo, $hi]) if (isset($r[$k])) $w['rules'][$k] = max($lo, min($hi, (int) $r[$k])); foreach (['capOn', 'serviceExempt'] as $k) if (isset($r[$k])) $w['rules'][$k] = !empty($r[$k]); }
     if (isset($s['fallbacks'])) foreach (array_keys(OA_MERGE) as $k) if (isset($s['fallbacks'][$k])) $w['fallbacks'][$k] = mb_substr(trim((string) $s['fallbacks'][$k]), 0, 40);
     if (isset($s['ownerMayApprove'])) $w['ownerMayApprove'] = !empty($s['ownerMayApprove']);

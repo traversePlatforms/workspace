@@ -536,9 +536,10 @@ function drawEditor(aid, si, isB) {
 }
 function brandKit(inSettings) {
   const B = V.ws.brand, C = B.colors;
-  return '<section class="panel' + (inSettings ? ' wide' : '') + '"><div class="hd"><h2>Brand kit</h2><span class="r"><span class="lock">' + I.lock + (inSettings ? 'Owner edits' : 'Locked') + '</span></span></div><div class="bd"><div class="bk">'
+  return '<section class="panel' + (inSettings ? ' wide' : '') + '"><div class="hd"><h2>Brand kit</h2><span class="r"><span class="lock">' + I.lock + (inSettings ? (can('settings') || can('brand') ? 'Edit above' : 'Owner edits') : 'Locked') + '</span></span></div><div class="bd"><div class="bk">'
     + '<div class="rw"><span>Logo</span><span class="lg">' + (B.logo ? '<img src="' + OA + 'a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(B.logo) + '" alt="' + esc(B.logoAlt) + '">' : '<span class="soft">No logo file: the name is used.</span>') + '</span></div>'
     + '<div class="rw"><span>Colours</span><span class="sw3">' + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<span title="' + l + '"><i style="background:' + esc(C[k]) + '"></i>' + esc(C[k]) + '</span>').join('') + '</span></div>'
+    + (B.taglineImg ? '<div class="rw"><span>Tagline</span><span class="lg"><img src="' + OA + 'a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(B.taglineImg) + '" alt="' + esc(B.tagline || '') + '"></span></div>' : '')
     + '<div class="rw fo"><span>Fonts</span><span>' + esc(B.fontHeading) + ' headings, ' + esc(B.fontBody) + ' body. Arial where an inbox blocks web fonts.</span></div>'
     + '<div class="rw"><span>Footer</span><span>' + esc(V.ws.name) + (V.ws.address ? ', ' + esc(V.ws.address) : ' <b>(no postal address yet)</b>') + '. Unsubscribe link. Sign-off: ' + esc(B.signoff || '(none)') + '</span></div>'
     + '<div class="bk ok">' + I.ok + 'Every email stays on-brand automatically</div></div></div></section>';
@@ -861,12 +862,14 @@ async function drawStatus() {
 
 /* ---------- 6. Settings */
 function drawSettings() {
-  const W = V.ws, R = W.rules, S = V.sending, own = can('settings'), ro = own ? '' : ' disabled';
+  const W = V.ws, R = W.rules, S = V.sending, own = can('settings'), ro = own ? '' : ' disabled', bk = own || can('brand'), bro = bk ? '' : ' disabled';   /* bk: the brand kit (17 Dec 2026: Cammie too) */
   const hsel = (id, v) => '<select id="' + id + '"' + ro + '>' + [...Array(24).keys()].map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + fmtH(x) + '</option>').join('') + '</select>';
   const inp = (id, v, ph, extra) => '<input id="' + id + '" value="' + esc(v) + '" placeholder="' + esc(ph || '') + '"' + ro + (extra || '') + '>';
+  const binp = (id, v, ph, extra) => '<input id="' + id + '" value="' + esc(v) + '" placeholder="' + esc(ph || '') + '"' + bro + (extra || '') + '>';
+  const fileSel = (id, v, none) => '<select id="' + id + '"' + bro + '><option value="">' + none + '</option>' + V.assets.map(f => '<option' + (f === v ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>';
   const C = W.brand.colors, ratio = (() => { const L = h => { const c = h.replace('#', '').match(/../g).map(x => { x = parseInt(x, 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }; const a = L(C.button), b = L(C.buttonText); return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) })();
   const adOpt = (v, cold) => S.adapters.filter(x => !cold || x.cold).map(x => '<option value="' + x.id + '"' + (x.id === v ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
-  let h = '<div class="ph"><h1>Settings</h1><span class="soft">' + esc(W.name) + ' workspace</span></div><p class="intro">' + (own ? 'You own this workspace.' : 'Only the workspace owner changes these.') + '</p><div class="sets">'
+  let h = '<div class="ph"><h1>Settings</h1><span class="soft">' + esc(W.name) + ' workspace</span></div><p class="intro">' + (own ? 'You own this workspace.' : bk ? 'You can change the brand kit. Everything else here only the workspace owner changes.' : 'Only the workspace owner changes these.') + '</p><div class="sets">'
     + '<section class="panel wide"><div class="hd"><h2>Workspace</h2><span class="r">' + (W.on ? '<span class="okdot"></span><b>On</b>: the shadow runs' : '<b>Off</b>: nothing runs') + '</span></div><div class="bd"><dl class="kvs">'
     + '<dt>Name</dt><dd>' + inp('s-name', W.name) + '</dd><dt>Name customers see</dt><dd>' + inp('s-pname', W.publicName, 'Leave empty to use the name above') + '</dd><dt>Postal address</dt><dd>' + inp('s-addr', W.address, 'Required: it goes in every email') + '</dd><dt>Phone</dt><dd>' + inp('s-phone', W.phone) + '</dd><dt>Time zone</dt><dd>' + inp('s-tz', W.tz) + '</dd>'
     + '<dt>Owner may approve</dt><dd><label class="inl"><input type="checkbox" id="s-oma"' + (W.ownerMayApprove ? ' checked' : '') + ro + ' style="width:auto;height:auto"> The owner can approve emails here (off = only the client\'s approver)</label></dd></dl>'
@@ -878,12 +881,15 @@ function drawSettings() {
     + '<div><h3>Quiet hours</h3><p class="d">Times are the workspace\'s own (' + esc(W.tz) + ').</p><div class="inl">No sends between ' + hsel('s-qf', R.quietFrom) + ' and ' + hsel('s-qt', R.quietTo) + '</div><p class="d">Anything due inside them waits until ' + fmtH(R.quietTo) + '.</p>'
     + '<h3 style="margin-top:14px">Merge-field fallbacks</h3>' + Object.keys(V.merge).map(k => '<div class="inl" style="margin:4px 0"><span class="chip">{' + k + '}</span> if empty: <input data-fbk="' + k + '" value="' + esc(W.fallbacks[k] || '') + '"' + ro + ' style="width:160px"></div>').join('') + '</div></div></div></section>'
     + '<section class="panel wide"><div class="hd"><h2>Brand kit</h2><span class="r soft tiny">Logo files: only the client\'s own</span></div><div class="bd"><dl class="kvs">'
-    + '<dt>Logo</dt><dd><select id="s-logo"' + ro + '><option value="">(no logo: use the name)</option>' + V.assets.map(f => '<option' + (f === W.brand.logo ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></dd>'
-    + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<dt>' + l + '</dt><dd><span class="inl"><input type="color" data-col="' + k + '" value="' + esc(C[k]) + '"' + ro + ' style="width:48px;padding:2px"> <code>' + esc(C[k]) + '</code></span></dd>').join('')
+    + '<dt>Logo</dt><dd>' + fileSel('s-logo', W.brand.logo, '(no logo: use the name)') + '</dd>'
+    + '<dt>Tagline image</dt><dd>' + fileSel('s-tagimg', W.brand.taglineImg || '', '(none: the tagline as text)') + '<span class="soft tiny" style="display:block;margin-top:4px">Centred under every email, in place of the tagline text.</span>'
+      + (W.brand.taglineImg ? '<img src="' + OA + 'a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(W.brand.taglineImg) + '" alt="" style="display:block;max-width:260px;height:auto;margin-top:8px;background:' + esc(C.bg) + ';padding:8px;border-radius:6px">' : '') + '</dd>'
+    + (bk ? '<dt>Add a logo file</dt><dd><input type="file" id="s-asset" accept="image/png,image/jpeg,image/webp" style="height:auto"><span class="soft tiny" style="display:block;margin-top:4px">PNG, JPEG or WebP, 5 MB at most. It then shows in the Logo and Tagline image lists. A PNG with a see-through background looks best.</span></dd>' : '')
+    + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<dt>' + l + '</dt><dd><span class="inl"><input type="color" data-col="' + k + '" value="' + esc(C[k]) + '"' + bro + ' style="width:48px;padding:2px"> <code>' + esc(C[k]) + '</code></span></dd>').join('')
     + '<dt>Contrast</dt><dd>Button text on the button: <b>' + ratio + ':1</b> ' + (ratio >= 4.5 ? '(passes)' : '(fails: needs 4.5)') + '</dd>'
-    + '<dt>Fonts</dt><dd><span class="inl">' + inp('s-fh', W.brand.fontHeading, '', ' style="width:150px"') + ' headings, ' + inp('s-fb', W.brand.fontBody, '', ' style="width:150px"') + ' body</span></dd>'
-    + '<dt>Sign-off</dt><dd>' + inp('s-sign', W.brand.signoff) + '</dd><dt>Tagline</dt><dd>' + inp('s-tag', W.brand.tagline) + '</dd></dl>'
-    + (own ? '<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="s-save">Save workspace, rules and brand</button></div>' : '') + '</div></section>'
+    + '<dt>Fonts</dt><dd><span class="inl">' + binp('s-fh', W.brand.fontHeading, '', ' style="width:150px"') + ' headings, ' + binp('s-fb', W.brand.fontBody, '', ' style="width:150px"') + ' body</span></dd>'
+    + '<dt>Sign-off</dt><dd>' + binp('s-sign', W.brand.signoff) + '</dd><dt>Tagline</dt><dd>' + binp('s-tag', W.brand.tagline) + '</dd></dl>'
+    + (own ? '<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="s-save">Save workspace, rules and brand</button></div>' : bk ? '<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="s-bk">Save the brand kit</button><span class="soft tiny">Changes the next emails; nothing sends.</span></div>' : '') + '</div></section>'
     + '<section class="panel wide"><div class="hd"><h2>Sending</h2><span class="r">' + (S.on ? '<b>On</b>' : '<b>Off</b>') + ' · ' + (S.inBuild ? 'this build can send' : 'this build sends nothing') + '</span></div><div class="bd">'
     + '<p class="soft" style="font-size:13px;margin-bottom:10px">Opted-in email can go through Amazon SES or a mailbox. <b>Cold outreach can never go through Amazon SES</b> (AWS bars unsolicited email, and it would risk the whole account): only a Microsoft 365 or Google Workspace mailbox.</p><dl class="kvs">'
     + '<dt>Opted-in sender</dt><dd><select id="x-ad"' + ro + '>' + adOpt(S.settings.adapter) + '</select></dd><dt>Cold-outreach sender</dt><dd><select id="x-cad"' + ro + '>' + adOpt(S.settings.coldAdapter, 1) + '</select></dd>'
@@ -912,7 +918,18 @@ function drawSettings() {
     const colors = {}; $$('[data-col]').forEach(x => colors[x.dataset.col] = x.value); const fb = {}; $$('[data-fbk]').forEach(x => fb[x.dataset.fbk] = x.value);
     try { await post('settings', {settings: {name: v('#s-name'), publicName: v('#s-pname'), address: v('#s-addr'), phone: v('#s-phone'), tz: v('#s-tz'), ownerMayApprove: $('#s-oma').checked, fallbacks: fb,
       rules: {capOn: $('#s-capon').checked, capN: +v('#s-capn'), capDays: +v('#s-capd'), serviceExempt: $('#s-svc').checked, quietFrom: +v('#s-qf'), quietTo: +v('#s-qt')},
-      brand: {logo: v('#s-logo'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
+      brand: {logo: v('#s-logo'), taglineImg: v('#s-tagimg'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
+  if ($('#s-bk')) $('#s-bk').onclick = async () => {
+    const colors = {}; $$('[data-col]').forEach(x => colors[x.dataset.col] = x.value);
+    try { await post('brandkit', {brand: {logo: v('#s-logo'), taglineImg: v('#s-tagimg'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}); await load(true); drawSettings(); toast('Brand kit saved.') } catch (e) { fail(e) } };
+  if ($('#s-asset')) $('#s-asset').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return toast('That file is too big (5 MB at most).');
+    if (f.type && !/^image\/(png|jpeg|webp)$/i.test(f.type)) return toast('Use a PNG, JPEG or WebP picture.');
+    try { const H = window.OA_VA ? {'X-View-As': window.OA_VA} : {};
+      const r = await fetch(OA + 'api.php?' + new URLSearchParams({action: 'brandasset', w: WS, name: f.name}), {method: 'POST', headers: Object.assign({'Content-Type': 'application/octet-stream', 'X-OB': '1'}, H), body: f});
+      const j = await r.json().catch(() => ({ok: false, error: 'The server did not answer.'})); if (!j.ok) throw new Error(j.error || 'That did not work.');
+      await load(true); drawSettings(); toast('Added ' + j.file + '. Pick it in Logo or Tagline image, then save.') } catch (e) { fail(e) } };
   if ($('#s-rt') && V.review.mayFlip) $('#s-rt').onclick = async () => { const on = !V.review.on; if (!confirm(on ? 'Switch on Approvals for ' + V.review.team.join(', ') + '? They get the side-by-side view, Approve and Decline, notes and Edit. Nothing sends either way.' : 'Switch it off? ' + V.review.team.join(', ') + ' goes back to the old Approvals page and cannot approve.')) return; try { await post('reviewteam', {on}); await load(true); drawSettings(); toast(on ? 'On for ' + V.review.team.join(', ') + '.' : 'Off.') } catch (e) { fail(e) } };
   if ($('#s-bg')) $('#s-bg').onclick = async () => { if (!confirm('Redraft every email again to the brand guide? Each one gets a new version (the one before is kept and can be put back), automations that were approved wait for approval again, and it costs a few cents an email. Nothing sends.')) return; try { await post('brandrun', {}); toast('Started. It takes a while: each email is one J.A.R.V.I.S. answer.'); setTimeout(async () => { await load(true); if (location.hash.startsWith('#/settings')) drawSettings() }, 4000) } catch (e) { fail(e) } };
   if ($('#s-on')) $('#s-on').onclick = async () => { try { await post('wson', {on: !W.on}); await load(true); drawSettings(); toast(W.on ? 'Switched off.' : 'Switched on: the shadow runs. Nothing sends.') } catch (e) { fail(e) } };
