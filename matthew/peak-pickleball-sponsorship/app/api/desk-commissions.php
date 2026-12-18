@@ -27,6 +27,8 @@ const CM_OWNER = 'Matthew Sharpe';
 const CM_FROM = '2026-11-01';
 const CM_START = '2026-08-14';           /* 17 Dec (Matthew: "the 2% only include new sponsors obtained since start of employment"): his start date
                                             (Surge agreement 1.5); a sponsor whose first payment to Peak is before it never counts */            /* the desk's first sponsor deals were made after this */
+const CM_REAL_PAY = ['10462'];   /* 18 Dec (Matthew: "Toms payment went through and is still in the system"): QuickBooks Payments he has checked are real money
+                                     of their own, never the same money as a same-size payment beside them: counted, no doubt shown */
 const CM_SYS = 2; const CM_FIRST = 10; const CM_LATER = 5;
 const CM_TTL = 600;                      /* QuickBooks read again on page open after 10 minutes */
 const CM_TEST = ['matt house', 'brandon test', 'matt test', 'brqnd 2wr'];
@@ -148,7 +150,7 @@ function cmBuild(array $raw): array {
         $pays = []; $doubt = [];
         if ($mine) {
             foreach ($mine as $t) {
-                if ($t['type'] === 'Payment' && !$t['linked'] && $t['unapplied'] >= $t['amount']) {
+                if ($t['type'] === 'Payment' && !$t['linked'] && $t['unapplied'] >= $t['amount'] && !in_array((string) $t['id'], CM_REAL_PAY, true)) {
                     $twin = null; foreach ($mine as $u) if ($u !== $t && $u['type'] !== 'RefundReceipt' && $u['amount'] === $t['amount'] && abs((int) strtotime($u['day']) - (int) strtotime($t['day'])) <= 14 * 86400 && !($u['type'] === 'Payment' && !$u['linked'] && $u['unapplied'] >= $u['amount'] && (int) $u['id'] > (int) $t['id'])) { $twin = $u; break; }
                     if ($twin) { $doubt[] = 'QuickBooks also has a payment of ' . dlUsd($t['amount']) . ' on ' . date('j M', (int) strtotime($t['day'])) . ' (Payment ' . $t['id'] . ', not applied to any invoice). It looks like the same money as the ' . ($twin['type'] === 'SalesReceipt' ? 'sales receipt' : 'payment') . ' of ' . date('j M', (int) strtotime($twin['day'])) . ', so it is counted once. Check with Nathan.'; continue; }
                 }
