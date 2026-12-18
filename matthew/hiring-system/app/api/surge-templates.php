@@ -369,7 +369,7 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
  *   plain zoom.us address in Admin, Templates. Her date line "{date} {time}" is written {when}, as in the in-person version. No text
  *   (she wrote none; the in-person text names the office, wrong for a virtual one), so its text is off until she writes one.
  * "We heard you're worth meeting": a REFERRAL outreach email, a named template sent by hand (free:referral-outreach), beside the
- *   "Referral / PR Day 1" text that was already there. Her email ends "Best Regards," with no name after it; kept as she wrote it.
+ *   "Referral / PR Day 1" text that was already there. Her email ended "Best Regards," with no name; 18 Dec she OK'd her usual signature (The Executive Team / Surge Inc / 720-719-5495). The virtual one's last line reads "trouble joining the Zoom call" (her 18 Dec word).
  * Added only where missing, so a later run never overwrites her edits; the templates before are kept in kv templates.before-cai8.<time>. */
 const ZOOM_PLACEHOLDER = '[ZOOM LINK NEEDED: paste the plain zoom.us meeting link here]';
 function surgeTemplates8(): array {
@@ -399,7 +399,7 @@ Confirm: Please confirm you received the details by replying to this email.
 
 We appreciate your interest in joining our team and can't wait to meet you!
 
-If you need any help finding our office or need anything before your interview, don't hesitate to reach out.
+If you have any trouble joining the Zoom call or need anything before your interview, don't hesitate to reach out.
 
 The Executive Team
 Surge Inc
@@ -425,6 +425,10 @@ Schedule: This is a full-time position with hours falling between 7a.m.– 6p.m.
 Looking forward to hearing from you!
 
 Best Regards,
+
+The Executive Team
+Surge Inc
+720-719-5495
 T],
     ];
 }

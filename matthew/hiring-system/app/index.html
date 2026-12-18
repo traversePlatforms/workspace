@@ -600,6 +600,14 @@ async function hubNext() {
   hubCard(a, r);
 }
 /* the middle card: the Process form's layout (fields, notes, stars and note), with the call buttons, the hold box and the history */
+/* 18 Dec 2026 (Cai round 9: "in the call hub in candidates call cards we need an option to view their resume"): the same stored file the profile uses
+   (action=file, which holds the same permission check); PDF, PNG and text open in a new tab, Word files download */
+function hubResumeLink(a) {
+  const f = a.files?.length ? a.files[a.files.length - 1] : null;
+  if (!f) return '<span class="small mute" id="cresume">No résumé on file</span>';
+  const inl = ['application/pdf', 'image/png', 'text/plain'].includes(f.mime);
+  return `<a class="small" id="cresume" href="${A}?action=file&fid=${f.id}${inl ? '&inline=1' : ''}" ${inl ? 'target="_blank" rel="noopener"' : ''} title="${h(f.name)}"><b>View résumé</b></a>`;
+}
 async function hubCard(a, nx) {
   const c = $('#nextc'); await locFor(a); S.hub.cur = a.id; hubMarkRow();
   const H = S.hub, pos = H.mode === 'list' ? H.order.indexOf(a.id) : -1;
@@ -609,7 +617,7 @@ async function hubCard(a, nx) {
   c.innerHTML = `<div class="row" style="justify-content:space-between"><span class="small mute">${top}</span><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
   <div class="row" style="margin:2px 0 4px"><h2 style="margin:0">${h(a.name || '(no name)')}</h2>${chip(a.status)}<span class="small mute">tries ${a.tries}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.next_at ? ' · next ' + fmtT(a.next_at) : ''}</span></div>
   ${seqChip(a.seq)}${holdNoteBox(a)}
-  <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'}${a.offHold ? '' : `<a href="#" class="small" data-vnotes="${a.id}">View notes</a>`}</div>
+  <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'}${a.offHold ? '' : `<a href="#" class="small" data-vnotes="${a.id}">View notes</a>`}${hubResumeLink(a)}</div>
   ${live && a.status !== 'hold' ? `<label>Note on this call (optional)</label><input id="cnote">
   <div class="outs">${['noanswer', 'lm1', 'lm2', 'lm3', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}${a.opted_out ? '' : '<button id="clink">Send booking link</button>'}<button class="p" id="cbook">Booked…</button></div>
   <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button></div>` : ''}
