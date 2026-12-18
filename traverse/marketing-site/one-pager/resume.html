@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!-- Résumé for Matthew Sharpe (18 Dec 2026, Matthew: "Lets build out a resume format for shelly based on all the info we have and everything we do
+     and accomplish what we are proficient in etc. Need an actual resume"). For Shelly's CEO (contract work). Clients by TYPE only, except Surge
+     (his own contract role). Every number is from our own systems (see the fact log in resume-facts.md). [BRACKETS] = his to fill in.
+     Render: google-chrome --headless --print-to-pdf (see resume-facts.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matthew Sharpe · Résumé</title>
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;src:url(atkinson-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;src:url(atkinson-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Familjen Grotesk';font-weight:400 700;src:url(familjen-var-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:100 800;src:url(jetbrains-var-latin.woff2) format('woff2')}
+@page{size:8.5in 11in;margin:0}
+:root{--navy:#13294b;--orange:#d6400c;--orange-ink:#b83608;--ink:#0f1b2d;--muted:#566476;--line:#dce2ea}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9edf2}
+body{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:8.5in;height:11in;margin:0 auto;background:#fff;padding:.45in .55in .4in;overflow:hidden;position:relative}
+@media screen{.page{margin:24px auto;box-shadow:0 10px 40px -10px rgba(15,27,45,.35)}}
+h1,h2,h3{font-family:"Familjen Grotesk",sans-serif;margin:0;letter-spacing:-.015em}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-bottom:10px;border-bottom:2px solid var(--navy)}
+.top h1{font-size:30px;line-height:1}
+.top .role{margin:5px 0 0;font-size:13px;color:#33425a}
+.contact{text-align:right;font-size:11px;line-height:1.55;color:#33425a;white-space:nowrap;flex:none}
+.contact b{color:var(--ink)}
+h2{font-size:11px;font-family:"JetBrains Mono",monospace;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--orange-ink);margin:14px 0 6px}
+p.sum{margin:10px 0 0;font-size:11.6px;line-height:1.5;color:#22314a}
+.job{margin:0 0 9px}
+.job .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.job h3{font-size:13.5px}
+.job h3 span{font-family:"Atkinson Hyperlegible",sans-serif;font-weight:400;color:#33425a;font-size:12px}
+.job .yr{font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--muted);white-space:nowrap}
+.job p.what{margin:2px 0 3px;font-size:11px;color:var(--muted)}
+ul{margin:0;padding-left:15px}
+li{font-size:11px;line-height:1.42;color:#22314a;margin:0 0 2px}
+li b{color:var(--ink)}
+.skills{display:grid;grid-template-columns:118px 1fr;gap:3px 12px;font-size:11px;line-height:1.42;color:#22314a}
+.skills dt{font-weight:700;color:var(--ink)}
+.skills dd{margin:0}
+.fill{background:#fff4c2;padding:0 3px;border-radius:3px}
+.foot{position:absolute;left:.55in;right:.55in;bottom:.32in;display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>Matthew Sharpe</h1>
+      <p class="role">Business systems and marketing technology · I build and run the software small companies operate on</p>
+    </div>
+    <div class="contact">
+      <b>m.sharpe@traverseplatforms.com</b><br><span style="white-space:nowrap">(303) 596-9515</span> · Denver area, Colorado<br>
+      Work samples: traverseplatforms.com/work
+    </div>
+  </div>
+
+  <p class="sum">I design, build and run business software for small and field-service companies: sales and hiring desks, online contracts and payments, email and marketing automation, websites and reporting. I work directly with owners and staff, set each tool up around the systems they already use, train the people who use it, and keep it running afterwards. I build with AI coding tools, which keeps projects fast and affordable.</p>
+
+  <h2>Experience</h2>
+
+  <div class="job">
+    <div class="hd"><h3>Traverse Platforms <span>· Owner and builder</span></h3><span class="yr">2026 – present</span></div>
+    <p class="what">My own company: business apps, automations and websites for clients, plus the Traverse field sales app.</p>
+    <ul>
+      <li><b>Traverse field sales app:</b> territory sales for roofing, lawn, solar, pest control and security companies. Property maps, quotes, jobs, pipeline and office tools on phone and desktop; works offline; each company's own name and colours; subscription billing through Stripe.</li>
+      <li><b>Sponsorship sales desk for a pickleball club:</b> lead pipeline with calls, emails, texts and tour booking links; proposals that become contracts signed online (typed or drawn) with a signed PDF on file; scheduled payments including bank (ACH) payments through QuickBooks Payments.</li>
+      <li><b>Member email automation for the same club:</b> 39 automated emails (welcome, class reminders, birthdays, win-back, payment issues) with a staff approval step, open and click tracking, DKIM-signed sending and unsubscribe handling; a brand kit staff can edit themselves.</li>
+      <li><b>Marketing calendar:</b> social posts, newsletters and Facebook and Instagram ads on one calendar; nothing goes out until an owner approves it; ad spend caps and weekly spend reports.</li>
+      <li><b>Google review replies:</b> drafts a reply to every new review for a person to approve; over 500 replies posted for one business.</li>
+      <li><b>Lawn care company:</b> field app, quote engine, customer packets, a booking website with cookie-free visitor stats, and an end-of-day results email to the owners.</li>
+      <li><b>Prospecting desk:</b> a lead list of 9,019 field-service companies with outreach tracking, for selling the Traverse app.</li>
+      <li><b>Built-in assistant:</b> a chat assistant inside each app that answers staff questions and makes small changes; sending, paying and approving always stay with a person.</li>
+      <li><b>Operations:</b> runs the hosting, a Linux cloud server, nightly encrypted off-site backups and a checked deploy process for every app.</li>
+    </ul>
+  </div>
+
+  <div class="job">
+    <div class="hd"><h3>Surge Inc. <span>· CTO (contract) · Englewood, CO</span></h3><span class="yr">2026 – present</span></div>
+    <p class="what">Outsourced sales and marketing company: hires, trains and manages field sales teams for clients.</p>
+    <ul>
+      <li>Own the company's digital side: rebuilt and run the website (relaunched November 2026), search listings and social channels.</li>
+      <li>Built the hiring desk the recruiting team uses: one call list for new applicants, one-tap call outcomes, interview rounds with a self-booking link, email and text templates, résumé intake and a daily dashboard.</li>
+      <li>Moved 8,516 applicant records from the previous recruiting system into the new desk, sorted into stages by their old tags.</li>
+    </ul>
+  </div>
+
+  <div class="job">
+    <div class="hd"><h3><span class="fill">[Earlier role]</span> <span>· <span class="fill">[Title] · [Company, City]</span></span></h3><span class="yr"><span class="fill">[Years]</span></span></div>
+    <ul><li><span class="fill">[Two or three lines on what you did and the result. Add more roles the same way, or delete this block.]</span></li></ul>
+  </div>
+
+  <h2>Skills</h2>
+  <dl class="skills">
+    <dt>Business systems</dt><dd>CRM and sales pipelines, applicant tracking, booking and scheduling, e-signature contracts, customer portals, staff permissions and approval steps</dd>
+    <dt>Payments</dt><dd>Stripe, Square, QuickBooks Online and QuickBooks Payments (ACH)</dd>
+    <dt>Email and marketing</dt><dd>Email automation and newsletters, deliverability (DKIM, Amazon SES, Microsoft 365, Gmail), Meta ads, Google Business Profile, SEO, website analytics without cookies</dd>
+    <dt>Build and run</dt><dd>AI-assisted development with PHP, JavaScript, HTML and CSS, SQLite and Node; Linux servers on Azure; Git; automated tests; backups</dd>
+    <dt>Data</dt><dd>Property and map data pipelines, imports from other systems, reports and dashboards</dd>
+    <dt>People</dt><dd>Training staff, plain-language how-to guides, working directly with owners; comfortable presenting</dd>
+  </dl>
+
+  <h2>Education</h2>
+  <p class="sum" style="margin:0"><span class="fill">[School, program or certificate · Year]</span></p>
+
+  <div class="foot"><span>References available on request.</span><span>Work samples, with made-up data: traverseplatforms.com/work</span></div>
+</div>
+</body>
+</html>
