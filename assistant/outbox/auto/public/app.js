@@ -384,6 +384,9 @@ function checks(s) {
   C.push(!br.length ? {ok: 1, t: '[Brackets] to fill', w: 'None left.'} : {ok: 0, block: 1, t: '[Brackets] to fill', w: br.length + ' still to fill: ' + br.slice(0, 2).join(', ') + (br.length > 2 ? ' and more' : '') + '.'});
   return {C, promo: full || imgs >= 2 || links >= 3};
 }
+/* 19 Dec 2026 (Cammie: "The slogan isn't showing up at the bottom"): a preview's height was measured once, at load; an image that
+   lands later (the tagline image under the card) could sit below the cut. Measure again as each image loads, and once more a moment later. */
+function fitFrame(f, pad) { const d = f.contentDocument; if (!d) return; const fit = () => { try { f.style.height = (d.documentElement.scrollHeight + pad) + 'px' } catch (e) {} }; fit(); d.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', fit) }); setTimeout(fit, 700) }
 function lines(v) { const L = ['Subject: ' + v.subject, 'Preview text: ' + (v.pre || '')]; if (v.design === 'full') L.push('Design: full' + (v.logo === false ? ', no logo row' : '') + (v.text ? '; plain text: ' + v.text.replace(/\s+/g, ' ') : '')); v.blocks.forEach(b => { if (isFullB(b.t)) { L.push(b.t + ': ' + (b.t === 'html' ? b.html.length + ' characters of HTML (' + b.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) + ')' : bWords(b).join(' | '))); return } if (b.t === 'text') paras(b.v).forEach(p => L.push((b.h ? 'Heading: ' : 'Text: ') + p.replace(/\n/g, ' '))); else if (b.t === 'button') L.push('Button: ' + b.label + ' (' + b.link + ')'); else if (b.t === 'image') L.push('Image: ' + (b.alt || b.src)); else L.push(b.t) }); return L }
 /* a newsletter opens in the same editor, as a one-email "automation" (isB): its own API actions, its own approval steps */
 const blastById = id => (V.blasts || []).find(b => b.id === id);
@@ -460,7 +463,7 @@ function drawEditor(aid, si, isB) {
         const box = $('#pv'); if (!box) return; box.className = 'inbox' + (view === 'phone' ? ' phone' : '');
         const top = '<div class="ih"><div class="tp"><span><b>' + esc(/not-set@invalid/.test(r.headers.From) ? r.headers.From.replace(/<not-set@invalid>/, '(no sending address yet)') : r.headers.From) + '</b></span><span class="tabi' + (K.promo ? ' pr">Likely: Promotions' : '">Likely: Primary inbox') + '</span></div><span class="su">' + esc(r.subject) + '</span>' + (r.pre ? '<span class="pre">' + esc(r.pre) + '</span>' : '') + '<div class="tiny soft">To: ' + esc(r.headers.To) + ' (made up)</div></div>';
         const tl = trackLine(r.track);
-        if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>' + tl; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { markTracked(f, r.track); f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} }; wireMark(box, f, r.track) }
+        if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>' + tl; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { markTracked(f, r.track); fitFrame(f, 10) } catch (e) {} }; wireMark(box, f, r.track) }
         else if (pvKind === 'text') box.innerHTML = top + '<pre class="txt">' + esc(r.text) + '</pre>' + tl;
         else box.innerHTML = top + '<pre class="txt">' + esc(Object.entries(r.headers).map(([k, x]) => k + ': ' + x).join('\n')) + '\n\n(' + r.bytes + ' bytes as MIME: plain text + HTML)</pre>';
       } catch (e) { fail(e) }
@@ -674,7 +677,7 @@ async function drawCompare(aid, si) {
     + '<section class="panel"><div class="hd"><h2>This automation</h2></div><div class="bd">' + (others.length ? '<p class="soft tiny" style="margin-bottom:6px">Its other emails:</p><div class="emlist sm">' + others.map(({x, k}) => emRow(a, x, k)).join('') + '</div>' : '<p class="soft tiny">This is its only email.</p>')
     + '<h4 style="margin:12px 0 6px;font-size:12.5px">History</h4><ul class="hist">' + [...a.hist].reverse().slice(0, 8).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul></div></section></div>';
   $('#view').innerHTML = h;
-  for (const [side, w] of [['old', r.old], ['new', r.new]]) { const f = $('.cmpp.' + side + ' iframe'); f.srcdoc = w.html; f.onload = () => { try { if (side === 'new' && nb) markBlanks(f.contentDocument); f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + 'px' } catch (e) {} } }
+  for (const [side, w] of [['old', r.old], ['new', r.new]]) { const f = $('.cmpp.' + side + ' iframe'); f.srcdoc = w.html; f.onload = () => { try { if (side === 'new' && nb) markBlanks(f.contentDocument); fitFrame(f, 24) } catch (e) {} } }
   if ($('#bksave')) $('#bksave').onclick = async () => {
     const fills = {}, leave = []; bl.forEach((b, j) => { const v = $('#bk' + j).value.trim(), x = $('[data-bl="' + j + '"]'); if (x && x.checked) leave.push(b.key); else if (v) fills[b.key] = v });
     if (!Object.keys(fills).length && !leave.length) { const f = $('[data-bk]'); if (f) f.focus(); toast('Type in a blank first.'); return }
@@ -695,7 +698,7 @@ async function drawCompare(aid, si) {
   const again = () => drawCompare(aid, si);
   $$('[data-pick]').forEach(x => x.onchange = () => { CMP[x.dataset.pick === 'old' ? 'o' : 'n'] = +x.value; again() });
   $$('[data-cv]').forEach(b => b.onclick = () => { if (CMP.view === b.dataset.cv) return; CMP.view = b.dataset.cv; again() });   /* drawn again: each frame then sizes itself to its email at the new width */
-  $$('[data-ct]').forEach(b => b.onclick = () => { CMP.tab = b.dataset.ct; $$('[data-ct]').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.cmpp').forEach(p => p.classList.toggle('on', p.dataset.side === CMP.tab)); const f = $('.cmpp.on iframe'); try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} });
+  $$('[data-ct]').forEach(b => b.onclick = () => { CMP.tab = b.dataset.ct; $$('[data-ct]').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.cmpp').forEach(p => p.classList.toggle('on', p.dataset.side === CMP.tab)); const f = $('.cmpp.on iframe'); try { fitFrame(f, 10) } catch (e) {} });
   const go = async (to, note, msg) => { try { await post('state-to', {a: a.id, to, note, s: si}); await load(true); toast(msg); again() } catch (e) { fail(e) } };
   if ($('#cmpok')) $('#cmpok').onclick = () => { if (confirm('Approve "' + a.name + '"' + (others.length ? ' (all ' + (others.length + 1) + ' emails)' : '') + '?\n\nApproving does not send anything: sending stays off.')) go('Approved', '', 'Approved. Nothing sends: sending stays off.') };
   if ($('#cmpno')) $('#cmpno').onclick = () => { $('#cmpdecl').classList.remove('hide'); $('#cmpdn').focus() };
