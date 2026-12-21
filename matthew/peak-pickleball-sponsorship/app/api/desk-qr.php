@@ -369,7 +369,7 @@ function homeSummary(string $me = ''): array {
     /* 12 Dec (Matthew: "lets add the 75 reviews to my daily todo list until all the 5 stars are gone"): his own line, today's 5-star batch,
        while 5-star reviews wait and today's cap has room; gone once today's batch is posted, and for good when no 5-star review waits */
     if (function_exists('rvOwner') && function_exists('rvDay') && function_exists('rvData') && rvOwner($me)) {
-        try { $cj = json_decode((string) @file_get_contents(rvData() . '/counts.json'), true); $w5 = (int) ($cj['stars']['5'] ?? 0);
+        try { $cj = json_decode((string) @file_get_contents(rvData() . '/counts.json'), true); $w5 = (int) ($cj['stars']['5'] ?? 0) + (int) ($cj['stars']['4'] ?? 0);   /* 21 Dec: the batch takes 4 and 5 stars */
             if ($w5 > 0) { $d = rvDay(); if ($d['left'] > 0) $o['five'] = ['n' => min($d['left'], $w5), 'waiting' => $w5, 'asOf' => date('Y-m-d')]; } }
         catch (Throwable $e) { error_log('peak home five-star: ' . $e->getMessage()); }
     }

@@ -297,7 +297,7 @@ function rvPost(string $hid, string $ticket, string $text, int $only = 0): array
     $team = $by !== RV_OWNER && in_array($by, RV_TEAM, true);   /* 10 Dec .9: the team's tickets post to 1-3 star reviews only */
     $teamNo = fn(int $n) => ['ok' => false, 'why' => 'ticket', 'error' => 'Tyler and Cammie reply to 1–3 star reviews; this one has ' . $n . ($n === 1 ? ' star' : ' stars') . ', so nothing was posted.'];
     if ($team && ($only || (int) $x['stars'] < 1 || (int) $x['stars'] > 3)) { rvLog($row + ['ok' => false, 'why' => 'ticket', 'error' => 'team: 1-3 stars only']); return $teamNo((int) $x['stars']); }
-    $starsNo = fn(int $n) => ['ok' => false, 'why' => 'stars', 'error' => 'That review has ' . $n . ($n === 1 ? ' star' : ' stars') . ' now, so it isn’t part of the 5-star batch. Nothing was posted; reply to it on its own.'];
+    $starsNo = fn(int $n) => ['ok' => false, 'why' => 'stars', 'error' => 'That review has ' . $n . ($n === 1 ? ' star' : ' stars') . ' now, so it isn’t part of the batch. Nothing was posted; reply to it on its own.'];
     if ($only && (int) $x['stars'] !== $only) { rvLog($row + ['ok' => false, 'why' => 'stars', 'error' => 'not ' . $only . ' stars']); return $starsNo((int) $x['stars']); }
     $T = rvToken();
     if (empty($T['tok'])) { rvLog($row + ['ok' => false, 'why' => 'permission', 'error' => $T['error']]); return rvPermFail($T['error']); }

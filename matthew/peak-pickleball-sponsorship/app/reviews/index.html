@@ -194,10 +194,10 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     });
     return c;
   }
-  /* the 5-star batch: every waiting 5-star review, ticked to start; one confirm posts the ticked ones, one after another */
+  /* the batch (21 Dec: 4 and 5 stars; was 5 only): every waiting 4-5 star review, ticked to start; one confirm posts the ticked ones, one after another */
   function batch(F) {
     var sec = el('section'); sec.id = 'batch';
-    sec.appendChild(el('p', 'soft small', 'Every 5-star review waiting for a reply, newest first, with J.A.R.V.I.S.’s draft. Read them, change any box (it saves as you leave it), untick any you don’t want, then post the ticked ones together. At most ' + (D.day ? D.day.cap : 75) + ' replies go out a day (all of them, one at a time too); the rest wait for tomorrow. Reviews with 1–4 stars stay one at a time.'));
+    sec.appendChild(el('p', 'soft small', 'Every 4- and 5-star review waiting for a reply, newest first, with J.A.R.V.I.S.’s draft. Read them, change any box (it saves as you leave it), untick any you don’t want, then post the ticked ones together. At most ' + (D.day ? D.day.cap : 75) + ' replies go out a day (all of them, one at a time too); the rest wait for tomorrow. Reviews with 1–3 stars stay one at a time.'));
     var tools = el('div', 'btools'), untick = el('button', 'btn', 'Untick all'), tick = el('button', 'btn', 'Tick all'), cnt = el('span', 'soft small'), dl = el('span', 'small'); cnt.id = 'bcount'; dl.id = 'dayleft'; dl.style.fontWeight = '700'; dl.textContent = dayText();
     untick.type = tick.type = 'button'; untick.id = 'buntick'; tick.id = 'btick';
     tools.appendChild(untick); tools.appendChild(tick); tools.appendChild(el('span', 'sp')); tools.appendChild(dl); tools.appendChild(cnt); sec.appendChild(tools);
@@ -259,7 +259,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
         else if (b.state === 'running') { w.cb.checked = true; w.st.className = 'bst'; w.st.textContent = next ? 'Waiting its turn.' : 'Posting…'; if (!next) next = w; }
         else if (/^(Posting…|Waiting its turn\.)$/.test(w.st.textContent)) { w.st.className = 'bst'; w.st.textContent = ''; }   /* ended before its turn: still waiting, still ticked */
       });
-      var top = $('bjob'); if (top) top.textContent = b.state === 'running' ? 'Posting the 5-star batch: ' + b.done + ' of ' + b.n + '.' : '';
+      var top = $('bjob'); if (top) top.textContent = b.state === 'running' ? 'Posting the batch: ' + b.done + ' of ' + b.n + '.' : '';
       if (b.state === 'running') { msg.className = 'msg'; msg.textContent = stopping ? 'Stopping after this one…' : 'Posting: ' + b.done + ' of ' + b.n + '. The server posts them, so you can leave this page; it keeps going.'; return; }
       var rest = b.n - b.posted - b.skipped, why = b.state === 'done' ? 'Done.' : b.state === 'cap' ? capMsg() : b.state === 'expired' ? 'Stopped: the batch ran out of time (30 minutes).' : b.state === 'refused' ? 'Stopped: ' + (b.error || 'Google didn’t take one.').replace(/[.!]?$/, '.') : b.error ? 'Stopped: ' + b.error.replace(/[.!]?$/, '.') : 'Stopped.';
       msg.className = 'msg ' + (b.state === 'refused' || (b.state === 'stopped' && b.error) ? 'bad' : 'good');
@@ -311,12 +311,12 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     if (j.day && !LOOK) m.appendChild(el('p', 'soft small', j.day.left > 0 ? 'Today: ' + j.day.posted + ' of ' + j.day.cap + ' replies posted, ' + j.day.left + ' left.' : 'Daily limit reached (' + j.day.cap + '). ' + (TEAM ? '1–3 star replies can still go out today.' : '4–5 star replies wait for tomorrow; 1–3 star replies can still go out.')));
     if (j.perm) m.appendChild(permBanner(j.perm));
     if (j.sync && j.sync.at) m.appendChild(el('p', 'soft small', 'Read from Google ' + when(j.sync.at) + '. Reviews are read again every night.'));
-    if (j.batch && j.batch.state === 'running' && !LOOK) { var bj = el('p', 'small', 'Posting the 5-star batch: ' + j.batch.done + ' of ' + j.batch.n + '.'); bj.id = 'bjob'; bj.style.fontWeight = '700'; bj.setAttribute('role', 'status'); m.appendChild(bj); VIEW = 'five'; }   /* 14 Dec: the server is posting his batch */
-    var F = TEAM ? [] : W.filter(function (x) { return x.stars === 5; });   /* newest first (the server's order); never the team's */
+    if (j.batch && j.batch.state === 'running' && !LOOK) { var bj = el('p', 'small', 'Posting the batch: ' + j.batch.done + ' of ' + j.batch.n + '.'); bj.id = 'bjob'; bj.style.fontWeight = '700'; bj.setAttribute('role', 'status'); m.appendChild(bj); VIEW = 'five'; }   /* 14 Dec: the server is posting his batch */
+    var F = TEAM ? [] : W.filter(function (x) { return x.stars >= 4; });   /* 21 Dec: 4 and 5 stars (Matthew) */   /* newest first (the server's order); never the team's */
     if (!F.length && VIEW === 'five') VIEW = 'one';
     if (F.length) {   /* the two views: one at a time, or the 5-star batch */
       var tb = el('div', 'tabs'); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'How to reply');
-      [['one', 'One at a time (' + W.length + ')'], ['five', '5-star batch (' + F.length + ')']].forEach(function (v) {
+      [['one', 'One at a time (' + W.length + ')'], ['five', '4–5 star batch (' + F.length + ')']].forEach(function (v) {
         var b = el('button', null, v[1]); b.type = 'button'; b.id = 'tab-' + v[0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', VIEW === v[0] ? 'true' : 'false');
         b.addEventListener('click', function () { if (BUSY || VIEW === v[0]) return; VIEW = v[0]; try { history.replaceState(null, '', v[0] === 'five' ? '#five' : location.pathname + location.search); } catch (e) {} draw(D); });
         tb.appendChild(b);

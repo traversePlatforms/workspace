@@ -207,7 +207,7 @@ body.viewing .tile{cursor:pointer}
   function summary(S, tiles) {
     var box = $('sum'); box.textContent = ''; S = S || {};
     var ok = function (x) { return x && typeof x.n === 'number'; };
-    var T = [['five', 'Post today’s 5-star review replies'], ['tosign', 'Contracts for you to sign'], ['tours', 'Tours today'], ['reviews', 'Google reviews waiting for a reply'], ['cancels', 'Sessions cancelled on players this week'], ['contracts', 'Sponsor contracts waiting to be signed']];
+    var T = [['five', 'Post today’s 4–5 star review replies'], ['tosign', 'Contracts for you to sign'], ['tours', 'Tours today'], ['reviews', 'Google reviews waiting for a reply'], ['cancels', 'Sessions cancelled on players this week'], ['contracts', 'Sponsor contracts waiting to be signed']];
     var ul = el('ul', 'todo');
     T.forEach(function (t) {
       var x = S[t[0]]; if (t[0] === 'tours' && x && typeof x.today === 'number') x = { n: x.today, week: x.week, asOf: x.asOf, to: x.to }; if (!ok(x)) return;
@@ -217,7 +217,7 @@ body.viewing .tile{cursor:pointer}
       var sp = el('span', null, t[0] === 'cancels' && x.old ? 'Sessions cancelled on players' : t[0] === 'reviews' && x.low ? '1–3 star Google reviews waiting for a reply' : t[1]);   /* 11 Dec: the review team's count is 1-3 stars only */
       if (t[0] === 'tours') sp.appendChild(el('small', null, num(x.week) + ' this week, today to Sunday'));
       if (t[0] === 'cancels' && x.old) sp.appendChild(el('small', null, 'the week of ' + sday(x.from) + '–' + sday(x.asOf) + ', the newest CourtReserve has given'));
-      if (t[0] === 'five') sp.appendChild(el('small', null, num(x.waiting) + ' five-star waiting in all · tap to open the 5-star batch'));   /* 12 Dec: Matthew's daily batch */
+      if (t[0] === 'five') sp.appendChild(el('small', null, num(x.waiting) + ' four- and five-star waiting in all · tap to open the batch'));   /* 12 Dec: Matthew's daily batch */
       if (t[0] === 'tosign') sp.appendChild(el('small', null, 'Tap to open Contracts and sign'));   /* 10 Dec: straight to the list; 11 Dec: the one Contracts page */
       li.appendChild(sp); var u = sumHref(t[0], tiles); if (u) linkLine(li, u); ul.appendChild(li);
     });

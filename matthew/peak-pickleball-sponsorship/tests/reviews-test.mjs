@@ -236,13 +236,17 @@ try {
   ok((await cli(['unskip', E4])).j.ok, 'unskip the skipped one again');
 
   console.log('The 5-star batch (desk)');
-  const p0 = G.puts.length, items = (ids) => ids.map((h) => ({ id: h, text: 'Thank you so much! See you on the courts! (' + h.slice(0, 4) + ')' }));
+  let p0 = G.puts.length, items = (ids) => ids.map((h) => ({ id: h, text: 'Thank you so much! See you on the courts! (' + h.slice(0, 4) + ')' }));
   ok((await sl('rvbatch', { items: items([E1]), approve: true }))._status === 403 && (await cc('rvbatch', { items: items([E1]), approve: true }))._status === 403, 'a seller and Claude Check: rvbatch 403');
   ok((await m('rvbatch', { items: items([E1]), approve: true }, { 'X-View-As': 'Test Seller' }))._status === 403, 'while seeing someone else’s desk: no batch');
   const asb = dphp(['as', 'Test Admin', 'rvbatch'], JSON.stringify({ items: items([E1]), approve: true }));
   ok(asb.status !== 0 && /never through J\.A\.R\.V\.I\.S\.|not one of the desk actions J\.A\.R\.V\.I\.S\. runs/.test(asb.stdout), 'php desk.php as (J.A.R.V.I.S.): rvbatch refused');
   ok((await m('rvbatch', { items: items([E1]) }))._status === 400, 'without the confirm tap: refused');
-  ok(/Only 5-star/.test((await m('rvbatch', { items: items([E1, CAT]), approve: true })).error) && /Only 5-star/.test((await m('rvbatch', { items: items([DAN]), approve: true })).error), 'a 4-star or 3-star review in the batch: refused');   /* 10 Dec .9: DAN, since newest first puts BOB on top of the page (posted above) */
+  ok(/Only 4- and 5-star/.test((await m('rvbatch', { items: items([DAN]), approve: true })).error), 'a 3-star review in the batch: refused');   /* 21 Dec: 4 stars now go in the batch */
+  { const b0 = await m('rvbatch', { items: items([CAT]), approve: true, hold: true }); const t0j = JSON.parse(readFileSync(join(RVD, 'tickets', 'batch-' + b0.ticket + '.json'), 'utf8'));
+    ok(b0.ok && b0.n === 1 && t0j.stars[CAT] === 4, '21 Dec: a 4-star review goes in the batch (its stars kept on the ticket)');
+    const q0 = await m('rvbatchpost', { ticket: b0.ticket, ...items([CAT])[0] });
+    ok(q0.ok && G.puts.length === p0 + 1 && G.puts[p0].path === LOC + '/reviews/R-CAT/reply', 'the 4-star one posts from the batch (the server tool checked it still has 4 stars)'); p0 = G.puts.length; }
   ok(/Fill in/.test((await m('rvbatch', { items: [{ id: E1, text: 'Thanks [name]!' }], approve: true })).error), 'a [bracketed] slot: refused');
   const b1 = await m('rvbatch', { items: items([E1, E2]), approve: true, hold: true });   /* hold (tests only): the ticket alone, posted here by rvbatchpost (the page path before 14 Dec) */
   ok(b1.ok && /^[a-f0-9]{32}$/.test(b1.ticket) && b1.n === 2 && G.puts.length === p0, 'his confirm: a batch ticket for 2, nothing posted yet');
@@ -279,7 +283,7 @@ try {
   console.log('The 5-star batch (page)');
   await send('Page.navigate', { url: ORIGIN + '/reviews/#five' });
   await waitFor(`!!document.querySelector('#batch .brow')`, 'the batch view');
-  ok(await js(`(()=>{const r=[...document.querySelectorAll('#batch .brow')];return r.length===5&&r.every(x=>x.querySelector('input[type=checkbox]').checked&&x.querySelector('textarea')&&/★★★★★/.test(x.querySelector('.stars').textContent))&&document.getElementById('tab-five').getAttribute('aria-selected')==='true'&&document.getElementById('tab-five').textContent.includes('5-star batch (5)')})()`), 'the batch: 5 waiting 5-star reviews, each with its box, ticked to start; no 1-4 star');
+  ok(await js(`(()=>{const r=[...document.querySelectorAll('#batch .brow')];return r.length===5&&r.every(x=>x.querySelector('input[type=checkbox]').checked&&x.querySelector('textarea')&&/★★★★★/.test(x.querySelector('.stars').textContent))&&document.getElementById('tab-five').getAttribute('aria-selected')==='true'&&document.getElementById('tab-five').textContent.includes('4–5 star batch (5)')})()`), 'the batch: 5 waiting 5-star reviews, each with its box, ticked to start; no 1-3 star (the 4-star one was posted above)');
   ok(await js(`document.getElementById('bgo').textContent==='Post 5 ticked replies'&&!document.querySelector('#batch .brow textarea[readonly]')`), '"Post 5 ticked replies"');
   ok(await js(`(()=>{document.getElementById('buntick').click();const a=document.getElementById('bgo');const r=a.textContent==='Post 0 ticked replies'&&a.disabled;document.getElementById('btick').click();return r&&document.getElementById('bgo').textContent==='Post 5 ticked replies'})()`), 'Untick all / Tick all');
   await shot('reviews-batch.png');
@@ -511,7 +515,7 @@ try {
   await shot('reviews-batch-server.png');
   await send('Page.navigate', { url: ORIGIN + '/home/' }); await sleep(1200);
   await send('Page.navigate', { url: ORIGIN + '/reviews/' });
-  await waitFor(`!!document.getElementById('bjob')&&/^Posting the 5-star batch: \\d of 3\\./.test(document.getElementById('bjob').textContent)`, 'back on the page: Posting the 5-star batch: x of 3');
+  await waitFor(`!!document.getElementById('bjob')&&/^Posting the batch: \\d of 3\\./.test(document.getElementById('bjob').textContent)`, 'back on the page: Posting the 5-star batch: x of 3');
   ok(await js(`document.getElementById('tab-five').getAttribute('aria-selected')==='true'&&/^Posting: \\d of 3\\./.test(document.getElementById('bmsg').textContent)&&document.getElementById('bgo').disabled&&[...document.querySelectorAll('#batch .brow')].filter(r=>r.querySelector('input').checked).every(r=>${JSON.stringify(pick)}.includes(r.getAttribute('data-id')))`), 'came back: the batch view, "Posting: x of 3", only its own rows ticked, Post off while it runs');
   await shot('reviews-batch-server-back.png');
   await waitFor(`/^Done\\. 3 posted\\./.test(document.getElementById('bmsg').textContent)`, 'Done. 3 posted.', 30000); G.delay = 0;
