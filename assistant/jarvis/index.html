@@ -1682,7 +1682,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
      status and the icons; the phone header shows the weather and the next event only. An item with nothing to show is left out. They are
      drawn from what the page already has (the status refresh every minute; the weather on its own 25-minute timer) and repainted by the
      clock's 20-second tick, so "in 40 min" stays right without asking the server again. */
-  S.wx = null; S.wxAt = 0; S.cashUntil = 0; var cashT = null;
+  S.wx = null; S.wxAt = 0; S.cashUntil = 0; var cashT = null; S.billUntil = 0; var billT = null;
   var GL_TWO = function (n) { return (n < 10 ? '0' : '') + n; };
   function glYmd(d) { return d.getFullYear() + '-' + GL_TWO(d.getMonth() + 1) + '-' + GL_TWO(d.getDate()); }
   function glHm(ms) { var d = new Date(ms); return (d.getHours() % 12 || 12) + ':' + GL_TWO(d.getMinutes()); }
@@ -1716,8 +1716,16 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     var b = S.st && S.st.money && S.st.money.bank, n = b && b.next; if (!n) return null;
     var when = n.days < 0 ? 'late' : n.days === 0 ? 'today' : n.days === 1 ? 'tomorrow' : 'in ' + n.days + ' days';
     var v = n.kind === 'pay' ? 'Payday ' + n.day : oneLine(n.label, 18) + (n.amount != null ? ' ' + usd(n.amount) : '') + ' ' + when;
-    return { k: 'mn', l: n.kind === 'pay' ? 'Payday' : 'Next bill', v: v, cls: n.red ? 'red' : '', fn: function () { moneySheet(); },
+    if (n.kind === 'pay') return { k: 'mn', l: 'Payday', v: v, cls: n.red ? 'red' : '', fn: function () { moneySheet(); },
       t: (n.red && n.warn ? 'Bill warning: ' + n.warn + ' ' : '') + 'Tap to open Money (read only).' };
+    /* 22 Dec (Matthew: "blur out the next bill on jarvis similar to how you do it with cash on hand"): hidden the same way, a blurred
+       stand-in; a tap shows it for 15 seconds, and a tap while it shows opens Money. Red still shows (no figures in that). */
+    var on = S.billUntil > Date.now();
+    return { k: 'mn', l: 'Next bill', v: on ? v : 'Bill $000 soon', blur: !on, cls: n.red ? 'red' : '', fn: function () {
+      if (S.billUntil > Date.now()) { moneySheet(); return; }
+      clearTimeout(billT); S.billUntil = Date.now() + 15000; billT = setTimeout(paintGlance, 15050); paintGlance();
+    }, aria: on ? 'Next bill ' + v + ': tap to open Money' : 'Next bill, hidden: tap to show it for 15 seconds',
+      t: on ? (n.red && n.warn ? 'Bill warning: ' + n.warn + ' ' : '') + 'Tap to open Money (read only).' : (n.red ? 'Bill warning. ' : '') + 'Hidden while your screen may be shared. Tap to show it for 15 seconds.' };
   }
   function gCash() {
     var b = S.st && S.st.money && S.st.money.bank; if (!b || !b.accounts || !b.accounts.length || b.cash == null) return null;
