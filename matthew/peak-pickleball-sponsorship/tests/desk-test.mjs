@@ -1882,6 +1882,10 @@ try {
           const GM2 = inL({ from: 'someone.else@gmail.com', name: 'Some One', subject: 'Question', at: t0 - 2000, text: 'ZZGMAIL hi', mid: 'AAMkDM2', mb: MB, imid: '<dm2@gmail.com>' });
           const EVT = inL({ from: 'events@overdrivetest.com', name: 'Events', subject: 'RE: Partnering with Peak Pickleball', at: t0 - 1900, text: 'ZZEVT yes', mid: 'AAMkDM3', mb: MB, imid: '<dm3@overdrivetest.com>' });
           const MIA = inL({ from: 'mia@sitematchtest.com', name: 'Mia Site', subject: 'Saw your email', at: t0 - 1800, text: 'ZZMIA hello', mid: 'AAMkDM4', mb: MB, imid: '<dm4@sitematchtest.com>' });
+          /* 21 Dec (LANFest): the same thread answered from another domain; only the subject ties it to the blast */
+          const LAN = inL({ from: 'jacob@lfestsubjtest.org', name: 'Jacob Lan', subject: 'Re: Partnering with Peak Pickleball', at: t0 - 1750, text: 'ZZLAN power and internet', mid: 'AAMkDM5', mb: MB, imid: '<dm5@lfestsubjtest.org>' });
+          const NRE = inL({ from: 'nora@norethreadtest.org', name: 'Nora', subject: 'Partnering with Peak Pickleball', at: t0 - 1740, text: 'ZZNRE hi', mid: 'AAMkDM6', mb: MB, imid: '<dm6@norethreadtest.org>' });
+          const STF = inL({ from: 'teammate@peakpickleball.us', name: 'Team Mate', subject: 'Re: Partnering with Peak Pickleball', at: t0 - 1730, text: 'ZZSTF note', mid: 'AAMkDM7', mb: MB, imid: '<dm7@peakpickleball.us>' });
           const vJ = viaOf(JAMES), vG = viaOf(GM2), vE = viaOf(EVT), vM = viaOf(MIA);
           const MYD = await mm('myleads'), BID = await b('inbox');
           ok(vJ.how === 'domain' && vJ.own === 'me' && vJ.to === 'events@overdrivetest.com' && vJ.k === 'sent' && ids(MYD).includes(JAMES) && !ids(BID).includes(JAMES), 'a new email from a colleague on the domain the blast went to (new subject, no thread): matched by domain, in My leads, not the shared Inbox');
@@ -1889,6 +1893,10 @@ try {
           ok(vG.k === 'none' && vG.own === 'inbox' && ids(await b('inbox')).includes(GM2) && !ids(MYD).includes(GM2), 'a gmail.com sender after a blast to another gmail.com address: no match, the shared Inbox');
           ok(vE.how === 'address' && vE.own === 'me' && ids(MYD).includes(EVT), 'the address the blast went to: matched by address, as before');
           ok(vM.how === 'site' && vM.own === 'me' && vM.org === CS.id && ids(MYD).includes(MIA) && cardOf(await mm('data'), CS.id).touches.some((t) => t.mail && t.mail.from === 'mia@sitematchtest.com'), 'a sender on a card’s website domain, the card’s blast went to a gmail address: matched by the card (site), in My leads, on the card');
+          ok(viaOf(LAN).how === 'subject' && viaOf(LAN).own === 'me' && viaOf(LAN).k === 'sent' && ids(MYD).includes(LAN) && !ids(BID).includes(LAN) && !JSON.stringify(BID).includes('ZZLAN'), 'a reply (Re:) to the blast from a domain nobody wrote to: matched by the subject, in My leads, not the shared Inbox');
+          ok(viaOf(NRE).k === 'none' && ids(BID).includes(NRE) && !ids(MYD).includes(NRE), 'the same words without Re: (not a reply): no subject match, the shared Inbox');
+          ok(viaOf(STF).how !== 'subject' && viaOf(STF).own !== 'me' && !ids(MYD).includes(STF), 'a Re: from Peak’s own team is never matched by the subject (it stays the team’s)');
+          ok((await b('inboxdone', { iid: NRE, on: true })).ok, 'Done on that one');
           ok(viaOf(OLD).k === 'none' && ids(await b('inbox')).includes(OLD) && !ids(MYD).includes(OLD), 'an email already in the log stays where it is (its via was kept on arrival)');
           inject('metaSet("inbox:v", "0"); echo "ok";');
           ok(ids(await b('inbox')).includes(OLD) && !ids(await mm('myleads')).includes(OLD) && ids(await mm('myleads')).includes(JAMES), 'and after a rebuild from inbox.log, still the shared Inbox');

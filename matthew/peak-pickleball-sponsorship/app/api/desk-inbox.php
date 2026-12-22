@@ -190,6 +190,12 @@ function inSiteSend(string $dom, int $t, array $S): ?array {
     }
     return $best;
 }
+/** a reply's subject with its Re:/Fwd: prefixes off, lower case; '' when it isn't a reply or is too short to say anything (21 Dec) */
+function inSubjKey(string $s): string {
+    $s = trim($s); if (!preg_match('/^(re|aw|sv)\s*:/i', $s)) return '';
+    $k = mb_strtolower(trim((string) preg_replace('/^(\s*(re|fw|fwd|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i', '', $s)));
+    return mb_strlen($k) >= 12 ? $k : '';
+}
 /** the send an email answers: the newest one to their address before it came, else the newest one to the card it is on, else (11 Dec, $dom)
     the newest one to their domain, else the newest one to a card on their domain that got an automated send; own: me | inbox */
 function inViaOf(array $R, array $S, bool $dom = true): array {
@@ -200,6 +206,10 @@ function inViaOf(array $R, array $S, bool $dom = true): array {
     $d = $dom ? inDomOf($from) : '';
     if (!$best && $d !== '') { $how = 'domain'; foreach ($S as $x) if (inDomOf($x['to']) === $d && $x['at'] < $t && (!$best || $x['at'] >= $best['at'])) $best = $x; }
     if (!$best && $d !== '') { $how = 'site'; $best = inSiteSend($d, $t, $S); }
+    /* 21 Dec (Matthew: "any responses to my automation should immediately go to me"): Jacob Anderson of LANFest got the expo follow-up at
+       his lanfest.com address and answered it from lfest.org, in the same thread. Address, card and domain all missed, so it sat in the
+       shared Inbox. Now a reply ("Re: ...") from outside Peak (never our own team's emails) whose subject is an automated send's subject is matched to the newest such send before it */
+    if (!$best && $from !== '' && !(function_exists('inOurs') && inOurs($from))) { $sj = inSubjKey((string) ($R['subject'] ?? '')); if ($sj !== '') { $how = 'subject'; foreach ($S as $x) if (inAutoSend($x) && $x['at'] < $t && inSubjKey('Re: ' . $x['subject']) === $sj && (!$best || $x['at'] >= $best['at'])) $best = $x; } }
     if (!$best) return ['k' => 'none', 'own' => 'inbox', 'how' => '', 'by' => '', 'at' => 0, 'subject' => '', 'l' => '', 'to' => '', 'set' => inNow()];
     $by = $best['k'] === 'sent' ? ($best['by'] !== '' ? $best['by'] : IN_OWNER) : $best['by'];
     /* a desk email Claire sent for Matthew (2026-11-24, desk-outreach.php) is his: for, from outreach.log by the send's ref */
@@ -403,7 +413,7 @@ function inApply(?array $R, array $r): ?array {
         case 'ndr': $R['ndr'] = ['to' => array_values(array_map('strval', (array) ($r['to'] ?? []))), 'at' => $at]; if (($R['cat'] ?? '') !== 'other') { $R['cat'] = 'other'; $R['why'] = 'bounce'; } break;
         case 'rmail': $x = $r; unset($x['t'], $x['iid']); $R['rmails'][(string) $r['ref']] = $x; break;
         /* My leads (2026-11-24) */
-        case 'via': if (empty($R['via']) && is_array($r['via'] ?? null)) $R['via'] = $r['via']; break;
+        case 'via': if ((empty($R['via']) || !empty($r['fix'])) && is_array($r['via'] ?? null)) $R['via'] = $r['via']; break;   /* fix: a corrected match (21 Dec, LANFest) */
         case 'toin': $R['toin'][] = ['to' => (string) ($r['to'] ?? ''), 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'mback': $R['mback'][] = ['by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'outcome': $R['outcomes'][] = ['st' => (string) ($r['st'] ?? ''), 'amount' => isset($r['amount']) ? (int) $r['amount'] : null, 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at]; break;
