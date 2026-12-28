@@ -27,7 +27,10 @@ const CM_OWNER = 'Matthew Sharpe';
 const CM_FROM = '2026-11-01';
 const CM_START = '2026-08-14';           /* 17 Dec (Matthew: "the 2% only include new sponsors obtained since start of employment"): his start date
                                             (Surge agreement 1.5); a sponsor whose first payment to Peak is before it never counts */            /* the desk's first sponsor deals were made after this */
-const CM_REAL_PAY = ['10462'];   /* 18 Dec (Matthew: "Toms payment went through and is still in the system"): QuickBooks Payments he has checked are real money
+const CM_REAL_PAY = [];         /* 28 Dec: 10462 taken out (see CM_NOT_MONEY) */
+const CM_NOT_MONEY = ['10462'];  /* 28 Dec 2026 (Matthew: "yes change commissions to $1,250 too"): QuickBooks Payments that are not money Peak has, left out
+                                     with no doubt note. 10462 is Traveling Tom's 1 Dec $1,250 that bounced; the 7 Dec sales receipt is the real one. This
+                                     reverses the 18 Dec CM_REAL_PAY entry. */   /* 18 Dec (Matthew: "Toms payment went through and is still in the system"): QuickBooks Payments he has checked are real money
                                      of their own, never the same money as a same-size payment beside them: counted, no doubt shown */
 const CM_SYS = 2; const CM_FIRST = 10; const CM_LATER = 5;
 const CM_TTL = 600;                      /* QuickBooks read again on page open after 10 minutes */
@@ -154,7 +157,7 @@ function cmBuild(array $raw): array {
         $first = ''; foreach (array_keys($cust) as $c) if (!empty($old[$c]) && ($first === '' || $old[$c] < $first)) $first = (string) $old[$c];
         if ($first !== '') { $before[] = ['id' => $id, 'company' => $S['company'], 'first' => $first]; continue; }
         $from = max(CM_FROM, date('Y-m-d', $S['made'] - 30 * 86400));
-        $mine = array_values(array_filter($tx, fn($t) => isset($cust[$t['cust']]) && $t['day'] >= $from && $t['amount'] !== 0));
+        $mine = array_values(array_filter($tx, fn($t) => isset($cust[$t['cust']]) && $t['day'] >= $from && $t['amount'] !== 0 && !($t['type'] === 'Payment' && in_array((string) $t['id'], CM_NOT_MONEY, true))));
         usort($mine, fn($a, $b) => [$a['day'], $a['type'], $a['id']] <=> [$b['day'], $b['type'], $b['id']]);
         $pays = []; $doubt = [];
         if ($mine) {
