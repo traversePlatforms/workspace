@@ -1596,7 +1596,7 @@ Goal (Matthew): finish everything by the end of the year so Peak runs on its own
 - [ ] **Build the sponsorship fulfillment app.** **28 Dec:** plan doc https://claude.ai/artifact/VmR8gxT7mBLeEKk6Zo5Zfg; first version being built (Traverse tile, Peak bubble). Yours after: who handles each Peak task, which tiers get the extras, who runs the lobby TV.
 - [ ] **Send the sales app to Bryce** (Houston install hl-f98938). **28 Dec:** his admin sign-in "Bryce" is made, with no invite sent; the code is in ~/.ssh/houston-test-codes.txt. Sending it to him waits for Matthew's go.
 - [ ] **In the office: find Bryce's branding (logo, colors, his company's social accounts)** so we can build his app out for him and take some of the guesswork off him (Matthew 28 Dec).
-- [ ] **Tracerfy: sign up today** (tracerfy.com, no card to sign up), add $20 and upload traverse/business/solarexit-poc/out/tracerfy-top-1000-for-james.csv. Send Claude the results file.
+- [ ] **Tracerfy: add credits** (account made + API connected 28 Dec; balance $0). Claude runs the Solar Exit list through the API on your go and loads the phones.
 - [ ] **Send James 500–1,000 Solar Exit leads WITH phone numbers.** You sign up at tracerfy.com, add $20 and upload tracerfy-top-1000-for-james.csv; Claude loads the phones and sends the list.
 - [ ] **James / Grease Trap: restaurants in his 203 Bay Area zip codes, plus county health inspection violations as a sign they need grease-trap work** (his email of 22 Dec, Traverse inbox). Claude researches what each county publishes, then builds the list. **28 Dec: research and build STARTED** (traverse/business/greasetrap-revlution/).
 
