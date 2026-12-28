@@ -1,0 +1,44 @@
+:root{--navy:#13294b;--acc:#d6400c;--bg:#f4f6f9;--card:#fff;--line:#dde3ec;--mut:#5a6b85;--ok:#1d7a3a;--warn:#a1400a;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--navy)}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+.top{background:var(--navy);color:#fff;padding:12px 0}
+.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{font-size:19px;margin:0;flex:1}
+.top .home{color:#cfd8e6;text-decoration:none;font-size:14px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#e8edf4;color:var(--navy)}
+.top .chip{background:#24406b;color:#fff}
+.chip.on{background:#d7f0de;color:var(--ok)}.chip.warn{background:#fde8d7;color:var(--warn)}.chip.bad{background:#fde2e0;color:var(--bad)}
+.crumbs{padding-top:12px;font-size:14px;color:var(--mut)}.crumbs a{color:var(--navy)}
+main{padding-top:10px;padding-bottom:60px}
+h2{font-size:20px;margin:16px 0 8px}h3{font-size:16px;margin:18px 0 8px}
+.mut{color:var(--mut)}.small{font-size:13px}
+.bubbles{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+.bubble{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:170px;height:170px;border-radius:50%;text-decoration:none;color:#fff;box-shadow:0 4px 16px rgba(19,41,75,.18);text-align:center;padding:16px}
+.bubble img{height:26px;filter:brightness(0) invert(1)}.bubble b{font-size:16px}.bubble span{font-size:13px;opacity:.85}
+.bubble.soon{background:#e3e8ef;color:var(--mut);box-shadow:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+a.card{display:block;text-decoration:none;color:inherit}a.card:hover{border-color:#9fb0c8}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row .grow{flex:1;min-width:160px}
+.counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.warns div{background:#fff4ec;border:1px solid #f6c9a8;color:var(--warn);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px}
+.warns div.unsigned{background:#fdecea;border-color:#f3b8b2;color:var(--bad);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.stat b{display:block;font-size:18px}.stat span{font-size:13px;color:var(--mut)}
+.item{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.item:first-of-type{border-top:0}.item .grow{flex:1;min-width:200px}.item .nm{font-weight:600}
+.item .meta{font-size:13px;color:var(--mut)}.item .late{color:var(--bad);font-weight:700}
+.proof{font-size:13px;background:#eef7f0;border-radius:8px;padding:6px 8px;margin-top:4px;color:#24543a}.proof img{max-width:160px;border-radius:6px;display:block;margin-top:4px}
+button,.btn{font:600 13px system-ui,sans-serif;border:1px solid #b9c5d6;background:#fff;color:var(--navy);border-radius:9px;padding:6px 10px;cursor:pointer;text-decoration:none;display:inline-block}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}button.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;border:1px solid #c3cddb;border-radius:8px;padding:6px 8px;background:#fff;color:inherit}
+textarea{width:100%;min-height:90px}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
+.qr{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.qr canvas{width:150px;height:150px;border:1px solid var(--line);border-radius:8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;z-index:9}
+.toast.err{background:var(--bad)}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button.on{background:var(--navy);color:#fff}
+.edit{background:#f7f9fc;border:1px dashed #b9c5d6;border-radius:10px;padding:10px;margin-top:8px;width:100%}
+.edit label{display:block;font-size:13px;color:var(--mut);margin-top:6px}
+@media(max-width:600px){.bubble{width:140px;height:140px}}

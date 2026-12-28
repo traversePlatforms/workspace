@@ -1,0 +1,10 @@
+[Unit]
+Description=Sponsor fulfillment run, hourly at :17
+
+[Timer]
+OnCalendar=*:17
+Persistent=false
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

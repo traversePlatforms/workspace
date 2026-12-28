@@ -1,0 +1,9 @@
+Options -Indexes
+<FilesMatch "^(lib|auth|run)\.php$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
