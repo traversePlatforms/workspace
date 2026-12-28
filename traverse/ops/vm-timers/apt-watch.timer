@@ -1,0 +1,9 @@
+[Unit]
+Description=Apartment alerts, 8 am and 6 pm
+
+[Timer]
+OnCalendar=*-*-* 08,18:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target
