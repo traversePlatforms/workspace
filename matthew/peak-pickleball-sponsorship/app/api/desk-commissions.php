@@ -37,12 +37,12 @@ const CM_TEST = ['matt house', 'brandon test', 'matt test', 'brqnd 2wr'];
 const CM_SEED_OTHER = ['9b7e349a2f', 'c92f13dc45', 'a2a8433c9e', 'ba21298061', '4b01ccf9c0'];
 /* 28 Dec 2026 (Matthew: "add suri and muthu to my landed commissions at 10% I will see what price point and what dates they are but add it so I do not
    forget"): deals that came from his outreach but were closed off the desk, by someone else, so the desk has no sponsor card for them. Each counts at
-   'rate'% of every payment QuickBooks shows from a customer whose name matches 'match' (read only), paid on the paycheck after it comes in. Wildcraft
+   'rate'% of every payment QuickBooks shows from a customer whose name matches 'match' or whose id is in 'cust' (read only), paid on the paycheck after it comes in. Wildcraft
    replied to his venue email 8 Dec and he set up their tour for 12 Dec; Nneka signed the agreement and took the deposit without telling him. */
 const CM_LANDED = [
     ['key' => 'wildcraft', 'company' => 'Wildcraft Farmers Market', 'who' => 'Sari Kimbell (owner) and Muthu', 'what' => 'Event rental', 'closedBy' => 'Nneka',
-     'rate' => 10, 'match' => 'wildcraft', 'since' => '2026-12-08',
-     'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took a deposit. Price and dates still to confirm.'],
+     'rate' => 10, 'match' => 'wildcraft', 'cust' => ['100000301'], 'since' => '2026-12-08',
+     'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took the deposit (QuickBooks invoice 1237, 21 Dec: Multicourt Rental, January deposit, under Sari Kimbell). Full price and dates still to confirm.'],
 ];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
 const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%)'];
@@ -198,7 +198,7 @@ function cmBuild(array $raw): array {
     foreach (CM_LANDED as $L) {
         $lines = [];
         foreach ($tx as $t) {
-            if ($t['amount'] === 0 || $t['day'] < $L['since'] || !str_contains(cmNorm($t['name']), $L['match'])) continue;
+            if ($t['amount'] === 0 || $t['day'] < $L['since'] || !(str_contains(cmNorm($t['name']), $L['match']) || in_array((string) $t['cust'], (array) ($L['cust'] ?? []), true))) continue;
             $amt = $t['type'] === 'RefundReceipt' ? -abs($t['amount']) : $t['amount']; $com = (int) round($amt * $L['rate'] / 100);
             $payday = cmNextPayday($t['day']); $pm = substr($payday, 0, 7);
             $lines[] = ['day' => $t['day'], 'amount' => $amt, 'src' => ($t['type'] === 'SalesReceipt' ? 'Sales receipt' : ($t['type'] === 'RefundReceipt' ? 'Refund' : 'Payment')) . ' from ' . $t['name'],
