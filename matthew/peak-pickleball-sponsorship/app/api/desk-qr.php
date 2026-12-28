@@ -96,9 +96,18 @@ function appLevel(string $name, string $app): ?string {
      props=all       every proposal, deal, contract and expo quote, read only unless the proposal rights say more (Bria, Lance)
      props=credited  besides their own, the proposals credited to them (desk-deals.php dlCredit: who booked the latest tour; Cai)
    Nothing set = mine / own: the companies they have a hand in, as before. Who changes a proposal stays prAll / prMakes. */
-const DESK_SEE = ['leads' => ['all', 'mine'], 'props' => ['all', 'credited', 'own']];
+const DESK_SEE = ['leads' => ['all', 'mine'], 'props' => ['all', 'credited', 'own'], 'matt' => ['hide', 'show']];   /* matt (28 Dec 2026, Matthew on Valeria: "Make sure she cant see my leads"): hide = his cards are left out on the server */
+/** 28 Dec 2026: the cards that are Matthew's: the ones he owns and the ones in his My-leads lane (a touch is one of his My-leads emails) */
+function mattIds(): array {
+    $P = function_exists('inPrivate') ? inPrivate() : ['m' => [], 'i' => [], 'r' => []]; $o = [];
+    foreach (recsAll('sponsor') as $id => $R) {
+        if (strcasecmp(trim((string) ($R['owner'] ?? '')), 'Matthew Sharpe') === 0) { $o[(string) $id] = 1; continue; }
+        foreach (($R['touches'] ?? []) as $t) if ((function_exists('inPrivHit') && inPrivHit($t['mail'] ?? null, $P)) || isset($P['r'][(string) ($t['ref'] ?? '')])) { $o[(string) $id] = 1; break; }
+    }
+    return $o;
+}
 function deskSee(string $name): array {
-    $o = ['leads' => 'mine', 'props' => 'own'];
+    $o = ['leads' => 'mine', 'props' => 'own', 'matt' => 'show'];
     foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0 && is_array($a['desk'] ?? null))
         foreach (DESK_SEE as $k => $vals) if (in_array((string) ($a['desk'][$k] ?? ''), $vals, true)) $o[$k] = (string) $a['desk'][$k];
     return $o;

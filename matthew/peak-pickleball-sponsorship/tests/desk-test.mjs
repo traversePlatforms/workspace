@@ -5549,6 +5549,15 @@ try {
       /* 9 Dec 2026 (Matthew: Scott and Brandon get "full view of the Leads/pipeline", like his Mine / Everyone): a per-person setting,
          overturning 7 Dec's "Brandon keeps Leads mine-only" */
       ok(/leads mine -> all/.test(php(['setdesk', 'Brandon Long', 'leads=all'])) && (await bl7('data')).me.leadsAll === true && (await s7('data')).me.leadsAll === false, 'setdesk "Brandon Long" leads=all: Brandon gets the Everyone switch (9 Dec); another seller still not');
+      /* 28 Dec 2026 (Matthew on Valeria Mena: "Make sure she cant see my leads"): setdesk matt=hide leaves Matthew's cards out on the server */
+      { const V7 = addAccount('Hide Seller', 'seller'), v7 = client(); await v7('signin', { code: V7 });
+        const mine = (DM.sponsor.recs || []).filter((r) => r.owner === 'Matthew Sharpe'), before = (await v7('data')).sponsor.recs.length;
+        ok(/matt=hide/.test(String((() => { try { php(['setdesk', 'Hide Seller', 'matt=hidden']); return ''; } catch (e) { return String(e.stderr); } })())), 'setdesk names matt=hide|show when the value is wrong');
+        php(['setdesk', 'Hide Seller', 'matt=hide']); const DV = await v7('data'), sid = mine[0] && mine[0].id;
+        const tried = sid ? await v7('note', { world: 'sponsor', id: sid, note: 'x' }) : { ok: false, error: 'No such lead.' };
+        ok(mine.length > 0 && !DV.sponsor.recs.some((r) => r.owner === 'Matthew Sharpe') && DV.sponsor.recs.length <= before - mine.length && !DV.suggest && !DV.myleads && tried.ok === false && /No such lead/.test(tried.error || ''),
+          'matt=hide: none of Matthew\u2019s ' + mine.length + ' cards reach the seller (' + before + ' -> ' + DV.sponsor.recs.length + '), a note on one finds no lead (' + (tried.error || tried.ok) + '), no Suggested, no My leads');
+        ok((await s7('data')).sponsor.recs.some((r) => r.owner === 'Matthew Sharpe'), 'another seller without matt=hide is unchanged'); }
       ok(/Not known/.test((() => { try { php(['setdesk', 'Brandon Long', 'leads=everyone']); return ''; } catch (e) { return String(e.stderr); } })()) && /No account/.test((() => { try { php(['setdesk', 'Nobody Here', 'leads=all']); return ''; } catch (e) { return String(e.stderr); } })()), 'setdesk refuses a value it doesn’t know, and a name with no account'); }
     /* proposals private (Matthew: Matthew and Brandon see all; Nneka the expo quotes; a seller only where they have a hand) */
     { const D0 = await s7('data'), PK = D0.sponsor.packages[0];

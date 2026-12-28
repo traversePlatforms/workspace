@@ -264,7 +264,7 @@ if (PHP_SAPI === 'cli') {
     /* what a person sees on the desk (9 Dec 2026, Matthew; desk-qr.php deskSee): leads=all|mine props=all|credited|own, either or both; prints no code */
     if ($cmd === 'setdesk' && $name !== '') {
         $set = []; foreach (array_slice($argv, 3) as $kv) { [$k, $v] = array_pad(explode('=', strtolower(trim((string) $kv)), 2), 2, '');
-            if (!isset(DESK_SEE[$k]) || !in_array($v, DESK_SEE[$k], true)) { fwrite(STDERR, "Not known: $kv (leads=all|mine, props=all|credited|own)\n"); exit(1); } $set[$k] = $v; }
+            if (!isset(DESK_SEE[$k]) || !in_array($v, DESK_SEE[$k], true)) { fwrite(STDERR, "Not known: $kv (leads=all|mine, props=all|credited|own, matt=hide|show)\n"); exit(1); } $set[$k] = $v; }
         if (!$set) { fwrite(STDERR, "Say what: leads=all|mine and/or props=all|credited|own\n"); exit(1); }
         $acc = jread('accounts.json', ['codes' => []]); $n = 0; $was = deskSee($name);
         foreach ($acc['codes'] as $h => $a) if (strcasecmp((string) $a['name'], $name) === 0) { $d = is_array($a['desk'] ?? null) ? $a['desk'] : []; foreach ($set as $k => $v) $d[$k] = $v;
@@ -582,7 +582,7 @@ if (PHP_SAPI === 'cli') {
         try { $r = handleIn($act, !$read, $body, (string) $who['name'], (string) $who['role']); $json($r); exit(empty($r['ok']) ? 1 : 0); }
         catch (DeskFail $e) { $json(['ok' => false, 'error' => $e->getMessage(), 'code' => $e->getCode()]); exit(1); }
     }
-    fwrite(STDERR, "usage: php desk.php as \"Name\" <action> < body.json | addaccount \"Name\" admin|seller|expo|research|outreach|apps | setrole \"Name\" <role> | setapps \"Name\" qr,numbers,emails:view|full,posts:view|full|draft|none | setdesk \"Name\" leads=all|mine props=all|credited|own | removeaccount \"Name\" [--go] | homeapp emails|posts on|off | qrimport < payload.json | numbersimport < numbers.json [--dry-run] | homesummary \"Name\" | newcode \"Name\" | servicekey \"Name\" | rescan [n] | scan <lead id> [--hunter] | lookups [n] [--backfill [--dry-run]] | rebuild | check | emailed sponsor|expo <id> <to> [subject] | replied sponsor|expo <id> <from> [note] | bounced sponsor|expo <id> <to> [note] | contactdel sponsor|expo <id> <person key> [--dnc-off] [--dry-run] [--by \"Name\"]\n");
+    fwrite(STDERR, "usage: php desk.php as \"Name\" <action> < body.json | addaccount \"Name\" admin|seller|expo|research|outreach|apps | setrole \"Name\" <role> | setapps \"Name\" qr,numbers,emails:view|full,posts:view|full|draft|none | setdesk \"Name\" leads=all|mine props=all|credited|own matt=hide|show | removeaccount \"Name\" [--go] | homeapp emails|posts on|off | qrimport < payload.json | numbersimport < numbers.json [--dry-run] | homesummary \"Name\" | newcode \"Name\" | servicekey \"Name\" | rescan [n] | scan <lead id> [--hunter] | lookups [n] [--backfill [--dry-run]] | rebuild | check | emailed sponsor|expo <id> <to> [subject] | replied sponsor|expo <id> <from> [note] | bounced sponsor|expo <id> <to> [note] | contactdel sponsor|expo <id> <person key> [--dnc-off] [--dry-run] [--by \"Name\"]\n");
     exit(1);
 }
 
@@ -769,6 +769,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* while it is off, the Local advertisers cards do not exist for anyone but Matthew and Claire's accounts (recs() leaves them out), and
        nobody else adds one or works the Suggested finds */
     $adsSee = adsSees($ME, $ROLE); adsHide($adsSee ? null : adsHiddenIds($ME));
+    /* 28 Dec 2026 (Matthew on Valeria Mena: "Make sure she cant see my leads"): setdesk matt=hide leaves his cards out on the server, the same
+       way as the hidden Local advertisers: the data, every action on them (No such lead.), counts, tours, proposals, deals, contracts */
+    if (!inIsOwner($ME) && deskSee($ME)['matt'] === 'hide') adsHide(($GLOBALS['DESK_ADS_HIDE'] ?? []) + mattIds());
     if (!$adsSee && ($action === 'adseen' || in_array($action, SG_ACTIONS, true))) fail('Local advertisers are not open to this account yet.', 403);
     /* Peak numbers (2026-12-05, desk-numbers.php): admins and the people given the app; 403 for everyone else. After the line above, so
        its Sponsors counts leave out the Local advertisers this person can't see */
