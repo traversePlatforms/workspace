@@ -97,6 +97,14 @@ h2{display:flex;align-items:center;gap:9px}h2::before{content:"";width:10px;heig
 h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-com)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:13px;color:var(--soft)}.legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:11px;height:11px;border-radius:3px;background:var(--lg);display:inline-block}
+.sp-head.fold{cursor:pointer;flex-wrap:nowrap;align-items:center;-webkit-tap-highlight-color:transparent;border-radius:10px}
+.sp-head.fold > div:first-child{flex:1;min-width:0}
+.sp-head.fold:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.chev{flex:none;width:30px;height:30px;border-radius:999px;background:var(--chip);position:relative}
+.chev::after{content:"";position:absolute;left:10px;top:8px;width:8px;height:8px;border-right:2.4px solid var(--soft);border-bottom:2.4px solid var(--soft);transform:rotate(45deg);transition:transform .15s}
+.sp-card.open .chev::after{transform:rotate(-135deg);top:12px}
+.sp-body[hidden]{display:none}.sp-body{margin-top:6px}
+@media (max-width:640px){.sp-head.fold{flex-wrap:wrap}.sp-head.fold .chev{position:absolute;right:14px;top:14px}.sp-card{position:relative}.sp-head.fold > div:first-child{flex:1 1 100%;padding-right:40px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
@@ -130,6 +138,18 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
       .catch(function () { toast('No connection. Not saved.'); draw(); });
   }
   function stat(cls, fig, label) { var s = el('div', 'stat' + (cls ? ' ' + cls : '')); s.appendChild(el('b', null, fig)); s.appendChild(el('span', null, label)); return s; }
+  /* 28 Dec (Matthew: "make the sponsors on my commissions page collaspable. And make it closed by default"): a sponsor card shows its head
+     (name, tags, commission) and opens on a tap; closed on every page load, kept open across a save or a Refresh */
+  var OPEN = {};
+  function fold(c, h, key) {
+    var b = el('div', 'sp-body'); while (h.nextSibling) b.appendChild(h.nextSibling); c.appendChild(b);
+    var chev = el('span', 'chev'); chev.setAttribute('aria-hidden', 'true'); h.appendChild(chev);
+    var set = function (o) { OPEN[key] = o; b.hidden = !o; h.setAttribute('aria-expanded', o ? 'true' : 'false'); c.classList.toggle('open', o); };
+    h.setAttribute('role', 'button'); h.tabIndex = 0; h.classList.add('fold');
+    h.addEventListener('click', function () { set(!OPEN[key]); });
+    h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(!OPEN[key]); } });
+    set(!!OPEN[key]);
+  }
   function th(row, t, n) { var h = el('th', n ? 'n' : null, t); h.scope = 'col'; row.appendChild(h); }
   function draw() {
     var m = $('main'), T = D.totals; m.textContent = ''; $('fresh').hidden = false;
@@ -190,6 +210,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
           tr.appendChild(el('td', 'n ' + (x.amount < 0 ? 'neg' : 'amt'), usd(x.amount))); var rc = el('td', 'n wd'); rc.appendChild(el('span', 'rate r' + x.rate, x.rate + '%')); tr.appendChild(rc); tr.appendChild(el('td', 'n ' + (x.commission < 0 ? 'neg' : 'com'), usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
         });
       }
+      fold(c, h, 's:' + S.id);
     });
     /* 28 Dec: his deals closed off the desk by someone else (CM_LANDED) */
     if ((D.landed || []).length) {
@@ -209,6 +230,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
             tr.appendChild(el('td', 'n ' + (x.amount < 0 ? 'neg' : 'amt'), usd(x.amount))); var rc = el('td', 'n wd'); rc.appendChild(el('span', 'rate r' + x.rate, x.rate + '%')); tr.appendChild(rc); tr.appendChild(el('td', 'n ' + (x.commission < 0 ? 'neg' : 'com'), usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
           });
         }
+        fold(c, h, 'l:' + S.key);
       });
     }
     /* 17 Dec: desk sponsors left out because they paid Peak before his start date */
