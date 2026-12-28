@@ -35,6 +35,15 @@ const CM_TEST = ['matt house', 'brandon test', 'matt test', 'brqnd 2wr'];
 /* 17 Dec 2026 (Matthew): the five deals landed so far were nobody's lead of his or Claire's: Zenith and Sky Vending, Active Nutrition, Castle Rock
    Hormone Health, Traveling Tom's, Lux & Lav (sponsor card ids) */
 const CM_SEED_OTHER = ['9b7e349a2f', 'c92f13dc45', 'a2a8433c9e', 'ba21298061', '4b01ccf9c0'];
+/* 28 Dec 2026 (Matthew: "add suri and muthu to my landed commissions at 10% I will see what price point and what dates they are but add it so I do not
+   forget"): deals that came from his outreach but were closed off the desk, by someone else, so the desk has no sponsor card for them. Each counts at
+   'rate'% of every payment QuickBooks shows from a customer whose name matches 'match' (read only), paid on the paycheck after it comes in. Wildcraft
+   replied to his venue email 8 Dec and he set up their tour for 12 Dec; Nneka signed the agreement and took the deposit without telling him. */
+const CM_LANDED = [
+    ['key' => 'wildcraft', 'company' => 'Wildcraft Farmers Market', 'who' => 'Sari Kimbell (owner) and Muthu', 'what' => 'Event rental', 'closedBy' => 'Nneka',
+     'rate' => 10, 'match' => 'wildcraft', 'since' => '2026-12-08',
+     'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took a deposit. Price and dates still to confirm.'],
+];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
 const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%)'];
 
@@ -184,15 +193,33 @@ function cmBuild(array $raw): array {
         $out[] = ['id' => $id, 'company' => $S['company'], 'signed' => $S['signed'] ? date('Y-m-d', $S['signed']) : '', 'lead' => $lead, 'leadWhy' => $leadWhy, 'auto' => $auto, 'set' => is_array($set) || $seed,
             'from' => $mine ? 'quickbooks' : 'desk', 'lines' => $lines, 'collected' => array_sum(array_column($lines, 'amount')), 'commission' => array_sum(array_column($lines, 'commission')), 'notes' => array_merge($why, $doubt), 'doubts' => count($doubt)];
     }
+    /* 28 Dec: deals of his closed off the desk (CM_LANDED): rate% of every payment from a matching QuickBooks customer */
+    $landed = [];
+    foreach (CM_LANDED as $L) {
+        $lines = [];
+        foreach ($tx as $t) {
+            if ($t['amount'] === 0 || $t['day'] < $L['since'] || !str_contains(cmNorm($t['name']), $L['match'])) continue;
+            $amt = $t['type'] === 'RefundReceipt' ? -abs($t['amount']) : $t['amount']; $com = (int) round($amt * $L['rate'] / 100);
+            $payday = cmNextPayday($t['day']); $pm = substr($payday, 0, 7);
+            $lines[] = ['day' => $t['day'], 'amount' => $amt, 'src' => ($t['type'] === 'SalesReceipt' ? 'Sales receipt' : ($t['type'] === 'RefundReceipt' ? 'Refund' : 'Payment')) . ' from ' . $t['name'],
+                'rate' => $L['rate'], 'commission' => $com, 'payMonth' => $pm, 'payWhen' => 'the paycheck after it came in (Fri ' . date('j M', (int) strtotime($payday)) . ')'];
+            $dm = substr($t['day'], 0, 7);
+            $M[$dm] = $M[$dm] ?? ['collected' => 0, 'owed' => 0]; $M[$dm]['collected'] += $amt;
+            $M[$pm] = $M[$pm] ?? ['collected' => 0, 'owed' => 0]; $M[$pm]['owed'] += $com;
+        }
+        usort($lines, fn($a, $b) => strcmp($a['day'], $b['day']));
+        $landed[] = ['key' => $L['key'], 'company' => $L['company'], 'who' => $L['who'], 'what' => $L['what'], 'closedBy' => $L['closedBy'], 'rate' => $L['rate'], 'note' => $L['note'],
+            'lines' => $lines, 'collected' => array_sum(array_column($lines, 'amount')), 'commission' => array_sum(array_column($lines, 'commission'))];
+    }
     $last = fn($x) => $x['lines'] ? (string) $x['lines'][count($x['lines']) - 1]['day'] : '';
     usort($out, fn($a, $b) => strcmp($last($b), $last($a)) ?: strcasecmp($a['company'], $b['company']));   /* the newest money first */
     krsort($M); $months = [];
     foreach ($M as $k => $m) { $rc = $st['received'][$k] ?? null; $months[] = ['month' => $k, 'name' => cmMonthName($k), 'collected' => $m['collected'], 'owed' => $m['owed'], 'received' => is_array($rc), 'receivedAt' => is_array($rc) ? (int) ($rc['at'] ?? 0) : 0, 'now' => $k === $ym, 'past' => $k < $ym]; }
-    $T = ['collected' => array_sum(array_column($out, 'collected')), 'commission' => array_sum(array_column($out, 'commission'))];
+    $T = ['collected' => array_sum(array_column($out, 'collected')) + array_sum(array_column($landed, 'collected')), 'commission' => array_sum(array_column($out, 'commission')) + array_sum(array_column($landed, 'commission'))];
     $T['received'] = array_sum(array_map(fn($m) => $m['received'] ? $m['owed'] : 0, $months)); $T['outstanding'] = $T['commission'] - $T['received'];
     $cur = null; foreach ($months as $m) if ($m['now']) $cur = $m;
     return ['ok' => true, 'sponsors' => $out, 'months' => $months, 'totals' => $T, 'month' => ['month' => $ym, 'name' => cmMonthName($ym), 'owed' => $cur ? $cur['owed'] : 0, 'received' => $cur ? $cur['received'] : false],
-        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'start' => CM_START, 'before' => $before, 'today' => date('Y-m-d', $now)];
+        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'start' => CM_START, 'before' => $before, 'landed' => $landed, 'today' => date('Y-m-d', $now)];
 }
 
 /** the home tile's line: this month's owed total, from the copy only (never QuickBooks); null when it can't be had */

@@ -159,6 +159,25 @@ tr.now td{background:var(--chip)}
         });
       }
     });
+    /* 28 Dec: his deals closed off the desk by someone else (CM_LANDED) */
+    if ((D.landed || []).length) {
+      m.appendChild(el('h2', null, 'Landed outside the desk'));
+      D.landed.forEach(function (S) {
+        var c = el('section', 'sp-card'); c.setAttribute('aria-label', S.company); m.appendChild(c);
+        var h = el('div', 'sp-head'), l = el('div'); l.appendChild(el('h3', null, S.company)); l.appendChild(el('span', 'soft small', S.what + ' · ' + S.who + ' · closed by ' + S.closedBy + ' · ' + S.rate + '% of every payment'));
+        h.appendChild(l); var f = el('div', 'fig', usd(S.commission)); f.appendChild(el('div', 'soft small', 'on ' + usd(S.collected) + ' collected')); h.appendChild(f); c.appendChild(h);
+        c.appendChild(el('p', 'note', S.note));
+        if (!S.lines.length) c.appendChild(el('p', 'note warn', 'No payment from them in QuickBooks yet. It shows here as soon as the deposit is recorded.'));
+        else {
+          var tw = el('div', 'tw'), t = el('table'), hr = el('tr'), thd = el('thead'), tb = el('tbody'); tw.appendChild(t); c.appendChild(tw); thd.appendChild(hr); t.appendChild(thd); t.appendChild(tb);
+          th(hr, 'Date'); th(hr, 'Collected', 1); th(hr, 'Rate', 1); hr.lastChild.className = 'n wd'; th(hr, 'Commission', 1); th(hr, 'Paid out'); hr.lastChild.className = 'wd';
+          S.lines.forEach(function (x) {
+            var tr = el('tr'), a = el('td', null, day(x.day)); a.appendChild(el('small', null, x.src)); a.appendChild(el('small', 'nar', x.rate + '% · paid on ' + x.payWhen)); tr.appendChild(a);
+            tr.appendChild(el('td', 'n', usd(x.amount))); tr.appendChild(el('td', 'n wd', x.rate + '%')); tr.appendChild(el('td', 'n', usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
+          });
+        }
+      });
+    }
     /* 17 Dec: desk sponsors left out because they paid Peak before his start date */
     (D.before || []).forEach(function (b) { m.appendChild(el('p', 'note', b.company + ' is not counted: QuickBooks shows it paying Peak on ' + day(b.first) + ', before your start date.')); });
     /* the rules */
