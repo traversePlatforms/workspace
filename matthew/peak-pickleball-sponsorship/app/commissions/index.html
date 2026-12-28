@@ -68,6 +68,35 @@ tr.now td{background:var(--chip)}
 .toast[hidden]{display:none}
 .nar{display:none}
 @media (max-width:640px){th.wd,td.wd,small.wd{display:none}.tick{padding:0 10px}.nar{display:block}th,td{padding:9px 10px}.sp-head .fig{text-align:left}}   /* a phone: rate, paid out and collected-by-month fold under the first cell */
+/* 28 Dec (Matthew: "add some color to it so i can better digest what I am seeing"): one colour per meaning, the same everywhere:
+   cyan = money collected, green = your commission, violet = 5% later payments, gold = landed outside the desk, amber = waiting / not received */
+:root{--c-col:#23C5E2;--c-com:#5fd38d;--c-five:#a78bfa;--c-gold:#f5c451;--c-wait:#f4a259}
+:root[data-theme="light"]{--c-col:#0a7fa3;--c-com:#1d7a3e;--c-five:#6d28d9;--c-gold:#a16207;--c-wait:#b45309}
+.stat{border-top:4px solid var(--k,var(--line))}
+.stat b{color:var(--k,var(--ink))}
+.stat.k-col{--k:var(--c-col);background:color-mix(in srgb,var(--c-col) 9%,var(--card))}
+.stat.k-com{--k:var(--c-com);background:color-mix(in srgb,var(--c-com) 9%,var(--card))}
+.stat.k-wait{--k:var(--c-wait);background:color-mix(in srgb,var(--c-wait) 9%,var(--card))}
+.stat.main{--k:var(--c-com);box-shadow:none;background:color-mix(in srgb,var(--c-com) 14%,var(--card))}
+.rate{display:inline-block;min-width:44px;text-align:center;padding:2px 9px;border-radius:999px;font:700 12.5px/1.5 var(--sans);font-variant-numeric:tabular-nums;color:var(--rk);background:color-mix(in srgb,var(--rk) 16%,transparent);border:1px solid color-mix(in srgb,var(--rk) 45%,transparent)}
+.rate.r2{--rk:var(--c-col)}.rate.r10{--rk:var(--c-com)}.rate.r5{--rk:var(--c-five)}
+td.amt{color:var(--c-col);font-weight:600}td.com{color:var(--c-com);font-weight:700}td.neg{color:var(--rose)}
+td.com.zero,td.zero{color:var(--soft);font-weight:400}
+tr.now td{background:color-mix(in srgb,var(--c-col) 10%,var(--card))}tr.now td:first-child{box-shadow:inset 4px 0 0 var(--c-col)}
+td small.now{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-weight:700;color:var(--c-col);background:color-mix(in srgb,var(--c-col) 16%,transparent)}
+.tick[aria-pressed="true"]{background:color-mix(in srgb,var(--good) 14%,transparent)}
+.tick.late{border-color:var(--c-wait);color:var(--c-wait)}
+.sp-card{border-left:5px solid var(--lk,var(--line))}
+.sp-card.lead-other{--lk:var(--c-col)}.sp-card.lead-matthew,.sp-card.lead-claire{--lk:var(--c-com)}
+.sp-card.landed{--lk:var(--c-gold);background:color-mix(in srgb,var(--c-gold) 7%,var(--card))}
+.sp-head .fig{color:var(--c-com);font-size:18px}.sp-head .fig div{font-family:var(--sans);font-weight:400}
+.tag{display:inline-block;margin:6px 6px 0 0;padding:2px 10px;border-radius:999px;font:700 12px/1.6 var(--sans);color:var(--tk);background:color-mix(in srgb,var(--tk) 15%,transparent)}
+.tag.t-other{--tk:var(--c-col)}.tag.t-mine{--tk:var(--c-com)}.tag.t-gold{--tk:var(--c-gold)}.tag.t-wait{--tk:var(--c-wait)}
+.note.warn{background:color-mix(in srgb,var(--warn) 10%,var(--card))}
+h2{display:flex;align-items:center;gap:9px}h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--hk,var(--rose));flex:none}
+h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-com)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:13px;color:var(--soft)}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;background:var(--lg);display:inline-block}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
@@ -111,12 +140,13 @@ tr.now td{background:var(--chip)}
     if (D.qb.err) { var w = el('p', 'note warn'); w.appendChild(el('b', null, 'QuickBooks: ')); w.appendChild(document.createTextNode(D.qb.err + (D.qb.at ? ' These are the figures from the last good read.' : ''))); m.appendChild(w); }
     var st = el('div', 'stats'); m.appendChild(st);
     st.appendChild(stat('main', usd(D.month.owed), 'Owed for ' + D.month.name + (D.month.received ? ' · received' : '')));
-    st.appendChild(stat('', usd(T.collected), 'Collected from sponsors'));
-    st.appendChild(stat('', usd(T.commission), 'Commission to date'));
-    st.appendChild(stat('', usd(T.received), 'Received from Surge'));
-    st.appendChild(stat('', usd(T.outstanding), 'Not ticked received yet'));
+    st.appendChild(stat('k-col', usd(T.collected), 'Collected from sponsors'));
+    st.appendChild(stat('k-com', usd(T.commission), 'Commission to date'));
+    st.appendChild(stat(T.received ? 'k-com' : '', usd(T.received), 'Received from Surge'));
+    st.appendChild(stat(T.outstanding ? 'k-wait' : '', usd(T.outstanding), 'Not ticked received yet'));
+    var lg = el('div', 'legend'); [['var(--c-col)', 'Collected / 2% sponsor'], ['var(--c-com)', 'Your commission / 10%'], ['var(--c-five)', '5% later payments'], ['var(--c-gold)', 'Landed outside the desk'], ['var(--c-wait)', 'Waiting / not received']].forEach(function (x) { var sp = el('span'), i = el('i'); i.style.setProperty('--lg', x[0]); sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); lg.appendChild(sp); }); m.appendChild(lg);
     /* by month */
-    m.appendChild(el('h2', null, 'By month'));
+    m.appendChild(el('h2', 'h-col', 'By month'));
     if (!D.months.length) m.appendChild(el('p', 'note', 'No sponsor money collected yet.'));
     else {
       var tw = el('div', 'tw'), t = el('table'), hr = el('tr'); tw.appendChild(t); m.appendChild(tw);
@@ -124,10 +154,10 @@ tr.now td{background:var(--chip)}
       var thd = el('thead'); thd.appendChild(hr); t.appendChild(thd); th(hr, 'Month'); th(hr, 'Collected', 1); hr.lastChild.className = 'n wd'; th(hr, 'Commission', 1); th(hr, 'Received');
       var tb = el('tbody'); t.appendChild(tb);
       D.months.forEach(function (x) {
-        var tr = el('tr', x.now ? 'now' : null), a = el('td', null, x.name); if (x.now) a.appendChild(el('small', null, 'this month')); a.appendChild(el('small', 'nar', usd(x.collected) + ' collected'));
-        tr.appendChild(a); tr.appendChild(el('td', 'n wd', usd(x.collected)));
-        var c = el('td', 'n', usd(x.owed)); c.appendChild(el('small', 'wd', x.owed ? (x.past ? 'paid on your ' + x.name.split(' ')[0] + ' paychecks' : 'due on your ' + x.name.split(' ')[0] + ' paychecks') : 'nothing due')); tr.appendChild(c);
-        var r = el('td'), b = el('button', 'tick'); b.type = 'button'; b.setAttribute('aria-pressed', x.received ? 'true' : 'false'); b.setAttribute('data-month', x.month);
+        var tr = el('tr', x.now ? 'now' : null), a = el('td', null, x.name); if (x.now) a.appendChild(el('small', 'now', 'this month')); a.appendChild(el('small', 'nar', usd(x.collected) + ' collected'));
+        tr.appendChild(a); tr.appendChild(el('td', 'n wd ' + (x.collected ? 'amt' : 'zero'), usd(x.collected)));
+        var c = el('td', 'n com' + (x.owed ? '' : ' zero'), usd(x.owed)); c.appendChild(el('small', 'wd', x.owed ? (x.past ? 'paid on your ' + x.name.split(' ')[0] + ' paychecks' : 'due on your ' + x.name.split(' ')[0] + ' paychecks') : 'nothing due')); tr.appendChild(c);
+        var r = el('td'), b = el('button', 'tick' + (!x.received && x.past && x.owed ? ' late' : '')); b.type = 'button'; b.setAttribute('aria-pressed', x.received ? 'true' : 'false'); b.setAttribute('data-month', x.month);
         b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (x.received ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<circle cx="12" cy="12" r="8"/>') + '</svg>';
         b.appendChild(document.createTextNode(x.received ? 'Received' : 'Not yet')); b.setAttribute('aria-label', 'Received from Surge for ' + x.name);
         b.title = x.received && x.receivedAt ? 'Ticked ' + new Date(x.receivedAt * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric' }) : 'Tick when Surge has paid you this month’s commission';
@@ -136,11 +166,13 @@ tr.now td{background:var(--chip)}
       });
     }
     /* by sponsor */
-    m.appendChild(el('h2', null, 'By sponsor'));
+    m.appendChild(el('h2', 'h-com', 'By sponsor'));
     if (!D.sponsors.length) m.appendChild(el('p', 'note', 'No sponsor with money in yet.'));
     D.sponsors.forEach(function (S) {
-      var c = el('section', 'sp-card'); c.setAttribute('data-sponsor', S.id); c.setAttribute('aria-label', S.company); m.appendChild(c);
+      var c = el('section', 'sp-card lead-' + S.lead); c.setAttribute('data-sponsor', S.id); c.setAttribute('aria-label', S.company); m.appendChild(c);
       var h = el('div', 'sp-head'), l = el('div'); l.appendChild(el('h3', null, S.company)); l.appendChild(el('span', 'soft small', (S.signed ? 'Signed ' + day(S.signed) + ' · ' : '') + (S.from === 'quickbooks' ? 'from QuickBooks' : 'from the desk’s records')));
+      l.appendChild(el('br')); l.appendChild(el('span', 'tag ' + (S.lead === 'other' ? 't-other' : 't-mine'), S.lead === 'other' ? '2% sponsor' : (S.lead === 'claire' ? 'Claire’s lead · 10% then 5%' : 'Your lead · 10% then 5%')));
+      if (!S.signed) l.appendChild(el('span', 'tag t-wait', 'Not signed'));
       h.appendChild(l); var f = el('div', 'fig', usd(S.commission)); f.appendChild(el('div', 'soft small', 'on ' + usd(S.collected) + ' collected')); h.appendChild(f); c.appendChild(h);
       var lw = el('label', 'lead'); lw.appendChild(el('span', null, 'Whose lead'));
       var sel = el('select'); sel.setAttribute('data-lead', S.id);
@@ -155,16 +187,17 @@ tr.now td{background:var(--chip)}
         th(hr, 'Date'); th(hr, 'Collected', 1); th(hr, 'Rate', 1); hr.lastChild.className = 'n wd'; th(hr, 'Commission', 1); th(hr, 'Paid out'); hr.lastChild.className = 'wd';
         S.lines.forEach(function (x) {
           var tr = el('tr'), a = el('td', null, day(x.day)); a.appendChild(el('small', null, x.src)); a.appendChild(el('small', 'nar', x.rate + '% · paid on ' + x.payWhen)); tr.appendChild(a);
-          tr.appendChild(el('td', 'n', usd(x.amount))); tr.appendChild(el('td', 'n wd', x.rate + '%')); tr.appendChild(el('td', 'n', usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
+          tr.appendChild(el('td', 'n ' + (x.amount < 0 ? 'neg' : 'amt'), usd(x.amount))); var rc = el('td', 'n wd'); rc.appendChild(el('span', 'rate r' + x.rate, x.rate + '%')); tr.appendChild(rc); tr.appendChild(el('td', 'n ' + (x.commission < 0 ? 'neg' : 'com'), usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
         });
       }
     });
     /* 28 Dec: his deals closed off the desk by someone else (CM_LANDED) */
     if ((D.landed || []).length) {
-      m.appendChild(el('h2', null, 'Landed outside the desk'));
+      m.appendChild(el('h2', 'h-gold', 'Landed outside the desk'));
       D.landed.forEach(function (S) {
-        var c = el('section', 'sp-card'); c.setAttribute('aria-label', S.company); m.appendChild(c);
+        var c = el('section', 'sp-card landed'); c.setAttribute('aria-label', S.company); m.appendChild(c);
         var h = el('div', 'sp-head'), l = el('div'); l.appendChild(el('h3', null, S.company)); l.appendChild(el('span', 'soft small', S.what + ' · ' + S.who + ' · closed by ' + S.closedBy + ' · ' + S.rate + '% of every payment'));
+        l.appendChild(el('br')); l.appendChild(el('span', 'tag t-gold', 'Your lead · ' + S.rate + '% of the whole rental'));
         h.appendChild(l); var f = el('div', 'fig', usd(S.commission)); f.appendChild(el('div', 'soft small', 'on ' + usd(S.collected) + ' collected')); h.appendChild(f); c.appendChild(h);
         c.appendChild(el('p', 'note', S.note));
         if (!S.lines.length) c.appendChild(el('p', 'note warn', 'No payment from them in QuickBooks yet. It shows here as soon as the deposit is recorded.'));
@@ -173,7 +206,7 @@ tr.now td{background:var(--chip)}
           th(hr, 'Date'); th(hr, 'Collected', 1); th(hr, 'Rate', 1); hr.lastChild.className = 'n wd'; th(hr, 'Commission', 1); th(hr, 'Paid out'); hr.lastChild.className = 'wd';
           S.lines.forEach(function (x) {
             var tr = el('tr'), a = el('td', null, day(x.day)); a.appendChild(el('small', null, x.src)); a.appendChild(el('small', 'nar', x.rate + '% · paid on ' + x.payWhen)); tr.appendChild(a);
-            tr.appendChild(el('td', 'n', usd(x.amount))); tr.appendChild(el('td', 'n wd', x.rate + '%')); tr.appendChild(el('td', 'n', usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
+            tr.appendChild(el('td', 'n ' + (x.amount < 0 ? 'neg' : 'amt'), usd(x.amount))); var rc = el('td', 'n wd'); rc.appendChild(el('span', 'rate r' + x.rate, x.rate + '%')); tr.appendChild(rc); tr.appendChild(el('td', 'n ' + (x.commission < 0 ? 'neg' : 'com'), usd(x.commission))); tr.appendChild(el('td', 'small wd', x.payWhen)); tb.appendChild(tr);
           });
         }
       });
