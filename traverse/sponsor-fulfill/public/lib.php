@@ -172,6 +172,10 @@ function fxPeakSponsors(): array {
     unset($x);
     return $S;
 }
+/* 28 Dec 2026 (Matthew: "fix the traveling toms count to $1,250"): QuickBooks entries that are not money Peak has. Traveling Tom's QuickBooks
+   Payment 10462 (1 Dec, $1,250, never applied to an invoice) is the payment that bounced; they paid again 7 Dec (sales receipt), which is the
+   one that counts. Keyed type:id. */
+const FX_NOT_MONEY = ['Payment:10462' => 'Traveling Tom’s 1 Dec payment that bounced (paid again 7 Dec)'];
 /** the money each sponsor has paid: the QuickBooks copy (read only) matched by the desk's customer, else one unique name match; else the desk's records */
 function fxPeakMoney(array $S): array {
     $c = fxJ(fxPeakDir() . '/deals/commissions-cache.json', []); $tx = (array) ($c['tx'] ?? []);
@@ -184,7 +188,7 @@ function fxPeakMoney(array $S): array {
     }
     $lines = [];
     foreach ($tx as $t) {
-        if (!isset($cust[(string) ($t['cust'] ?? '')]) || (int) ($t['amount'] ?? 0) === 0) continue;
+        if (!isset($cust[(string) ($t['cust'] ?? '')]) || (int) ($t['amount'] ?? 0) === 0 || isset(FX_NOT_MONEY[($t['type'] ?? '') . ':' . ($t['id'] ?? '')])) continue;
         $ty = (string) ($t['type'] ?? '');
         $lines[] = ['day' => (string) ($t['day'] ?? ''), 'amount' => $ty === 'RefundReceipt' ? -abs((int) $t['amount']) : (int) $t['amount'],
             'src' => 'QuickBooks ' . ($ty === 'SalesReceipt' ? 'sales receipt' : ($ty === 'RefundReceipt' ? 'refund' : 'payment'))];
