@@ -691,6 +691,11 @@ function handle(string $action, bool $isPost, array $b): array {
         if (isset($in['reactivate'])) { $s['reactivate']['on'] = !empty($in['reactivate']['on']); if (isset($in['reactivate']['days'])) $s['reactivate']['days'] = max(1, min(365, (int) $in['reactivate']['days'])); }
         if (isset($in['missedCall'])) $s['missedCall']['on'] = !empty($in['missedCall']['on']);
         if (isset($in['directions'])) $s['directions'] = clean($in['directions'], 1000);
+        if (isset($in['selfBook'])) {   /* 28 Dec 2026 (Cai): the first round's self-booking window */
+            $w = (array) $in['selfBook'];
+            if (isset($w['noticeHours'])) $s['selfBook']['noticeHours'] = max(0, min(168, (int) $w['noticeHours']));
+            if (isset($w['openDays'])) $s['selfBook']['openDays'] = max(0, min(30, (int) $w['openDays']));
+        }
         if (isset($in['formatFor'])) {   /* 17 Dec 2026 (Cai): "for the rest of the week we have to do virtual" */
             $ff = (array) $in['formatFor']; $fk = (string) ($ff['format'] ?? ''); $fu = trim((string) ($ff['until'] ?? ''));
             if (!isset(IV_FORMATS[$fk])) fail('Pick in person, virtual or phone.');
@@ -739,13 +744,46 @@ function handle(string $action, bool $isPost, array $b): array {
                     if ($dow < 1 || $dow > 7 || !preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $st)) fail("A slot in $name needs a day and a start time.");
                     $slots[] = ['dow' => $dow, 'start' => strlen($st) === 4 ? '0' . $st : $st, 'len' => max(5, min(600, (int) ($sl['len'] ?? 60))), 'cap' => max(1, min(500, (int) ($sl['cap'] ?? 1)))]; }
                 $closed = array_values(array_filter(array_map('trim', (array) ($r['cfg']['closed'] ?? [])), fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)));
-                $cfg = jenc(['slots' => $slots, 'who' => oneLine($r['cfg']['who'] ?? '', 120), 'where' => oneLine($r['cfg']['where'] ?? '', 300), 'closed' => $closed]);
-                if (!empty($r['id'])) { $ex = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ?', [(int) $r['id'], $lid]); if (!$ex) fail('No such round.'); q('UPDATE rounds SET name = ?, pos = ?, cfg = ?, active = ? WHERE id = ?', [$name, $i, $cfg, empty($r['off']) ? 1 : 0, $ex['id']]); }
+                $ex = !empty($r['id']) ? one('SELECT * FROM rounds WHERE id = ? AND loc_id = ?', [(int) $r['id'], $lid]) : null; if (!empty($r['id']) && !$ex) fail('No such round.');
+                /* 28 Dec 2026: one-off hours are kept as they are (set and taken out with oneoffsave / oneoffdel, which save at once) */
+                $cfg = jenc(['slots' => $slots, 'who' => oneLine($r['cfg']['who'] ?? '', 120), 'where' => oneLine($r['cfg']['where'] ?? '', 300), 'closed' => $closed, 'oneoff' => $ex ? roundCfg($ex)['oneoff'] : new stdClass()]);
+                if ($ex) q('UPDATE rounds SET name = ?, pos = ?, cfg = ?, active = ? WHERE id = ?', [$name, $i, $cfg, empty($r['off']) ? 1 : 0, $ex['id']]);
                 else q('INSERT INTO rounds (loc_id, name, pos, cfg, active) VALUES (?,?,?,?,1)', [$lid, $name, $i, $cfg]);
             }
             tplDefaults($lid); tplNamesFromRounds($lid); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'rounds saved', 'loc' => $lid]);
         });
         return [];
+    }
+    /* 28 Dec 2026 (Cai, round 10: "I'd like the option for both"): one-off hours for a single date. On that date the round's weekly slots
+       are replaced by these times (staff booking, the self-booking page and the calendar all read them through slotsFor()). Saved at once;
+       past dates drop off when anything is saved here. People already booked that day keep their interview (the answer counts them). */
+    if ($action === 'oneoffsave' || $action === 'oneoffdel') {
+        $r = one('SELECT * FROM rounds WHERE id = ?', [(int) ($b['round'] ?? 0)]); if (!$r) fail('No such round.', 404); $lid = (int) $r['loc_id']; need($me, $lid, 'admin');
+        $ds = trim((string) ($b['date'] ?? '')); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $ds) || !DateTimeImmutable::createFromFormat('!Y-m-d', $ds) || DateTimeImmutable::createFromFormat('!Y-m-d', $ds)->format('Y-m-d') !== $ds) fail('Pick a date.');
+        $l = loc($lid); $tz = tzOf($l); $today = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->format('Y-m-d');
+        return tx(function () use ($action, $b, $r, $ds, $today, $tz, $lid, $ME, $now) {
+            $r = one('SELECT * FROM rounds WHERE id = ?', [$r['id']]); $c = roundCfg($r); $oo = oneoffOf($c);
+            foreach (array_keys($oo) as $k) if ($k < $today) unset($oo[$k]);
+            $res = [];
+            if ($action === 'oneoffdel') { if (!isset($oo[$ds])) fail('That date has no one-off hours.', 404); unset($oo[$ds]); }
+            else {
+                if ($ds < $today) fail('That date has passed.');
+                $sl = []; foreach ((array) ($b['slots'] ?? []) as $x) { $st = trim((string) ($x['start'] ?? ''));
+                    if (!preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $st)) fail('Each time needs a start, e.g. 13:00.');
+                    $sl[strlen($st) === 4 ? '0' . $st : $st] = ['start' => strlen($st) === 4 ? '0' . $st : $st, 'len' => max(5, min(600, (int) ($x['len'] ?? 60))), 'cap' => max(1, min(500, (int) ($x['cap'] ?? 1)))]; }
+                if (!$sl) fail('Add at least one time (to close the whole day, use Closed days).');
+                if (count($sl) > 48) fail('At most 48 times on one date.');
+                ksort($sl); $oo[$ds] = array_values($sl);
+                $d0 = (new DateTimeImmutable($ds . ' 00:00', $tz))->getTimestamp(); $d1 = (new DateTimeImmutable($ds . ' 00:00', $tz))->modify('+1 day')->getTimestamp();
+                $keep = array_map(fn($x) => (new DateTimeImmutable($ds . ' ' . $x['start'], $tz))->getTimestamp(), $oo[$ds]);
+                $res['bookedOff'] = 0; foreach (all("SELECT start FROM interviews WHERE round_id = ? AND status = 'booked' AND start >= ? AND start < ?", [$r['id'], $d0, $d1]) as $iv) if (!in_array((int) $iv['start'], $keep, true)) $res['bookedOff']++;
+                $res['closed'] = in_array($ds, array_map('strval', (array) $c['closed']), true);
+            }
+            ksort($oo); $c['oneoff'] = $oo ?: new stdClass();
+            q('UPDATE rounds SET cfg = ? WHERE id = ?', [jenc($c), $r['id']]);
+            logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => $action === 'oneoffdel' ? 'one-off hours removed' : 'one-off hours saved', 'loc' => $lid, 'round' => (int) $r['id'], 'date' => $ds]);
+            return $res + ['oneoff' => $c['oneoff']];
+        });
     }
     if ($action === 'personsave') {
         $lid = (int) $L; need($me, $lid, 'admin'); $roles = array_values(array_intersect((array) ($b['roles'] ?? []), ROLES));
@@ -897,9 +935,47 @@ function detail(array $a, array $me): array {
         'calls' => all('SELECT at, by, outcome, note FROM calls WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
         'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self, i.format FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
         'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
+        'conversation' => convoFor($a),
         'questionnaire' => qDetail($a), 'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
 }
 
+/* 28 Dec 2026 (Cai, round 10: "I'd like to be able to see what communication has been sent/received in the history, ie what emails/texts.
+   In ada you can see it in conversations as a thread"): every email and text to and from one person, oldest first. Out: the outbox rows
+   (each with its state: sent / held ("would send": sending is off) / scheduled (held, due later) / failed / cancelled) and the message
+   scheduler's dry runs that listed them (nothing was written: its email is off). In: job-board emails taken in about them (pasted .eml /
+   intake) and the inbox table (their own replies, email or text: empty in the real desk until a mailbox and texting are connected). */
+function convoState(string $st, int $due, int $now): string {
+    $s = strtolower($st);
+    if (str_starts_with($s, 'sent')) return 'sent';
+    if (preg_match('/fail|bounce|error/', $s)) return 'failed';
+    if (str_starts_with($s, 'cancel')) return 'cancelled';
+    return $due > $now ? 'scheduled' : 'held';
+}
+function convoFor(array $a): array {
+    $now = time(); $out = []; $tn = [];
+    foreach (all('SELECT tkey, name FROM templates WHERE loc_id = ?', [$a['loc_id']]) as $t) $tn[$t['tkey']] = $t['name'];
+    foreach (all('SELECT id, at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id', [$a['id']]) as $o) {
+        $due = (int) $o['due_at'];
+        $out[] = ['dir' => 'out', 'channel' => $o['channel'], 'to' => $o['dest'], 'subject' => $o['subject'], 'body' => $o['body'], 'at' => $due ?: (int) $o['at'], 'written' => (int) $o['at'],
+            'by' => $o['by'], 'via' => $tn[$o['trig']] ?? $o['trig'], 'state' => convoState((string) $o['status'], $due, $now), 'status' => $o['status'], 'attach' => $o['attach_name'], 'k' => 'o' . $o['id']];
+    }
+    foreach (all("SELECT r.id, r.at, r.mode, r.items, s.name FROM schedruns r JOIN schedules s ON s.id = r.sched_id WHERE r.loc_id = ? AND r.items LIKE ? ORDER BY r.id", [$a['loc_id'], '%{"id":' . (int) $a['id'] . ',%']) as $r) {
+        if (!str_starts_with((string) $r['mode'], 'dry run')) continue;   /* a run with the scheduler's email on wrote outbox rows: those are above */
+        foreach ((array) json_decode((string) $r['items'], true) as $it) { if ((int) ($it['id'] ?? 0) !== (int) $a['id']) continue;
+            $out[] = ['dir' => 'out', 'channel' => 'email', 'to' => (string) ($it['to'] ?? ''), 'subject' => (string) ($it['subject'] ?? ''), 'body' => '', 'at' => (int) $r['at'], 'written' => (int) $r['at'],
+                'by' => 'Message scheduler', 'via' => 'scheduler: ' . $r['name'], 'state' => 'dry run', 'status' => isset($it['skip']) ? 'not for them: ' . $it['skip'] : 'dry run: the scheduler\'s email is off, nothing was written', 'attach' => '', 'k' => 's' . $r['id']]; }
+    }
+    foreach (all('SELECT id, at, by, raw, parsed FROM mailin WHERE app_id = ? ORDER BY id', [$a['id']]) as $m) {
+        $p = (array) json_decode((string) $m['parsed'], true); $from = (string) ($p['from'] ?? ''); $sub = (string) ($p['subject'] ?? ''); $body = '';
+        $f = dataDir() . '/' . $m['raw'];
+        if (preg_match('#^mail/[A-Za-z0-9._-]+\.eml$#', (string) $m['raw']) && is_file($f)) { try { $t = emlText((string) file_get_contents($f)); $from = $t['from'] ?: $from; $sub = $t['subject'] ?: $sub; $body = mb_substr($t['text'], 0, 20000); } catch (Throwable) {} }
+        $out[] = ['dir' => 'in', 'channel' => 'email', 'from' => $from, 'subject' => $sub, 'body' => $body, 'at' => (int) $m['at'], 'by' => $from, 'via' => 'Job-board email about them' . (($p['board'] ?? '') !== '' ? ' (' . $p['board'] . ')' : '') . ', taken in by ' . $m['by'], 'state' => 'received', 'status' => 'received', 'k' => 'm' . $m['id']];
+    }
+    foreach (all('SELECT * FROM inbox WHERE app_id = ? ORDER BY at, id', [$a['id']]) as $m)
+        $out[] = ['dir' => 'in', 'channel' => $m['channel'], 'from' => $m['from_addr'], 'subject' => $m['subject'], 'body' => $m['body'], 'at' => (int) $m['at'], 'by' => $m['from_addr'], 'via' => $m['src'] !== '' ? $m['src'] : 'Their reply', 'state' => 'received', 'status' => 'received', 'k' => 'i' . $m['id']];
+    usort($out, fn($x, $y) => [$x['at'], $x['k']] <=> [$y['at'], $y['k']]);
+    return array_slice($out, -400);
+}
 /* 11 Dec 2026 (Cai): back on the call list from On hold and not called since (the Call Hub's "Came off hold"), for one person */
 function cameOffHold(array $a): bool {
     if (!in_array($a['status'], ON_CALL_LIST, true)) return false;

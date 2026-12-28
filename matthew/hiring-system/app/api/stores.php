@@ -43,7 +43,7 @@ function storeReset(string $st, ?int $now = null): array {
     if (!in_array($st, ['blank', 'ada'], true) || storeName() !== $st || dataDir() !== storeDir($st) || dataDir() === DATA_DIR) throw new LogicException('storeReset outside its store');
     $now ??= time(); $snap = setupLoad();
     $out = tx(function () use ($snap, $now, $st) {
-        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts', 'schedules', 'schedruns'] as $t) q("DELETE FROM $t");
+        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts', 'schedules', 'schedruns', 'inbox'] as $t) q("DELETE FROM $t");
         q("DELETE FROM kv WHERE k <> 'schema.v'");
         rmTree(dataDir() . '/files'); rmTree(dataDir() . '/mail');
         foreach (['audit.log', 'outbox.log'] as $f) @unlink(dataDir() . '/' . $f);

@@ -80,6 +80,8 @@ header.st-ada{background:#2a2f6b}header.st-ada .demoband{background:#d9ddff;colo
 body.st-blank .drawer::before,body.st-blank .modal>.card::before{content:"Blank version: a fresh desk set up like a new office would start. Nothing here sends.";background:#cfeee0;color:#0e3324;border-bottom-color:#4f9e7b}
 body.st-ada .drawer::before,body.st-ada .modal>.card::before{content:"ADA export: a copy of the ADA contacts, for comparing. Nothing here ever sends.";background:#d9ddff;color:#161a4a;border-bottom-color:#6f78d6}
 .tagchips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tagchips .chip{background:#eef1f6;color:#33415c}
+.convo{max-height:460px;overflow:auto;background:#f7f9fb;border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:8px}.cv{max-width:82%;border-radius:12px;padding:7px 10px;font-size:13.5px;border:1px solid var(--line);background:#fff;overflow-wrap:anywhere}.cv.out{align-self:flex-end;background:#e9f1fa;border-color:#c8d9ec}.cv.in{align-self:flex-start}.cv .cvh{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}.cv .cvs{font-weight:650;margin-top:3px}.cv .cvb{white-space:pre-wrap;margin-top:3px}.cv details summary{font-size:12.5px;cursor:pointer;color:var(--navy)}.cvst{border-radius:10px;padding:0 7px;font-size:11.5px;font-weight:650}.cvst.sent,.cvst.received{background:#e3f4e9;color:var(--ok)}.cvst.held,.cvst.scheduled{background:#fff3d6;color:var(--warn)}.cvst.failed{background:#fdecea;color:var(--bad)}.cvst.cancelled,.cvst.dryrun{background:#eceff3;color:#4a5866}.cvch{background:#dfe7f0;border-radius:10px;padding:0 7px;font-size:11.5px}@media (max-width:560px){.cv{max-width:94%}.convo{max-height:70vh}}
+.oolist div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:3px 0}
 .fmtchip{background:#e7f0ff;color:#173b7a}
 @media (max-width:1000px){.hub,.hub.nowork{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
 @media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
@@ -332,6 +334,26 @@ function outboxHtml(a) {
   if (!a.outbox?.length) return '';
   return `<h3>Would send <span class="mute small">(phase 1: nothing is sent)</span></h3><div class="hist">${a.outbox.map((o) => `<div><b>${h(o.channel)}</b> to ${h(o.dest)} · ${h(o.trig)} · due ${fmtT(o.due_at)}${o.attach_name ? ' · with ' + h(o.attach_name) : ''} · <span class="mute">${h(o.status)}</span>
   <details><summary class="small">Show</summary>${o.subject ? `<div><b>${h(o.subject)}</b></div>` : ''}<div style="white-space:pre-wrap">${h(o.body)}</div></details></div>`).join('')}</div>`;
+}
+/* 28 Dec 2026 (Cai, round 10: "I'd like to be able to see what communication has been sent/received ... In ada you can see it in
+   conversations as a thread"): every email and text to and from them, oldest at the top, newest at the bottom; ours on the right, theirs on
+   the left. Each: email or text, the subject, the words (Show all), when, who or which template / automation, and its state. */
+const CV_ST = { sent: 'Sent', held: 'Held: would send', scheduled: 'Scheduled (held)', failed: 'Failed', cancelled: 'Cancelled', 'dry run': 'Dry run (not written)', received: 'Received' };
+function convoHtml(a) {
+  const c = a.conversation || [];
+  const foot = '<p class="small mute" style="margin:4px 0 0">Sending is off, so our messages wait as "Held: would send". Their emails and texts show here once a mailbox and texting are connected; job-board emails about them show already.</p>';
+  if (!c.length) return '<div class="mute small">No emails or texts to or from them yet.</div>' + foot;
+  const one = (m) => { const long = (m.body || '').length > 220, st = m.state;
+    const who = m.dir === 'out' ? [m.via, m.by && m.by !== m.via ? 'by ' + m.by : '', m.to ? 'to ' + m.to : ''] : [m.from ? 'from ' + m.from : '', m.via];
+    return `<div class="cv ${m.dir}"><div class="cvh"><span class="cvch">${m.channel === 'text' ? 'Text' : 'Email'}</span><span class="cvst ${st === 'dry run' ? 'dryrun' : h(st)}" title="${h(m.status || '')}">${h(CV_ST[st] || st)}</span><span>${st === 'scheduled' ? 'due ' : ''}${fmtT(m.at)}</span></div>
+    <div class="cvh">${h(who.filter(Boolean).join(' · '))}${m.attach ? ' · with ' + h(m.attach) : ''}</div>${m.subject ? `<div class="cvs">${h(m.subject)}</div>` : ''}
+    ${m.body ? (long ? `<div class="cvb">${h(m.body.slice(0, 220))}…</div><details><summary>Show all</summary><div class="cvb">${h(m.body)}</div></details>` : `<div class="cvb">${h(m.body)}</div>`) : st === 'dry run' ? `<div class="cvb mute">${h(m.status || '')}</div>` : ''}</div>`; };
+  const SHOW = 30, early = c.length > SHOW ? c.length - SHOW : 0;
+  return `<div class="convo" id="convo">${early ? `<button class="s" id="cvmore" style="align-self:center">Show ${early} earlier</button><div id="cvearly" hidden>${c.slice(0, early).map(one).join('')}</div>` : ''}${c.slice(early).map(one).join('')}</div>${foot}`;
+}
+function wireConvo(d) {
+  const b = $('#convo', d); if (!b) return; b.scrollTop = b.scrollHeight;
+  const m = $('#cvmore', d); if (m) m.onclick = () => { const e = $('#cvearly', d); e.hidden = false; e.style.display = 'contents'; m.remove(); b.scrollTop = 0; };
 }
 function removeControl(a) {
   return `<span class="row"><select id="rmreason" style="width:auto">${opts(S.loc.settings.removal, '', 'Remove: pick a reason')}</select><button class="s d" id="rmgo">Remove</button></span>`;
@@ -720,8 +742,9 @@ async function openApp(id) {
   ${a.may.work ? `<div class="row small" style="margin-top:8px"><select id="dfree" style="width:auto"></select><button class="s" id="dsend">Write to the outbox</button></div>` : ''}
   <h3>Interviews</h3>${ivs ? `<div style="overflow:auto"><table><tr><th>Round</th><th>When</th><th>Status</th><th>Booked by</th><th>Done by</th><th></th></tr>${ivs}</table></div>` : '<div class="mute small">None yet.</div>'}
   <h3>Note</h3><div class="row"><input id="dnote" style="flex:1"><button class="s" id="dnoteb">Add note</button></div>
+  <h3>Conversation <span class="mute small">(emails and texts, oldest first)</span></h3>${convoHtml(a)}
   ${outboxHtml(a)}<h3>History</h3>${histHtml(a)}<h3>Resume</h3>${resumePane(a)}`;
-  $('#dx').onclick = close; wireDup(d, a, again); wirePick(d, a, again); wireViewNotes(d);
+  $('#dx').onclick = close; wireDup(d, a, again); wirePick(d, a, again); wireViewNotes(d); wireConvo(d);
   if ($('#dsave')) $('#dsave').onclick = () => tryDo(async () => { await post('edit', { id, fields: { ...readFields('d'), notes: $('#dnotes').value } }); toast('Saved.'); again(); });
   if ($('#dbook')) $('#dbook').onclick = () => bookPanel(a, a.status === 'showed' ? nextRound(a) : null, again);
   if ($('#dhire')) $('#dhire').onclick = () => hireModal(a, false, again);
@@ -1003,15 +1026,30 @@ async function viewAdmin() {
   }
   if (S.ad === 'rounds') {
     const DOW = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; const rs = JSON.parse(JSON.stringify(S.loc.rounds));
-    const draw = () => { b.innerHTML = rs.map((r, i) => `<div class="slot"><div class="f2"><div><label>Round</label><input data-rn="${i}" value="${h(r.name)}"></div><div><label class="row"><input type="checkbox" data-roff="${i}" ${r.active ? '' : 'checked'}> switched off</label></div>
+    /* 28 Dec 2026 (Cai, round 10): the first round's self-booking window, and one-off hours for a single date (past dates drop off) */
+    const tzL = S.loc.settings.tz || 'America/Denver', todayL = new Date().toLocaleString('sv-SE', { timeZone: tzL }).slice(0, 10), sb = S.loc.settings.selfBook || { noticeHours: 3, openDays: 3 };
+    const firstR = rs.find((r) => r.active) || rs[0];
+    const ooDay = (ds) => new Date(ds + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    const ooList = (r, i) => { const e = Object.entries(r.cfg.oneoff || {}).filter(([d]) => d >= todayL).sort(); return e.length ? e.map(([d, ts]) => `<div><b>${h(ooDay(d))}</b><span>${ts.map((t) => h(t.start) + ' (' + t.len + ' min, ' + t.cap + (t.cap === 1 ? ' seat' : ' seats') + ')').join(', ')}</span>${(r.cfg.closed || []).includes(d) ? '<span class="chip">closed that day: closed wins</span>' : ''}<button class="s d" data-oox="${i}|${h(d)}">Remove</button></div>`).join('') : '<div class="mute">None.</div>'; };
+    const ooForm = (r, i) => r.id ? `<div class="row small" style="margin:4px 0"><input type="date" data-ood="${i}" min="${todayL}" style="width:auto"> times <input data-oot="${i}" placeholder="13:00, 14:00, 15:00" style="width:170px"> for <input type="number" data-ool="${i}" value="${r.cfg.slots[0]?.len || 60}" style="width:70px"> min, seats <input type="number" data-ooc="${i}" value="${r.cfg.slots[0]?.cap || 1}" style="width:70px"><button class="s" data-oos="${i}">Save one-off hours</button></div>` : '<div class="small mute">Save the rounds first, then add one-off hours.</div>';
+    const draw = () => { b.innerHTML = `<div class="slot"><h3 style="margin-top:0">Self-booking window <span class="mute small">(the ${h(firstR?.name || 'first round')} link only)</span></h3><div class="f2"><div><label>Earliest booking: at least this many hours from now</label><input type="number" id="sbn" min="0" max="168" value="${+sb.noticeHours}"></div><div><label>How far ahead: this many open days (0 = no limit, the next three weeks)</label><input type="number" id="sbd" min="0" max="30" value="${+sb.openDays}"></div></div>
+      <p class="small mute">Only days with a time that still has a seat count as open days: closed days, days with no slots and full days are skipped. The booking panel in the desk is not limited by this, and other rounds' links show the next three weeks.</p><button class="p" id="sbsave">Save the window</button></div>` + rs.map((r, i) => `<div class="slot"><div class="f2"><div><label>Round</label><input data-rn="${i}" value="${h(r.name)}"></div><div><label class="row"><input type="checkbox" data-roff="${i}" ${r.active ? '' : 'checked'}> switched off</label></div>
       <div><label>Who runs it</label><input data-rw="${i}" value="${h(r.cfg.who)}"></div><div><label>Where (address or video link)</label><input data-rwh="${i}" value="${h(r.cfg.where)}"></div></div>
       <label>Weekly slots</label>${r.cfg.slots.map((sl, j) => `<div class="row small" style="margin:4px 0"><select data-sd="${i}.${j}" style="width:auto">${DOW.slice(1).map((d, k) => `<option value="${k + 1}" ${sl.dow === k + 1 ? 'selected' : ''}>${d}</option>`).join('')}</select><input type="time" data-ss="${i}.${j}" value="${h(sl.start)}" style="width:auto"> for <input type="number" data-sl="${i}.${j}" value="${sl.len}" style="width:80px"> min, seats <input type="number" data-sc="${i}.${j}" value="${sl.cap}" style="width:80px"><button class="s d" data-sx="${i}.${j}">Remove</button></div>`).join('')}
-      <button class="s" data-sa="${i}">+ Slot</button><label>Closed days (YYYY-MM-DD, one per line)</label><textarea data-rc="${i}" style="min-height:50px">${h(r.cfg.closed.join('\n'))}</textarea></div>`).join('') + '<div class="row"><button class="s" id="radd">+ Round</button><button class="p" id="rsave">Save rounds</button></div>';
+      <button class="s" data-sa="${i}">+ Slot</button><label>Closed days (YYYY-MM-DD, one per line)</label><textarea data-rc="${i}" style="min-height:50px">${h(r.cfg.closed.join('\n'))}</textarea>
+      <label>One-off hours <span class="mute small">(a single date with different times: they replace that day's weekly slots; saved at once)</span></label><div class="oolist small">${ooList(r, i)}</div>${ooForm(r, i)}</div>`).join('') + '<div class="row"><button class="s" id="radd">+ Round</button><button class="p" id="rsave">Save rounds</button></div>';
       const sync = () => rs.forEach((r, i) => { r.name = $(`[data-rn="${i}"]`).value; r.active = !$(`[data-roff="${i}"]`).checked; r.cfg.who = $(`[data-rw="${i}"]`).value; r.cfg.where = $(`[data-rwh="${i}"]`).value; r.cfg.closed = unlines($(`[data-rc="${i}"]`).value);
         r.cfg.slots.forEach((sl, j) => { sl.dow = +$(`[data-sd="${i}.${j}"]`).value; sl.start = $(`[data-ss="${i}.${j}"]`).value; sl.len = +$(`[data-sl="${i}.${j}"]`).value; sl.cap = +$(`[data-sc="${i}.${j}"]`).value; }); });
       $$('[data-sa]', b).forEach((x) => (x.onclick = () => { sync(); rs[+x.dataset.sa].cfg.slots.push({ dow: 1, start: '10:00', len: 60, cap: 5 }); draw(); }));
       $$('[data-sx]', b).forEach((x) => (x.onclick = () => { sync(); const [i, j] = x.dataset.sx.split('.').map(Number); rs[i].cfg.slots.splice(j, 1); draw(); }));
-      $('#radd').onclick = () => { sync(); rs.push({ name: 'New round', active: 1, cfg: { slots: [], who: '', where: '', closed: [] } }); draw(); };
+      $('#radd').onclick = () => { sync(); rs.push({ name: 'New round', active: 1, cfg: { slots: [], who: '', where: '', closed: [], oneoff: {} } }); draw(); };
+      $('#sbsave').onclick = () => tryDo(async () => { const w = { noticeHours: +$('#sbn').value, openDays: +$('#sbd').value }; await post('locsave', { loc: S.L, settings: { selfBook: w } }); S.loc.settings.selfBook = (await api('loc', { loc: S.L })).loc.settings.selfBook; Object.assign(sb, S.loc.settings.selfBook); toast('Self-booking window saved.'); sync(); draw(); });
+      const ooSet = (i, oo) => { rs[i].cfg.oneoff = oo; const lr = S.loc.rounds.find((x) => x.id === rs[i].id); if (lr) lr.cfg.oneoff = oo; sync(); draw(); };
+      $$('[data-oos]', b).forEach((x) => (x.onclick = () => { const i = +x.dataset.oos, ds = $(`[data-ood="${i}"]`).value, len = +$(`[data-ool="${i}"]`).value, cap = +$(`[data-ooc="${i}"]`).value;
+        const ts = $(`[data-oot="${i}"]`).value.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean);
+        if (!ds) return toast('Pick the date.'); if (!ts.length) return toast('Type the times, e.g. 13:00, 14:00.');
+        tryDo(async () => { const r = await post('oneoffsave', { round: rs[i].id, date: ds, slots: ts.map((start) => ({ start, len, cap })) }); ooSet(i, r.oneoff); toast('One-off hours saved for ' + ooDay(ds) + '.' + (r.closed ? ' That day is also a closed day, and closed wins.' : '') + (r.bookedOff ? ` ${r.bookedOff} booked that day at a time not in these hours: they keep their interview (move them from the Calendar if needed).` : '')); }); }));
+      $$('[data-oox]', b).forEach((x) => (x.onclick = () => { const [i, ds] = x.dataset.oox.split('|'); tryDo(async () => { const r = await post('oneoffdel', { round: rs[+i].id, date: ds }); ooSet(+i, r.oneoff); toast('One-off hours removed: ' + ooDay(ds) + ' has its weekly times again.'); }); }));
       $('#rsave').onclick = () => { sync(); tryDo(async () => { await post('roundsave', { loc: S.L, rounds: rs.map((r) => ({ id: r.id, name: r.name, off: !r.active, cfg: r.cfg })) }); toast('Rounds saved.'); viewAdmin(); }); };
     };
     draw();

@@ -46,9 +46,15 @@ $when = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone($tz)->forma
 $where = ivWhere(['round_id' => $round['id'], 'loc_id' => $loc['id']], $round, $loc);
 $self = '?t=' . $e($rawTok);
 $err = '';
+/* 28 Dec 2026 (Cai, round 10): the first round's link offers only the booking window (selfBook: at least N hours' notice, the next N
+   open days); a time outside it is refused here too. Other rounds: the next three weeks, as before. Staff booking is not limited. */
+$win = selfSlots($round, $loc, $now);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $start = (int) ($_POST['start'] ?? 0);
     try {
+        /* a real time with a seat that is outside the window: refused (a full one goes on to bookSlot's "just filled up") */
+        if ($win['window'] && !in_array($start, array_map(fn($s) => (int) $s['start'], $win['slots']), true) && array_filter(slotsFor($round, $loc, 60), fn($s) => (int) $s['start'] === $start && $s['left'] > 0))
+            fail('That time can no longer be booked from this link. Please pick one of the times below' . ($phone !== '' ? ', or call ' . $phone : '') . '.');
         $iv = tx(function () use ($lk, $start, $now) {
             $l2 = one('SELECT * FROM booklinks WHERE id = ?', [$lk['id']]);
             if ((int) $l2['uses'] >= BOOK_PER_LINK) fail('This link has been used to book ' . BOOK_PER_LINK . ' times. Please call us to change your time.');
@@ -62,7 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     catch (Throwable $x) { error_log('hiring self-book: ' . $x->getMessage()); $err = 'Something went wrong on our side. Please try again.'; }
 }
 $cur = one("SELECT * FROM interviews WHERE app_id = ? AND round_id = ? AND status = 'booked' ORDER BY start LIMIT 1", [$a['id'], $round['id']]);
-$slots = array_values(array_filter(slotsFor($round, $loc, 21), fn($s) => $s['left'] > 0 && (!$cur || $s['start'] !== (int) $cur['start'])));
+$win = selfSlots($round, $loc, time());
+$slots = array_values(array_filter($win['slots'], fn($s) => $s['left'] > 0 && (!$cur || $s['start'] !== (int) $cur['start'])));
 $days = []; foreach ($slots as $s) $days[(new DateTimeImmutable('@' . $s['start']))->setTimezone($tz)->format('l, F j')][] = $s;
 bpage($loc['name'] . ': pick a time', '<h1>Hi ' . $e($first) . '</h1><p>Pick a time for your <b>' . $e($round['name']) . '</b> with ' . $e($loc['name']) . '.</p>'
     . ($err !== '' ? '<p class="err" role="alert">' . $e($err) . '</p>' : '')
@@ -70,5 +77,5 @@ bpage($loc['name'] . ': pick a time', '<h1>Hi ' . $e($first) . '</h1><p>Pick a t
     . ($where !== '' ? '<p class="small"><b>Where:</b> ' . $e($where) . '</p>' : '')
     . '<form class="card" method="post" action="' . $self . '">'
     . ($days ? implode('', array_map(fn($d, $ss) => '<h2>' . $e($d) . '</h2><div class="slots">' . implode('', array_map(fn($s) => '<button name="start" value="' . (int) $s['start'] . '">' . $e($s['time']) . '<br><span class="small">' . (int) $s['left'] . ' open</span></button>', $ss)) . '</div>', array_keys($days), $days))
-        : '<p>There are no open times in the next three weeks.' . ($phone !== '' ? ' Please call ' . $e($phone) . ' and we\'ll find one.' : '') . '</p>')
+        : '<p>There are no open times ' . ($win['window'] ? 'to book here right now' : 'in the next three weeks') . '.' . ($phone !== '' ? ' Please call ' . $e($phone) . ' and we\'ll find one.' : '') . '</p>')
     . '</form>');

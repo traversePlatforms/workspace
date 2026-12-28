@@ -47,7 +47,7 @@ function demoReset(int $seed = DEMO_SEED, ?int $now = null, string $base = ''): 
     if (!isDemo() || dataDir() !== demoDir()) throw new LogicException('demoReset outside demo');
     $now ??= time(); $base = $base !== '' ? $base : (string) kvGet('desk.base', '');
     $out = tx(function () use ($seed, $now, $base) {
-        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts', 'schedules', 'schedruns'] as $t) q("DELETE FROM $t");
+        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts', 'schedules', 'schedruns', 'inbox'] as $t) q("DELETE FROM $t");
         q("DELETE FROM kv WHERE k <> 'schema.v'");
         if ($base !== '') kvSet('desk.base', $base);
         rmTree(demoDir() . '/files'); rmTree(demoDir() . '/mail');
@@ -106,7 +106,7 @@ final class DemoSeed {
         $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$this->L[0]['id']]), true); $s['directions'] = 'Park in any open spot out front and check in at the front desk on the second floor.';
         q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
         surgeTemplatesAdd8($this->L[0]['id'], 'demo seed');   /* 17 Dec 2026: Cai's virtual 1st-round confirmation and referral outreach */
-        $this->questionnaire(); $this->schedules(); $this->formatsAndTags();
+        $this->questionnaire(); $this->schedules(); $this->formatsAndTags(); $this->replies();
         q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
@@ -128,6 +128,28 @@ final class DemoSeed {
         }
         $tags = ['job fair', 'referral', 'spanish speaker', 'evenings only', 'returning applicant', 'day 1', 'responded'];
         foreach (all('SELECT id FROM applicants ORDER BY id') as $a) if ($this->ch(0.15)) { $n = $this->r(1, 2); $pick = []; for ($j = 0; $j < $n; $j++) $pick[$this->pick($tags)] = 1; q('UPDATE applicants SET tags = ? WHERE id = ?', [implode(', ', array_keys($pick)), $a['id']]); }
+    }
+    /* 28 Dec 2026 (Cai, round 10): the Conversation thread in demo. Made-up replies from made-up applicants (the inbox table, which
+       nothing writes in the real desk until a mailbox and texting are connected): an email reply to a booking confirmation, a text asking
+       for another time, and a text reply to a left-message text, each after the message it answers. */
+    private function replies(): void {
+        $L = $this->L[0]; $n = 0;
+        $pick = function (string $sql) use ($L) { return all($sql, [$L['id']]); };
+        $add = function (array $o, string $ch, string $sub, string $body, int $after) use ($L, &$n) {
+            $a = app((int) $o['app_id']); $at = min($this->now - 60, (int) $o['at'] + $after);
+            q('INSERT INTO inbox (app_id, loc_id, at, channel, from_addr, subject, body, src) VALUES (?,?,?,?,?,?,?,?)', [$a['id'], $L['id'], $at, $ch, $ch === 'email' ? $a['email'] : $a['phone'], $sub, $body, 'Their reply (demo: made up)']);
+            q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$a['id'], $L['id'], $at, $a['name'], 'reply received', jenc(['channel' => $ch === 'email' ? 'email' : 'text'])]); $n++;
+        };
+        $bk = $pick("SELECT o.* FROM outbox o JOIN applicants a ON a.id = o.app_id WHERE o.loc_id = ? AND o.channel = 'email' AND o.trig LIKE 'booked:%' AND a.status = 'booked' AND a.email != '' AND o.at < " . ($this->now - 7200) . " ORDER BY o.id DESC LIMIT 2");
+        foreach ($bk as $i => $o) $add($o, 'email', 'Re: ' . $o['subject'], $i === 0 ? "Thanks! I'll be there. Is there parking close by?
+
+> " . str_replace("
+", "
+> ", mb_substr($o['body'], 0, 300)) : "Got it, thank you. See you then.", 3600 + $i * 1800);
+        $tx = $pick("SELECT o.* FROM outbox o JOIN applicants a ON a.id = o.app_id WHERE o.loc_id = ? AND o.channel = 'text' AND o.trig LIKE 'booked:%' AND a.status = 'booked' AND o.at < " . ($this->now - 7200) . " ORDER BY o.id LIMIT 1");
+        foreach ($tx as $o) $add($o, 'text', '', 'Hi, could I come in the afternoon instead? I work until noon that day.', 2400);
+        $lm = $pick("SELECT o.* FROM outbox o JOIN applicants a ON a.id = o.app_id WHERE o.loc_id = ? AND o.channel = 'text' AND a.status IN ('contacting','processed') AND o.at < " . ($this->now - 7200) . " ORDER BY o.id DESC LIMIT 1");
+        foreach ($lm as $o) $add($o, 'text', '', 'Sorry I missed your call, I can talk after 5 today.', 5400);
     }
     /* 9 Dec 2026: the round questionnaire in demo: Cai's real questions (loaded by surgeTemplatesApply, as live) with MADE-UP answers on four made-up
        applicants, an open link on one (demo- token, as booking links), and alerts for the interviewer who runs that round */
@@ -189,6 +211,8 @@ final class DemoSeed {
             foreach ($rounds as $i => [$rn, $slots, $who]) {
                 $cfg = ['slots' => array_map(fn($s) => ['dow' => $s[0], 'start' => $s[1], 'len' => $s[2], 'cap' => $s[3]], $slots), 'who' => $who, 'where' => '', 'closed' => []];
                 if ($i === 0) $cfg['closed'] = [$this->dt($this->now)->modify('+12 days')->format('Y-m-d')];
+                /* 28 Dec 2026 (Cai, round 10): one-off hours on one date, afternoon only, in the first round */
+                if ($i === 0) $cfg['oneoff'] = [$this->dt($this->now)->modify('+5 days')->format('Y-m-d') => [['start' => '13:00', 'len' => 45, 'cap' => 4], ['start' => '14:00', 'len' => 45, 'cap' => 4], ['start' => '15:00', 'len' => 45, 'cap' => 4]]];
                 q('INSERT INTO rounds (loc_id, name, pos, cfg) VALUES (?, ?, ?, ?)', [$id, $rn, $i, jenc($cfg)]);
                 $rs[] = ['id' => (int) db()->lastInsertId(), 'name' => $rn, 'cfg' => $cfg, 'who' => $who];
             }
@@ -224,10 +248,11 @@ final class DemoSeed {
     }
     /* every slot of a round from 100 days back to 35 days ahead */
     private function slotList(array $cfg): array {
-        $out = []; $closed = array_flip($cfg['closed']); $d = $this->dt($this->today0)->modify('-100 days');
+        $out = []; $closed = array_flip($cfg['closed']); $oo = (array) ($cfg['oneoff'] ?? []); $d = $this->dt($this->today0)->modify('-100 days');
         for ($i = 0; $i < 136; $i++, $d = $d->modify('+1 day')) {
             if (isset($closed[$d->format('Y-m-d')])) continue;
-            foreach ($cfg['slots'] as $s) if ((int) $s['dow'] === (int) $d->format('N')) { [$hh, $mm] = array_map('intval', explode(':', $s['start'])); $out[] = [$d->setTime($hh, $mm)->getTimestamp(), (int) $s['len'], (int) $s['cap']]; }
+            $day = isset($oo[$d->format('Y-m-d')]) ? array_map(fn($x) => $x + ['dow' => (int) $d->format('N')], $oo[$d->format('Y-m-d')]) : $cfg['slots'];
+            foreach ($day as $s) if ((int) $s['dow'] === (int) $d->format('N')) { [$hh, $mm] = array_map('intval', explode(':', $s['start'])); $out[] = [$d->setTime($hh, $mm)->getTimestamp(), (int) $s['len'], (int) $s['cap']]; }
         }
         usort($out, fn($a, $b) => $a[0] <=> $b[0]);
         return $out;

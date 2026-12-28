@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-17.1';
+const HIRE_BUILD = '2026-12-28.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -181,6 +181,9 @@ CREATE INDEX IF NOT EXISTS al_p ON alerts (person_id, seen);
 CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, cfg TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, last_day TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS schedruns (id INTEGER PRIMARY KEY, sched_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL, mode TEXT NOT NULL, n INTEGER NOT NULL, items TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS sr_s ON schedruns (sched_id, id);
+CREATE TABLE IF NOT EXISTS inbox (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, channel TEXT NOT NULL, from_addr TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', src TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS ib_app ON inbox (app_id, at);
+CREATE INDEX IF NOT EXISTS ob_app ON outbox (app_id);
 SQL);
 }
 /* the additions of 7 Dec 2026 (SPEC, Additions): columns added, nothing dropped or rewritten; settings already saved stay as they are
@@ -195,8 +198,10 @@ SQL);
    Version 7 (11 Dec 2026, Cai): the hold note on the applicant (hold_note, hold_note_at, hold_note_by), shown when they come off hold;
    filled from each one's latest "on hold" history entry, so notes written before stay with them.
    Version 8 (17 Dec 2026, Cai): applicants.tags (the tags a person came with, e.g. from the ADA export: kept as they were, shown and
-   searched); interviews.format (the interview's format picked with its confirmation email: '' = in person, 'virtual', 'phone'). */
-const SCHEMA_V = 8;
+   searched); interviews.format (the interview's format picked with its confirmation email: '' = in person, 'virtual', 'phone').
+   Version 9 (28 Dec 2026, Cai round 10): the inbox table (schema(): emails and texts FROM an applicant, for their Conversation thread).
+   Nothing writes it in the real desk yet (no mailbox is connected and texting is phase 2); the demo seed fills it with made-up replies. */
+const SCHEMA_V = 9;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -301,6 +306,10 @@ function locDefaults(): array {
         'questionnaire' => ['autoRound' => 0, 'days' => 7, 'questions' => []],
         /* 17 Dec 2026 (Cai): "for the rest of the week we have to do virtual": the booking panel starts on this format until this date */
         'formatFor' => ['format' => '', 'until' => ''],
+        /* 28 Dec 2026 (Cai, round 10): the first round's self-booking link only offers times at least noticeHours from now, on the next
+           openDays open days (a day with a free time: closed days, days with no slots and full days don't count). Her ADA
+           numbers, 3 and 3. openDays 0 = no day limit (the next three weeks, as before). Staff booking is not limited by it. */
+        'selfBook' => ['noticeHours' => 3, 'openDays' => 3],   /* a day counts when it has a time with a seat left (selfSlots) */
     ];
 }
 function locSettings(array $loc): array {
@@ -341,7 +350,11 @@ function tplNamesFromRounds(int $locId): void {
     foreach (rounds($locId, true) as $r) foreach (['booked' => 'Booked: ', 'reminder' => 'Reminder: '] as $k => $pre)
         q("UPDATE templates SET name = ? WHERE loc_id = ? AND tkey = ? AND name LIKE ?", [$pre . $r['name'], $locId, $k . ':' . $r['id'], $pre . '%']);
 }
-function roundCfg(array $r): array { $c = json_decode((string) $r['cfg'], true) ?: []; return $c + ['slots' => [], 'who' => '', 'where' => '', 'closed' => []]; }
+/* oneoff (28 Dec 2026, Cai round 10): one-off hours for single dates, {"YYYY-MM-DD": [{start, len, cap}, ...]}: on that date the round's
+   weekly slots are replaced by these times. A closed day stays closed. */
+function roundCfg(array $r): array { $c = json_decode((string) $r['cfg'], true) ?: []; $c += ['slots' => [], 'who' => '', 'where' => '', 'closed' => [], 'oneoff' => []]; if (!is_array($c['oneoff']) || array_is_list($c['oneoff']) && $c['oneoff'] !== []) $c['oneoff'] = []; if ($c['oneoff'] === []) $c['oneoff'] = new stdClass(); return $c; }
+/* the one-off hours as an array (roundCfg gives an object when empty, so it reads as {} in JSON) */
+function oneoffOf(array $cfg): array { return (array) $cfg['oneoff']; }
 function rounds(int $locId, bool $all = false): array { return all('SELECT * FROM rounds WHERE loc_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY pos, id', [$locId]); }
 function locCreate(string $name, array $settings, string $by): int {
     return tx(function () use ($name, $settings, $by) {
@@ -641,10 +654,11 @@ function resumeAttach(array $a, string $name, string $tmp, string $by): array {
 function slotsFor(array $round, array $loc, int $days = 14, int $from = 0): array {
     $tz = tzOf($loc); $c = roundCfg($round); $now = time(); $out = [];
     $day = (new DateTimeImmutable('@' . ($from ?: $now)))->setTimezone($tz)->setTime(0, 0);
-    $closed = array_flip(array_map('strval', (array) $c['closed']));
+    $closed = array_flip(array_map('strval', (array) $c['closed'])); $oneoff = oneoffOf($c);
     for ($i = 0; $i < $days; $i++, $day = $day->modify('+1 day')) {
         $ds = $day->format('Y-m-d'); if (isset($closed[$ds])) continue;
-        foreach ((array) $c['slots'] as $sl) {
+        $one = isset($oneoff[$ds]) ? array_map(fn($x) => (array) $x + ['dow' => (int) $day->format('N')], (array) $oneoff[$ds]) : null;   /* one-off hours replace the weekly slots that day */
+        foreach ($one ?? (array) $c['slots'] as $sl) {
             if ((int) ($sl['dow'] ?? 0) !== (int) $day->format('N') || !preg_match('/^(\d{1,2}):(\d{2})$/', (string) ($sl['start'] ?? ''), $m)) continue;
             $st = new DateTimeImmutable($ds . ' ' . sprintf('%02d:%02d', $m[1], $m[2]), $tz); $ts = $st->getTimestamp();
             if ($ts <= $now) continue;
@@ -654,6 +668,18 @@ function slotsFor(array $round, array $loc, int $days = 14, int $from = 0): arra
     }
     usort($out, fn($a, $b) => $a['start'] <=> $b['start']);
     return $out;
+}
+/* 28 Dec 2026 (Cai, round 10): the times a self-booking link offers. The location's first round (the Preliminary: the only round people
+   book themselves) obeys the booking window, selfBook: at least noticeHours from now, on the next openDays open days only (a day counts
+   when it has a time after the notice with a seat left; closed days, days without slots and fully booked days don't, so the applicant
+   always has that many days to pick from). Other rounds' links: the next three weeks, as before. */
+function selfSlots(array $round, array $loc, ?int $now = null): array {
+    $now ??= time(); $first = rounds((int) $round['loc_id'])[0] ?? null;
+    if (!$first || (int) $first['id'] !== (int) $round['id']) return ['slots' => slotsFor($round, $loc, 21), 'window' => null];
+    $w = locSettings($loc)['selfBook']; $nh = max(0, (int) ($w['noticeHours'] ?? 3)); $od = max(0, (int) ($w['openDays'] ?? 3));
+    $sl = array_values(array_filter(slotsFor($round, $loc, $od > 0 ? 60 : 21), fn($s) => $s['start'] >= $now + $nh * 3600 && $s['left'] > 0));
+    if ($od > 0) { $days = []; foreach ($sl as $s) { $days[$s['date']] = 1; if (count($days) > $od) break; } $keep = array_slice(array_keys($days), 0, $od); $sl = array_values(array_filter($sl, fn($s) => in_array($s['date'], $keep, true))); }
+    return ['slots' => $sl, 'window' => ['noticeHours' => $nh, 'openDays' => $od]];
 }
 
 /* ---- the additions of 7 Dec 2026 (SPEC, Additions) ---- */

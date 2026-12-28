@@ -519,6 +519,9 @@ ok((await cl.post('edit', { id: ne.id, fields: { email: 'test.twentyseven@exampl
 ok(/phone number or an email/.test(readFileSync(join(APP, 'apply', 'index.php'), 'utf8')), 'the apply page still asks for a phone or an email');
 
 section('additions 7: self-booking link');
+/* 28 Dec 2026: these tests are from before the Preliminary booking window (Cai, round 10); it is switched off here (0 hours, no day limit:
+   the old behaviour) and tested in its own section */
+await own.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 0, openDays: 0 } } });
 const bk = (q) => new URL('book/' + q, BASE);
 const S1 = await newApp('Test Applicant Thirty', '303-555-0140', 'test.thirty@example.com');
 const lk1 = await cl.post('booklink', { id: S1, fromCall: true, note: 'texted the link' });
@@ -1555,6 +1558,113 @@ section('Cai, 17 Dec: her two templates, the booking panel\'s confirmation email
   rmSync(AIKEY, { force: true }); await own.post('aiset', { on: false });
 }
 
+section('Cai, 28 Dec (round 10): the Preliminary self-booking window, one-off hours, the Conversation thread');
+{
+  const ow = client(); await ow.post('signin', { email: OWNER.email, code: OWNER.code });
+  const r0 = R[0].id, r1 = R[1].id, tzD = (t) => new Date(t * 1000).toLocaleString('sv-SE', { timeZone: 'America/Denver' }).slice(0, 10);
+  const pageStarts = (t) => [...t.matchAll(/name="start" value="(\d+)"/g)].map((m) => +m[1]);
+  const pageOf = async (tok) => (await fetch(bk('?t=' + tok))).text();
+  /* 1: the booking window, per location, default 3 hours and 3 open days */
+  const d2 = (await ow.get('loc', { loc: L2 })).loc.settings.selfBook;
+  ok(d2 && d2.noticeHours === 3 && d2.openDays === 3, 'the booking window defaults to 3 hours\' notice and 3 open days (Cai: ADA\'s numbers)', JSON.stringify(d2));
+  ok((await cl.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 1 } } })).status === 403, 'a caller cannot change the window (Admin)');
+  await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 999, openDays: -4 } } });
+  { const w = (await ow.get('loc', { loc: L1 })).loc.settings.selfBook; ok(w.noticeHours === 168 && w.openDays === 0, 'the window is kept within 0-168 hours and 0-30 days', JSON.stringify(w)); }
+  ok((await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 3, openDays: 3 } } })).ok, 'the window is saved from Admin (locsave selfBook)');
+  const W1 = await newApp('Test Applicant Window', '970-555-0151', 'test.window@example.com');
+  const tW = tokOf((await cl.post('booklink', { id: W1, round: r0 })).a.outbox.find((m) => m.trig === 'bookinglink').body);
+  const staffAll = (await ow.get('slots', { round: r0, days: 30 })).slots;
+  const after = staffAll.filter((s) => s.start >= NOW() + 3 * 3600 && s.left > 0), first3 = [...new Set(after.map((s) => s.date))].slice(0, 3);
+  let pg = await pageOf(tW), ps = pageStarts(pg);
+  const expect3 = after.filter((s) => first3.includes(s.date) && s.left > 0).map((s) => s.start);
+  ok(ps.length > 0 && ps.every((t) => t >= NOW() + 3 * 3600 - 5) && [...new Set(ps.map(tzD))].length <= 3 && JSON.stringify(ps) === JSON.stringify(expect3), 'the Preliminary link shows only times at least 3 hours ahead, on the next 3 open days (days with a free time)', JSON.stringify([ps.length, expect3.length, first3]));
+  ok(staffAll.some((s) => !first3.includes(s.date) && s.start > NOW()), 'the staff booking panel still lists times past the window (not limited)');
+  { const far = after.find((s) => !first3.includes(s.date) && s.left > 0); const rf = await bookPost(tW, far.start);
+    ok(/can no longer be booked from this link/.test(rf.text) && !(await cl.get('applicant', { id: W1 })).a.interviews.some((i) => i.status === 'booked'), 'a time past the window is refused on the page, also when posted by hand');
+    const W2 = await newApp('Test Applicant Window Two', '970-555-0152', 'test.window2@example.com');
+    ok((await ow.post('book', { id: W2, round: r0, start: far.start })).ok, 'staff can book that same time from the desk'); }
+  await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 30, openDays: 3 } } });
+  ps = pageStarts(await pageOf(tW)); ok(ps.length > 0 && ps.every((t) => t >= NOW() + 30 * 3600 - 5) && staffAll.some((s) => s.start < NOW() + 30 * 3600 && s.left > 0), 'the notice is the setting (30 hours: nothing sooner)');
+  await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 0, openDays: 0 } } });
+  ps = pageStarts(await pageOf(tW)); ok([...new Set(ps.map(tzD))].length > 3 && Math.max(...ps) > NOW() + 14 * 86400, 'open days 0: no day limit (the next three weeks, as before)');
+  await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 3, openDays: 1 } } });
+  { const tR1 = tokOf((await cl.post('booklink', { id: W1, round: r1 })).a.outbox.find((m) => m.trig === 'bookinglink').body); const p1 = pageStarts(await pageOf(tR1));
+    ok([...new Set(p1.map(tzD))].length > 1, 'only the Preliminary (first) round\'s link has the window: another round\'s link shows the next three weeks', String([...new Set(p1.map(tzD))].length)); }
+  await ow.post('locsave', { loc: L1, settings: { selfBook: { noticeHours: 3, openDays: 3 } } });
+  const tW3 = tokOf((await cl.post('booklink', { id: W1, round: r0 })).a.outbox.find((m) => m.trig === 'bookinglink').body);
+
+  /* 4: one-off hours on a single date */
+  const D = first3[1], today = tzD(NOW());
+  const bookedOn = staffAll.find((s) => s.date === D && s.left > 0 && /10:00/.test(s.time));
+  const W4 = await newApp('Test Applicant Oneoff', '970-555-0154', 'test.oneoff@example.com'); if (bookedOn) await ow.post('book', { id: W4, round: r0, start: bookedOn.start });
+  ok((await cl.post('oneoffsave', { round: r0, date: D, slots: [{ start: '13:00' }] })).status === 403, 'a caller cannot set one-off hours (Admin)');
+  ok((await ow.post('oneoffsave', { round: r0, date: '2026-02-30', slots: [{ start: '13:00' }] })).status === 400 && (await ow.post('oneoffsave', { round: r0, date: '2020-01-02', slots: [{ start: '13:00' }] })).status === 400
+    && (await ow.post('oneoffsave', { round: r0, date: D, slots: [] })).status === 400 && (await ow.post('oneoffsave', { round: r0, date: D, slots: [{ start: 'noon' }] })).status === 400, 'a bad date, a past date, no times or a bad time is refused');
+  const oo = await ow.post('oneoffsave', { round: r0, date: D, slots: [{ start: '13:30', len: 30, cap: 3 }, { start: '13:00', len: 30, cap: 3 }] });
+  ok(oo.ok && oo.oneoff[D].map((x) => x.start).join() === '13:00,13:30' && (!bookedOn || oo.bookedOff >= 1), 'one-off hours saved for one date (sorted); it counts who is already booked that day at another time', JSON.stringify(oo));
+  { const st = (await ow.get('slots', { round: r0, days: 30 })).slots; const onD = st.filter((s) => s.date === D);
+    ok(onD.map((s) => s.time).join() === '1:00 pm,1:30 pm' && onD.every((s) => s.len === 30 && s.cap === 3) && st.some((s) => s.date !== D && s.time === '10:00 am'), 'the staff booking panel: that date has only the one-off times; other dates keep the weekly times', JSON.stringify(onD.map((s) => s.time)));
+    const pD = pageStarts(await pageOf(tW3)).filter((t) => tzD(t) === D); ok(pD.length === 2, 'the self-booking page uses them too');
+    if (bookedOn) ok((await ow.get('applicant', { id: W4 })).a.interviews.some((i) => i.status === 'booked' && i.start === bookedOn.start), 'someone booked that day before keeps their interview');
+    const cal = await ow.get('calendar', { loc: L1, from: NOW(), to: NOW() + 30 * 86400 }); ok((cal.slots || []).filter((s) => s.round_id === r0 && tzD(s.start) === D).length === 2 , 'the calendar shows the one-off times');
+    const oneD = onD.find((s) => s.time === '1:00 pm'); ok(/You&#039;re booked|You're booked/.test((await bookPost(tW3, oneD.start)).text), 'an applicant can book a one-off time from their link'); }
+  { const lr = (await ow.get('loc', { loc: L1 })).loc.rounds; ok(lr.find((r) => r.id === r0).cfg.oneoff[D] && !Array.isArray(lr.find((r) => r.id === r1).cfg.oneoff), 'the rounds carry their one-off hours (an object, empty when none)');
+    /* closing the same day: closed wins; a Save rounds keeps the one-off hours; the window skips the closed day */
+    const rsv = lr.map((r) => ({ id: r.id, name: r.name, off: !r.active, cfg: { ...r.cfg, closed: r.id === r0 ? [...r.cfg.closed, D] : r.cfg.closed } }));
+    ok((await ow.post('roundsave', { loc: L1, rounds: rsv })).ok, 'Save rounds with that date closed');
+    const st2 = (await ow.get('slots', { round: r0, days: 30 })).slots; const lr2 = (await ow.get('loc', { loc: L1 })).loc.rounds.find((r) => r.id === r0);
+    ok(!st2.some((s) => s.date === D) && lr2.cfg.oneoff[D], 'a closed day stays closed (closed wins); Save rounds keeps the one-off hours');
+    const pc = pageStarts(await pageOf(tW3)), pcd = [...new Set(pc.map(tzD))];
+    ok(!pcd.includes(D) && pcd.length === 3 && pcd.includes(first3[2]), 'closed days don\'t count as open days: the window reaches one day further', JSON.stringify([pcd, first3]));
+    await ow.post('roundsave', { loc: L1, rounds: lr.map((r) => ({ id: r.id, name: r.name, off: !r.active, cfg: r.cfg })) }); }
+  { const rw = sql('SELECT cfg FROM rounds WHERE id = ?', r0)[0]; const c = JSON.parse(rw.cfg); c.oneoff['2020-01-01'] = [{ start: '09:00', len: 60, cap: 1 }]; sql('UPDATE rounds SET cfg = ? WHERE id = ?', JSON.stringify(c), r0);
+    const D2 = first3[2]; const o2 = await ow.post('oneoffsave', { round: r0, date: D2, slots: [{ start: '16:00', len: 45, cap: 2 }] });
+    ok(!('2020-01-01' in o2.oneoff) && o2.oneoff[D2] && o2.oneoff[D], 'past dates drop off the list');
+    ok((await ow.post('oneoffdel', { round: r0, date: D2 })).ok && (await ow.post('oneoffdel', { round: r0, date: D2 })).status === 404, 'Remove takes a date\'s one-off hours out (a second time: not there)');
+    const d3 = await ow.post('oneoffdel', { round: r0, date: D }); const st3 = (await ow.get('slots', { round: r0, days: 30 })).slots.filter((s) => s.date === D);
+    ok(d3.ok && !Array.isArray(d3.oneoff) && Object.keys(d3.oneoff).length === 0 && st3.some((s) => s.time === '10:00 am'), 'removed: the date has its weekly times again'); }
+  ok(today <= D, 'one-off dates are today or later');
+
+  /* 6: the Conversation thread */
+  const Wa = (await cl.get('applicant', { id: W1 })).a, cv = Wa.conversation;
+  ok(Array.isArray(cv) && cv.length >= 4 && cv.every((m, i) => i === 0 || m.at >= cv[i - 1].at), 'their page has the Conversation: every email and text, oldest first', String(cv?.length));
+  ok(cv.some((m) => m.dir === 'out' && m.channel === 'email' && m.subject && m.body && m.state === 'held' && /^held/.test(m.status) && m.via && m.by) && cv.some((m) => m.channel === 'text' && m.dir === 'out'), 'each out message: email or text, subject, words, who or which template, state "held" (would send: sending is off)');
+  ok(cv.some((m) => m.state === 'scheduled' && m.at > NOW() && /^Reminder/.test(m.via)), 'reminders still to come show as scheduled (held), at their time', JSON.stringify(cv.map((m) => m.state + ':' + m.via)));
+  ok(cv.some((m) => m.via === 'Booking link'), 'the template\'s name shows, not its key', JSON.stringify(cv.map((m) => m.via)));
+  { const ivb = (await cl.get('applicant', { id: W1 })).a.interviews.find((i) => i.status === 'booked'); const st = (await ow.get('slots', { round: r0, days: 30 })).slots.find((s) => s.left > 0 && s.start > ivb.start + 86400);
+    const mv = await ow.post('book', { id: W1, round: r0, start: st.start }); ok(mv.a.conversation.some((m) => m.state === 'cancelled'), 'a move: the old reminders show as cancelled'); }
+  sql("INSERT INTO inbox (app_id, loc_id, at, channel, from_addr, subject, body, src) VALUES (?, ?, ?, 'text', '+19705550151', '', 'Test reply: see you then', 'Test')", W1, L1, NOW() + 2);
+  { const c2 = (await cl.get('applicant', { id: W1 })).a.conversation; const last = c2[c2.length - 1];
+    ok(c2.some((m) => m.dir === 'in' && m.channel === 'text' && m.body === 'Test reply: see you then' && m.state === 'received' && m.from === '+19705550151'), 'an incoming text (the inbox table, phase 2) shows on their side as received'); ok(last.at >= c2[0].at, 'newest at the bottom'); }
+  ok(Number(sql('SELECT COUNT(*) AS n FROM inbox WHERE app_id != ?', W1)[0].n) === 0, 'nothing else writes the inbox in the real desk (no mailbox, no texting)');
+  { const mi = sql('SELECT app_id FROM mailin WHERE app_id IS NOT NULL ORDER BY id LIMIT 1')[0]; const cm = (await ow.get('applicant', { id: mi.app_id })).a.conversation;
+    ok(cm.some((m) => m.dir === 'in' && m.channel === 'email' && m.subject && m.body.length > 20 && /Job-board email about them/.test(m.via)), 'a job-board email taken in about them (pasted .eml / intake) shows as received', JSON.stringify(cm.map((m) => m.dir + m.via))); }
+  { let sid = sql('SELECT id FROM schedules WHERE loc_id = ? LIMIT 1', L1)[0]?.id;
+    if (!sid) { sql("INSERT INTO schedules (loc_id, name, active, cfg, by, at, updated) VALUES (?, 'Test schedule', 1, '{}', 'test', ?, ?)", L1, NOW(), NOW()); sid = sql('SELECT id FROM schedules WHERE loc_id = ? LIMIT 1', L1)[0].id; }
+    sql("INSERT INTO schedruns (sched_id, loc_id, at, day, mode, n, items) VALUES (?, ?, ?, ?, 'dry run', 1, ?)", sid, L1, NOW() - 30, today, JSON.stringify([{ id: W1, name: 'Test Applicant Window', to: 'test.window@example.com', subject: 'Test scheduled subject' }]));
+    const c3 = (await cl.get('applicant', { id: W1 })).a.conversation; ok(c3.some((m) => m.state === 'dry run' && m.subject === 'Test scheduled subject' && /^scheduler: /.test(m.via) && m.by === 'Message scheduler'), 'the message scheduler\'s dry runs that listed them show (nothing written)'); }
+  { const fresh = await newApp('Test Applicant Quiet', '970-555-0159', ''); const cq = (await cl.get('applicant', { id: fresh })).a.conversation; ok(Array.isArray(cq), 'someone with nothing yet: an empty thread', JSON.stringify(cq).slice(0, 200)); }
+  { const ht = readFileSync(join(APP, 'index.html'), 'utf8'); ok(/<h3>Conversation /.test(ht) && /function convoHtml/.test(ht) && /wireConvo\(d\)/.test(ht) && /Self-booking window/.test(ht) && /One-off hours/.test(ht) && /oneoffsave/.test(ht) && /<h3>History<\/h3>\$\{histHtml\(a\)\}/.test(ht), 'the page: Conversation on their page (drawer and the Call Hub middle), the History list kept; Admin, Rounds: the window and one-off hours'); }
+
+  /* Demo, Blank: the same */
+  const dD = client(); await dD.post('signin', { email: OWNER.email, code: OWNER.code }); await dD.post('demo', { on: true });
+  const sqlD = (s, ...a) => JSON.parse(php(['-r', `require 'lib.php'; setMode('demo'); $r = q($argv[1], json_decode($argv[2], true)); echo json_encode($r->fetchAll());`, s, JSON.stringify(a)]));
+  { const dm = await dD.get('me'), DL = dm.locations[0].id, dl = (await dD.get('loc', { loc: DL })).loc, dr0 = dl.rounds[0]; const ds = Object.keys(dr0.cfg.oneoff || {})[0];
+    ok(dm.demo && ds && dl.settings.selfBook.noticeHours === 3 && dl.settings.selfBook.openDays === 3, 'demo: the window settings and a one-off date on the first round', ds);
+    const dsl = (await dD.get('slots', { round: dr0.id, days: 14 })).slots.filter((s) => s.date === ds); ok(dsl.map((s) => s.time).join() === '1:00 pm,2:00 pm,3:00 pm', 'demo: that date has afternoon times only', JSON.stringify(dsl.map((s) => s.time)));
+    const ib = sqlD('SELECT app_id, channel FROM inbox'); ok(ib.length >= 3 && ib.some((x) => x.channel === 'email') && ib.some((x) => x.channel === 'text'), 'demo: made-up replies (an email and texts) in the inbox', String(ib.length));
+    const dc = (await dD.get('applicant', { id: ib.find((x) => x.channel === 'email').app_id })).a.conversation; const iIn = dc.findIndex((m) => m.dir === 'in');
+    ok(iIn > 0 && dc.slice(0, iIn).some((m) => m.dir === 'out') && /^Re: /.test(dc[iIn].subject), 'demo: a thread with our confirmation and their reply after it', JSON.stringify(dc.map((m) => m.dir))); }
+  await dD.post('demo', { on: false });
+  const vB = client(); await vB.post('signin', { email: OWNER.email, code: OWNER.code });
+  if ((await vB.post('store', { store: 'blank' })).ok) { const bm = await vB.get('me'), BL = bm.locations[0].id, bl = (await vB.get('loc', { loc: BL })).loc;
+    ok(bm.store === 'blank' && bl.settings.selfBook && 'oneoff' in bl.rounds[0].cfg, 'Blank: the window setting and one-off hours are there too');
+    const realCfg = sql('SELECT cfg FROM rounds WHERE id = ?', r0)[0].cfg; const bo = await vB.post('oneoffsave', { round: bl.rounds[0].id, date: first3[0], slots: [{ start: '12:00' }] });
+    ok(bo.ok && bo.oneoff[first3[0]] && sql('SELECT cfg FROM rounds WHERE id = ?', r0)[0].cfg === realCfg, 'Blank: one-off hours save there, the real desk is untouched');
+    const ba = (await vB.get('list', { loc: BL })).rows?.[0]; if (ba) ok(Array.isArray((await vB.get('applicant', { id: ba.id })).a.conversation), 'Blank: their page has the Conversation');
+    await vB.post('store', { store: 'real' }); }
+}
+
 section('nothing is ever sent');
 const ob = sql('SELECT status, channel FROM outbox');
 ok(ob.length > 10 && ob.every((m) => /^held|^cancelled/.test(m.status)), 'every outbox row is held or cancelled', String(ob.length));
@@ -1613,7 +1723,7 @@ q("INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?, ?, ?, 'Te
   ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
   ok(nr.lm2 && nr.lm2.text === '' && nr.lm2.text_on === 0 && nr.lm2.name === 'Text: Day 2, left message 2' && nr.tson > 5, 'version 6 (11 Dec): the Day 2 placeholder text is gone and its text is off; the others stay on', JSON.stringify(nr.lm2));
   ok(nr.app.hold_note === 'Old hold note' && nr.app.hold_note_by === 'Test Caller' && nr.app.hold_note_at > 0, 'version 7 (11 Dec): the hold note columns, filled from their latest "on hold" entry', JSON.stringify(nr.app));
-  ok(nr.v === 8 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 8, 17 Dec: tags and interview format) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.v === 9 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 9, 28 Dec: the inbox table; 8, 17 Dec: tags and interview format) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));
