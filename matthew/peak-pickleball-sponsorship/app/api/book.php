@@ -38,6 +38,18 @@ if (isset($q['ics'])) {
     }
     http_response_code(404); exit;
 }
+/* 29 Dec 2026: an interview email's links (desk-hiring.php hrConfUrl, hrIcsUrl): the interview as a calendar file, and Click here to confirm */
+if (isset($q['ivics']) || isset($q['ivc'])) require_once __DIR__ . '/desk-hiring.php';
+if (isset($q['ivics'])) {
+    if (preg_match('/^([0-9a-f]{10})-([0-9a-f]{12})$/', (string) $q['ivics'], $m) && hash_equals(bkSig('ivics|' . $m[1], 12), $m[2])) {
+        $S = hrState(); $i = $S['iv'][$m[1]] ?? null; $cd = $i ? ($S['c'][$i['id']] ?? null) : null;
+        if ($i && $cd && empty($i['off'])) {
+            header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: attachment; filename="peak-interview-' . $i['date'] . '.ics"');
+            echo str_replace("\r\nMETHOD:REQUEST\r\n", "\r\nMETHOD:PUBLISH\r\n", hrIcs($cd, $i, false, TM_ORGANIZER_HR, explode(' ', (string) $i['who'])[0])); exit;
+        }
+    }
+    http_response_code(404); exit;
+}
 
 header('Content-Type: text/html; charset=utf-8'); header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -50,6 +62,23 @@ $page = function (string $title, string $inner) use ($h): void {
     exit;
 };
 $phone = '<p style="margin:12px 0 0">Or call Peak at <a href="tel:+17193774725" style="color:#1f5b46">' . BK_PHONE . '</a>.</p>';
+if (isset($q['ivc'])) {
+    $o = hrConfOpen((string) $q['ivc']);
+    if (!$o) $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and we will sort it out with you.</p>' . $phone);
+    $i = $o['i']; $iw = date('l, F j', (int) strtotime($i['date'])) . ' at ' . date('g:i a', (int) strtotime($i['date'] . ' ' . $i['time'])) . ' Mountain time';
+    if (!empty($i['off'])) $page('This interview was cancelled', '<p style="margin:0">Your interview on ' . $h($iw) . ' is cancelled. Reply to the email if you have any questions.</p>' . $phone);
+    if (!$o['cur']) $page('Your interview time changed', '<p style="margin:0">This link is for an earlier time. Look for the newer email from Peak Pickleball with the new details, and confirm from that one.</p>' . $phone);
+    $done = is_array($i['rsvp'] ?? null) && ($i['rsvp']['r'] ?? '') === 'confirmed';
+    if (!$done && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (!hash_equals(bkSig('ivcf|' . (string) $q['ivc'], 16), (string) ($_POST['ft'] ?? ''))) $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>' . $phone);
+        try { if (!function_exists('alertNew')) require_once __DIR__ . '/desk-inbox.php'; } catch (Throwable $e) { error_log('peak interview confirm alerts: ' . $e->getMessage()); }
+        try { hrConfirm($o); $done = true; } catch (Throwable $e) { error_log('peak interview confirm: ' . $e->getMessage()); $page('That did not go through', '<p style="margin:0">Try again in a minute, or reply to the email to confirm.</p>' . $phone); }
+    }
+    if ($done) $page('You\'re confirmed', '<p style="margin:0">Thanks! Your interview on <b>' . $h($iw) . '</b> with ' . $h($i['who']) . ' is confirmed. See you then.</p>' . $phone);
+    $page('Confirm your interview', '<p style="margin:0 0 14px">Interview with Peak Pickleball on <b>' . $h($iw) . '</b> with ' . $h($i['who']) . '.</p>'
+        . '<form method="post"><input type="hidden" name="ft" value="' . $h(bkSig('ivcf|' . (string) $q['ivc'], 16)) . '">'
+        . '<button type="submit" style="font:inherit;font-weight:700;background:#1f6f4a;color:#fff;border:0;border-radius:8px;padding:11px 22px;cursor:pointer">Yes, I\'ll be there</button></form>' . $phone);
+}
 $ctx = bkParse($q);
 if (!$ctx) $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and we will find a time with you.</p>' . $phone);
 $c = bkConf();

@@ -662,7 +662,7 @@ body:has(.sheet.dsimp) .jvfab{display:none}
 .hrh{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:12px 14px;align-items:center;min-height:44px}.hrh .tmid{flex:1}.hrh:hover{background:var(--accent2)}
 .hrh .chev{transform:rotate(-45deg);margin-top:0}.hrow.open .hrh .chev{transform:rotate(45deg);margin-top:-4px}.hrb{padding:0 14px 14px}.hrd{display:grid;gap:8px}
 .hrinfo{display:grid;gap:3px;font-size:14px}.hrinfo .k{color:var(--soft);display:inline-block;min-width:92px}.hrinfo a{color:var(--accInk)}
-.hrmails{display:grid;gap:6px}.hrmail{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg)}.hrmail summary{cursor:pointer;font-size:13.5px;font-weight:650}.hrmail summary small{font-weight:400;color:var(--soft)}.hrmail pre{white-space:pre-wrap;font:13px/1.45 inherit;margin:6px 0 0}.ivlink[hidden]{display:none}.tag.rsvp-accepted{color:var(--good,#2e9d63);border-color:currentColor}.tag.rsvp-declined{color:var(--warn);border-color:currentColor}
+.hrmails{display:grid;gap:6px}.hrmail{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg)}.hrmail summary{cursor:pointer;font-size:13.5px;font-weight:650}.hrmail summary small{font-weight:400;color:var(--soft)}.hrmail pre{white-space:pre-wrap;font:13px/1.45 inherit;margin:6px 0 0}.ivlink[hidden]{display:none}.tag.rsvp-accepted,.tag.rsvp-confirmed{color:var(--good,#2e9d63);border-color:currentColor}.tag.rsvp-declined{color:var(--warn);border-color:currentColor}
 .hrnotes{white-space:pre-wrap;font-size:13.5px;background:var(--chip);border-radius:9px;padding:8px 10px}
 .hrst button i{width:7px;height:7px;border-radius:50%;background:var(--c)}.hrst button[aria-pressed="true"]{background:var(--d);border-color:var(--d);color:#fff}.hrst button[aria-pressed="true"] i{background:#fff}
 .hrfu{display:grid;gap:6px}.hrfurow{display:flex;gap:8px;align-items:center}.hrfurow input{padding:8px 10px;border-radius:9px;background:var(--bg);max-width:200px}
@@ -5346,7 +5346,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     r.appendChild(row); return r;
   }
   /* 1 Dec night: the interview's email (sent, not sent, changed since) with Retry / Send it now; their calendar answer; one email from them */
-  var RSVPW = { accepted: 'Accepted the invite', declined: 'Declined the invite', tentative: 'Said maybe' };
+  var RSVPW = { accepted: 'Accepted the invite', declined: 'Declined the invite', tentative: 'Said maybe', confirmed: 'Confirmed' };   /* 29 Dec: Click here to confirm in the email */
   function rsvpTag(r, at) { var t = el('span', 'tag rsvp-' + r, (RSVPW[r] || r) + (at ? ' ' + ago(at) : '')); t.setAttribute('data-rsvp', r); return t; }
   function ivMailLine(i, c) {
     var st = i.ims || { s: 'none', text: '' }; if (!st.text) return null;

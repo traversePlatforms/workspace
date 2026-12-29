@@ -102,6 +102,7 @@ function hrState(): array {
             if ($ch) { $I[$iid]['seq']++; $I[$iid]['rsvp'] = null; }   /* a new version: their earlier Accepted was for the old time */
             $I[$iid]['moved'] = ['by' => $by, 'at' => $at];
         }
+        elseif ($t === 'ivconf') { if ((int) ($r['seq'] ?? -1) === (int) $I[$iid]['seq']) $I[$iid]['rsvp'] = ['r' => 'confirmed', 'at' => $at, 'from' => 'link']; }   /* 29 Dec: Click here to confirm */
         elseif ($t === 'ivoff') $I[$iid]['off'] = ['by' => $by, 'at' => $at];
         elseif ($t === 'ivout') { $I[$iid]['out'] = (string) $r['out']; $I[$iid]['outNote'] = (string) ($r['note'] ?? ''); $I[$iid]['outBy'] = ['by' => $by, 'at' => $at]; }
         elseif ($t === 'ivmail') {   /* a confirmation, update or cancellation tried (2026-12-01): the last try, and every one that went */
@@ -297,9 +298,56 @@ function hrCompose(array $c, array $i, bool $cancel, string $organizer): array {
         . "If you have any questions, reply to this email or call Peak at " . TM_PHONE . ".\n\nThanks,\n" . HR_MAIL_SIGN;
     else $text = "Hi " . $first . ",\n\n" . ($moved ? "Your interview with Peak Pickleball has changed. The new details are below, and the calendar invite is updated." : "This confirms your interview with Peak Pickleball.")
         . "\n\nRole: " . $role . "\nWhen: " . $day . ", " . $time . " Mountain time (" . $len . ")\nWith: " . $who . "\n" . $where
-        . "\n\nA calendar invite is attached so you can add it to your calendar. If you need a different time, reply to this email or call Peak at " . TM_PHONE . ".\n\nThanks,\n" . HR_MAIL_SIGN;
+        . "\n\nPlease confirm you're coming: " . hrConfUrl($i)
+        . "\n\nAdd it to your calendar:\nGoogle Calendar: " . hrGoogleUrl($c, $i) . "\nApple or Outlook: " . hrIcsUrl($i)
+        . "\n\nA calendar invite is attached too. If you need a different time, reply to this email or call Peak at " . TM_PHONE . ".\n\nThanks,\n" . HR_MAIL_SIGN;
     $ref = 'iv-' . preg_replace('/[^a-z0-9]/', '', (string) $i['iid']) . '-' . $seq . '-' . ($cancel ? 'c' : 'r');
-    return ['subject' => clean($subject, 200), 'text' => $text, 'html' => tmHtml($text), 'ics' => hrIcs($c, $i, $cancel, $organizer, $wf), 'ref' => $ref, 'moved' => $moved, 'seq' => $seq, 'method' => $cancel ? 'CANCEL' : 'REQUEST'];
+    return ['subject' => clean($subject, 200), 'text' => $text, 'html' => $cancel ? tmHtml($text) : hrHtml($text, $c, $i), 'ics' => hrIcs($c, $i, $cancel, $organizer, $wf), 'ref' => $ref, 'moved' => $moved, 'seq' => $seq, 'method' => $cancel ? 'CANCEL' : 'REQUEST'];
+}
+/* 29 Dec 2026 (Cai, via Matthew: "add a 'add to calendar' option in the confirmation emails ... and add a 'click here to confirm' in the
+   confirmation email that marks them as confirmed in the calendar as well"): three links in every confirmation and update, on Peak's own link
+   address (bkBase, links.peakpickleball.us/book/): Click here to confirm (a page with one button; only the button, a POST, confirms, so a mail
+   scanner opening the link confirms nothing), Google Calendar (a ready event) and Apple or Outlook (the .ics). The confirm link carries the
+   invite's version: after a move the old link says the time changed. A confirmation is an ivconf row; it shows as Confirmed on the calendar
+   and in Hiring, like an Accepted invite, and tells the hiring people (alertNew). */
+function hrConfSig(string $iid, int $seq): string { return bkSig('ivc|' . $iid . '|' . $seq, 12); }
+function hrConfUrl(array $i): string { $iid = (string) $i['iid']; $seq = (int) ($i['seq'] ?? 0); return bkBase() . '?ivc=' . $iid . '-' . $seq . '-' . hrConfSig($iid, $seq); }
+function hrIcsUrl(array $i): string { $iid = (string) $i['iid']; return bkBase() . '?ivics=' . $iid . '-' . bkSig('ivics|' . $iid, 12); }
+function hrGoogleUrl(array $c, array $i): string {
+    $st = new DateTime($i['date'] . ' ' . $i['time'], new DateTimeZone('America/Denver')); $en = (clone $st)->modify('+' . max(15, (int) $i['mins']) . ' minutes');
+    $wf = explode(' ', (string) $i['who'])[0];
+    $loc = match ((string) $i['place']) { 'phone' => 'Phone call (' . $wf . ' calls you)', 'video' => (string) ($i['link'] ?? '') !== '' ? (string) $i['link'] : 'Video call', 'frc' => HR_FRC_ADDRESS, default => TM_ADDRESS };
+    $det = 'Role: ' . (($c['role'] ?? '') !== '' ? $c['role'] : HR_ROLE) . "\nWith: " . $i['who'] . "\n"
+        . ((string) $i['place'] === 'frc' ? 'Check in at the front desk and have a seat in the common area; ' . $wf . " will come out to greet you.\n" : '')
+        . ((string) $i['place'] === 'peak' ? "Entrance: from the parking lot off Jamboree Drive.\n" : '') . 'Peak: ' . TM_PHONE;
+    return 'https://calendar.google.com/calendar/render?' . http_build_query(['action' => 'TEMPLATE', 'text' => 'Interview with Peak Pickleball (' . $i['who'] . ')',
+        'dates' => $st->format('Ymd\THis') . '/' . $en->format('Ymd\THis'), 'ctz' => 'America/Denver', 'details' => $det, 'location' => $loc], '', '&', PHP_QUERY_RFC3986);
+}
+/** the email's HTML: the text, with the three links as a button and two plain links */
+function hrHtml(string $text, array $c, array $i): string {
+    $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); $html = tmHtml($text);
+    $btn = '<a href="' . $e(hrConfUrl($i)) . '" style="display:inline-block;background:#1f6f4a;color:#ffffff;text-decoration:none;font-weight:bold;padding:9px 18px;border-radius:6px">Click here to confirm</a>';
+    $html = str_replace($e("Please confirm you're coming: " . hrConfUrl($i)), "Please confirm you're coming:<br>\n" . $btn, $html);
+    $html = str_replace($e(hrGoogleUrl($c, $i)), '<a href="' . $e(hrGoogleUrl($c, $i)) . '">Add to Google Calendar</a>', $html);
+    $html = str_replace($e(hrIcsUrl($i)), '<a href="' . $e(hrIcsUrl($i)) . '">Add to Apple or Outlook calendar</a>', $html);
+    return $html;
+}
+/** the public page's side: the interview a confirm link names, if the link is good: ['i' => interview, 'c' => candidate, 'cur' => still this version] or null */
+function hrConfOpen(string $code): ?array {
+    if (!preg_match('/^([0-9a-f]{10})-(\d{1,4})-([0-9a-f]{12})$/', $code, $m) || !hash_equals(hrConfSig($m[1], (int) $m[2]), $m[3])) return null;
+    $S = hrState(); $i = $S['iv'][$m[1]] ?? null; if (!$i) return null; $c = $S['c'][$i['id']] ?? null; if (!$c) return null;
+    return ['i' => $i, 'c' => $c, 'cur' => (int) $i['seq'] === (int) $m[2] && empty($i['off'])];
+}
+/** they pressed Confirm: an ivconf row (once per version) and a heads-up to the hiring people */
+function hrConfirm(array $o): bool {
+    $i = $o['i']; if (!$o['cur']) return false;
+    if (is_array($i['rsvp'] ?? null) && ($i['rsvp']['r'] ?? '') === 'confirmed') return true;
+    withLock(fn() => hrAdd([['t' => 'ivconf', 'iid' => (string) $i['iid'], 'id' => (string) $i['id'], 'seq' => (int) $i['seq'], 'by' => 'the candidate (confirm link)', 'at' => time()]]));
+    if (function_exists('alertNew') && function_exists('alRecipients')) {
+        try { alertNew('hrc:' . $i['iid'] . ':' . $i['seq'], 'inbox', trim((string) ($o['c']['name'] ?? 'A candidate')) . ' confirmed their interview', './#sponsor/more/hiring', array_values(array_intersect(alRecipients('any', ''), hrPeople()))); }
+        catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
+    }
+    return true;
 }
 function hrUid(string $iid): string { return 'peak-interview-' . preg_replace('/[^a-z0-9]/', '', $iid) . '@peakpickleball.us'; }
 /** the calendar invite: one UID per interview, SEQUENCE per version, local times in America/Denver */
