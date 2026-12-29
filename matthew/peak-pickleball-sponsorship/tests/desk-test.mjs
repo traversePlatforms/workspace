@@ -4491,7 +4491,7 @@ try {
     setPeople(['Test Seller', 'Test Admin']);
     DB = await b('data'); D2 = await c2('data');
     ok(!!DB.hiring && Array.isArray(DB.hiring.cands) && !('hiring' in D2), 'with the people set to the test seller and admin: the seller gets Hiring, the second seller does not');
-    ok(JSON.stringify(DB.hiring.whoList) === JSON.stringify(['Test Admin', 'Test Seller']) && DB.hiring.role === 'Appointment setter' && DB.hiring.mins.includes(30), 'who can interview: only the Hiring people who are sellers or admins; Appointment setter is the default role');
+    ok(JSON.stringify(DB.hiring.whoList) === JSON.stringify(['Test Admin', 'Test Seller', 'Tyler Somogye']) && DB.hiring.places.frc === 'At Front Range Coworking' && DB.hiring.role === 'Appointment setter' && DB.hiring.mins.includes(30), 'who can interview: only the Hiring people who are sellers or admins; Appointment setter is the default role');
     ok((await b('hireadd', { name: '' }))._status === 400 && (await b('hireadd', { name: 'Bad Phone', phone: '12' }))._status === 400 && (await b('hireadd', { name: 'Bad Mail', email: 'nope' }))._status === 400, 'a name is needed; a wrong phone or email is refused');
     let r = await b('hireadd', { name: 'Jamie Quillfeather', phone: '719-555-0101', email: 'Jamie.Q@HireTest.example', src: 'Indeed', next: TODAY, notes: 'Two years of call-centre work' });
     const J = r.id; DB = await b('data'); let c = DB.hiring.cands.find((x) => x.id === J);
@@ -4582,6 +4582,11 @@ try {
     ok(pv.ok && /Where: by phone\. Test will call you at 719-555-0177\./.test(pv.text) && pv.to === RE && pv.replyTo === 'seller.own@peaktest.example' && GM.sent.length === n0m + 3, 'Preview the email: the words (by phone: who calls, the number they gave), nothing sent');
     pv = await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'video', link: 'https://meet.example.com/abc-defg' });
     ok(/Where: by video call\. Join here: https:\/\/meet\.example\.com\/abc-defg/.test(pv.text) && (await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'video', link: 'not a link' }))._status === 400, 'by video: the link in the email; a link that is not one is refused');
+    /* 28 Dec 2026: lead setter first rounds at Front Range Coworking (Brandon); front desk at Peak with Tyler, who has no Hiring access */
+    pv = await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'frc' });
+    ok(pv.ok && /Where: Front Range Coworking, First Floor, 7222 Commerce Center Dr, Colorado Springs, CO 80919\nWhen you arrive: check in at the front desk and have a seat in the common area\. Test will come out to greet you\./.test(pv.text) && !/Jamboree/.test(pv.text), 'at Front Range Coworking: its own address and check-in words, not Peak\'s entrance');
+    pv = await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Tyler Somogye', place: 'peak' });
+    ok(pv.ok && /With: Tyler Somogye/.test(pv.text) && /Jamboree Drive/.test(pv.text), 'front desk at Peak: Tyler can be picked as the interviewer, Peak\'s address and entrance');
     /* their answers: kept in Hiring, never on the shared Inbox */
     const inbH = (o) => execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo deskInboxIn(json_decode(getenv("M"), true));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), M: JSON.stringify(o) } }).trim();
     const now1 = Math.floor(Date.now() / 1000), MBX = 'partnerships@peakpickleball.us', inb0 = lines('inbox.log').length;
@@ -7239,7 +7244,7 @@ try {
     await shotH('computer-candidate-open.png');
     /* book the interview from the candidate */
     await click(`.hrow[data-hid="${TB}"] [data-act="ivbook"]`, 300);
-    ok(await js(`(()=>{const s=document.querySelector('.sheet.ivform');return !!s&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='peak'&&[...s.querySelector('[data-iv="who"]').options].map(o=>o.value).join()==='Test Admin,Test Seller'})()`), 'Book an interview: 30 minutes, at Peak, the interviewer picked from the Hiring people');
+    ok(await js(`(()=>{const s=document.querySelector('.sheet.ivform');return !!s&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='frc'&&[...s.querySelector('[data-iv="who"]').options].map(o=>o.value).join()==='Test Admin,Test Seller,Tyler Somogye'})()`), 'Book an interview: 30 minutes, at Front Range Coworking (an appointment setter: 28 Dec), the interviewer picked from the Hiring people and Tyler');
     await setV('.sheet.ivform [data-iv="date"]', TMR); await setV('.sheet.ivform [data-iv="time"]', '09:15'); await js(`(()=>{const s=document.querySelector('.sheet.ivform [data-iv="who"]');s.value='Test Seller';return 1})()`);
     await shotH('computer-book-an-interview.png');
     await click('.sheet.ivform [data-act="ivgo"]', 1200);
@@ -7261,7 +7266,7 @@ try {
       ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.tquicksheet');return !!s&&s.querySelector('[data-bk="tour"]').getAttribute('aria-pressed')==='true'&&!s.querySelector('.tqtour').hidden&&s.querySelector('.tqiv').hidden&&!!s.querySelector('.tqq')})()`), 'the form opens on Tour (as before), Interview beside it');
       await js(`(()=>{const b=document.querySelector('.sheet.tquicksheet [data-pick]');if(b)b.click();return 1})()`); await sleep(300); await shot8('tours-book-tour-or-interview-tour.png');
       await click('.sheet.tquicksheet [data-bk="iv"]', 300);
-      ok(await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet .tqiv');return !s.hidden&&!!s.querySelector('[data-ivq="name"]')&&!!s.querySelector('[data-ivq="email"]')&&!!s.querySelector('[data-ivq="phone"]')&&s.querySelector('[data-ivq="role"]').value==='Appointment setter'&&!!s.querySelector('[data-iv="date"]').value&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='peak'&&s.querySelector('[data-iv="mail"]').disabled})()`), 'Interview: name, email, phone, role (Appointment setter), the day filled in, 30 minutes, at Peak; no email yet so no confirmation');
+      ok(await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet .tqiv');return !s.hidden&&!!s.querySelector('[data-ivq="name"]')&&!!s.querySelector('[data-ivq="email"]')&&!!s.querySelector('[data-ivq="phone"]')&&s.querySelector('[data-ivq="role"]').value==='Appointment setter'&&!!s.querySelector('[data-iv="date"]').value&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='frc'&&s.querySelector('[data-iv="mail"]').disabled})()`), 'Interview: name, email, phone, role (Appointment setter), the day filled in, 30 minutes, at Front Range Coworking; no email yet so no confirmation');
       const n8 = GM.sent.length, E8 = 'casey.quinn@hiretest5.example';
       await setV('.sheet.tquicksheet [data-ivq="name"]', 'Casey Quinn'); await setV('.sheet.tquicksheet [data-ivq="email"]', E8); await setV('.sheet.tquicksheet [data-ivq="phone"]', '(719) 555-0188');
       await setV('.sheet.tquicksheet .tqiv [data-iv="date"]', TMR); await setV('.sheet.tquicksheet .tqiv [data-iv="time"]', '08:15'); await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet .tqiv [data-iv="who"]');s.value='Test Admin';return 1})()`);

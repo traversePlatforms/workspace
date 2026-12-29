@@ -5400,8 +5400,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var sel = function (lab, opts, val, k) { f.appendChild(el('label', 'lab', lab)); var s = el('select'); s.setAttribute('aria-label', lab); s.setAttribute('data-iv', k); opts.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; s.appendChild(x); }); s.value = String(val); f.appendChild(s); return s; };
     var ln = sel('How long', H.mins.map(function (m) { return [String(m), minsTxt(m) + (m === 30 ? ' (usual)' : '')]; }), iv ? iv.mins : 30, 'mins');
     var wl = H.whoList.slice(); if (iv && wl.indexOf(iv.who) < 0) wl.push(iv.who);
-    var wh = sel('Who interviews them', wl.map(function (n) { return [n, n + (n === me() ? ' (you)' : '')]; }), iv ? iv.who : H.who || me(), 'who');
-    var pl = sel('Where', Object.keys(H.places).map(function (k) { return [k, H.places[k]]; }), iv ? iv.place : 'peak', 'place');
+    /* 28 Dec 2026 (Cai): front desk interviews are with Tyler at Peak; lead setter first rounds are with Brandon at Front Range Coworking */
+    var fdesk = /front ?desk/i.test(c.role || '');
+    var wh = sel('Who interviews them', wl.map(function (n) { return [n, n + (n === me() ? ' (you)' : '')]; }), iv ? iv.who : (fdesk && wl.indexOf('Tyler Somogye') >= 0 ? 'Tyler Somogye' : H.who || me()), 'who');
+    var pl = sel('Where', Object.keys(H.places).map(function (k) { return [k, H.places[k]]; }), iv ? iv.place : (fdesk || !H.places.frc ? 'peak' : 'frc'), 'place');
     var lk = el('input'); lk.type = 'url'; lk.className = 'ivlink'; lk.placeholder = 'Video link (optional: it goes in their email)'; lk.setAttribute('aria-label', 'Video link'); lk.setAttribute('data-iv', 'link'); lk.value = iv ? iv.link || '' : ''; f.appendChild(lk);
     var nt = el('input'); nt.placeholder = 'Note (optional, only on the desk)'; nt.setAttribute('data-iv', 'note'); nt.value = iv ? iv.note || '' : ''; f.appendChild(nt);
     /* 1 Dec night: Email them a confirmation (ticked when they have an email); Preview the email (nothing is sent) */

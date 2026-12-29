@@ -42,7 +42,13 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
 const HR_ST = ['new' => 'New', 'contacted' => 'Contacted', 'booked' => 'Interview booked', 'interviewed' => 'Interviewed', 'hired' => 'Hired', 'nofit' => 'Not a fit'];
-const HR_PLACES = ['peak' => 'At Peak', 'phone' => 'By phone', 'video' => 'By video'];
+const HR_PLACES = ['peak' => 'At Peak', 'frc' => 'At Front Range Coworking', 'phone' => 'By phone', 'video' => 'By video'];
+/* 28 Dec 2026 (Matthew, Cai: "Tyler is doing the front desk interviews at peak, Brandon is doing the first rounds for lead setter at the new
+   office space starting Wednesday. So we need two separate confirmation emails with the two different addresses"): the new office is a place
+   of its own, with its own address and check-in words in the email and the calendar invite; front desk interviews stay "At Peak". */
+const HR_FRC_ADDRESS = 'Front Range Coworking, First Floor, 7222 Commerce Center Dr, Colorado Springs, CO 80919';
+/* interviewers who are not Hiring people on the desk (Tyler has an apps account): pickable as "who", with no access to Hiring */
+const HR_WHO_EXTRA = ['Tyler Somogye'];
 const HR_ROLE = 'Appointment setter';
 const HR_WHO = 'Brandon Long';   /* who interviews unless someone else is picked */
 const HR_MINS = [15, 20, 30, 45, 60, 90];
@@ -116,7 +122,7 @@ function hrOut(string $me = ''): array {
         'mail' => hrMailOut($me)];
 }
 /** who can interview: the desk's sellers and admins who see Hiring */
-function hrWhoList(): array { return array_values(array_intersect(owners('sponsor'), hrPeople())); }
+function hrWhoList(): array { return array_values(array_unique(array_merge(array_intersect(owners('sponsor'), hrPeople()), HR_WHO_EXTRA))); }
 
 /** a candidate's fields from the page; $part: only the ones sent (an edit) */
 function hrFields(array $b, bool $part): array {
@@ -137,7 +143,7 @@ function hrIvFields(array $b, ?array $cur = null): array {
     if (!okDay($d) || !okTime($t)) fail('Pick the day and the time.');
     $m = (int) ($b['mins'] ?? $cur['mins'] ?? 30); if (!in_array($m, HR_MINS, true)) fail('Pick how long it is.');
     $who = clean($b['who'] ?? $cur['who'] ?? HR_WHO, 60); if (!in_array($who, hrWhoList(), true)) fail('Pick who interviews them from the desk’s people.');
-    $pl = (string) ($b['place'] ?? $cur['place'] ?? 'peak'); if (!isset(HR_PLACES[$pl])) fail('Pick where: at Peak, by phone or by video.');
+    $pl = (string) ($b['place'] ?? $cur['place'] ?? 'peak'); if (!isset(HR_PLACES[$pl])) fail('Pick where: at Peak, at Front Range Coworking, by phone or by video.');
     /* a video link (2026-12-01): only for a video interview; it goes in the confirmation */
     $lk = $pl === 'video' ? trim((string) ($b['link'] ?? $cur['link'] ?? '')) : '';
     if ($lk !== '' && (mb_strlen($lk) > 300 || !preg_match('#^https?://[^\s<>"]+$#i', $lk))) fail('That video link does not look right. Paste the whole link, starting with https://');
@@ -283,6 +289,7 @@ function hrCompose(array $c, array $i, bool $cancel, string $organizer): array {
     $where = match ((string) $i['place']) {
         'phone' => 'Where: by phone. ' . $wf . ' will call you at ' . ($phone !== '' ? $phone : 'the number you gave us') . '.',
         'video' => 'Where: by video call. ' . ($link !== '' ? 'Join here: ' . $link : 'The link to join will come before the interview.'),
+        'frc' => 'Where: ' . HR_FRC_ADDRESS . "\nWhen you arrive: check in at the front desk and have a seat in the common area. " . $wf . ' will come out to greet you.',
         default => 'Where: ' . TM_ADDRESS . "\nEntrance: from the parking lot off Jamboree Drive. We're connected to Chapel Hills Mall, but there is no way in from inside the mall.",
     };
     $subject = ($cancel ? 'Cancelled: ' : ($moved ? 'Updated: ' : '')) . HR_SUBJ . ', ' . $day . ' at ' . $time;
@@ -299,14 +306,15 @@ function hrUid(string $iid): string { return 'peak-interview-' . preg_replace('/
 function hrIcs(array $c, array $i, bool $cancel, string $organizer, string $wf): string {
     $st = new DateTime($i['date'] . ' ' . $i['time'], new DateTimeZone('America/Denver')); $en = (clone $st)->modify('+' . max(15, (int) $i['mins']) . ' minutes');
     $to = strtolower((string) ($c['email'] ?? '')); $cn = trim((string) ($c['name'] ?? '')); $q = fn(string $s) => '"' . str_replace(['"', "\r", "\n", ';', ':'], '', $s) . '"';
-    $loc = match ((string) $i['place']) { 'phone' => 'Phone call (' . $wf . ' calls you)', 'video' => (string) ($i['link'] ?? '') !== '' ? (string) $i['link'] : 'Video call', default => TM_ADDRESS };
+    $loc = match ((string) $i['place']) { 'phone' => 'Phone call (' . $wf . ' calls you)', 'video' => (string) ($i['link'] ?? '') !== '' ? (string) $i['link'] : 'Video call', 'frc' => HR_FRC_ADDRESS, default => TM_ADDRESS };
     $L = ['BEGIN:VCALENDAR', 'PRODID:-//Peak Pickleball//Peak desk//EN', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'METHOD:' . ($cancel ? 'CANCEL' : 'REQUEST')];
     array_push($L, ...TM_VTZ);
     array_push($L, 'BEGIN:VEVENT', 'UID:' . hrUid((string) $i['iid']), 'DTSTAMP:' . gmdate('Ymd\THis\Z'), 'SEQUENCE:' . (int) ($i['seq'] ?? 0),
         'DTSTART;TZID=America/Denver:' . $st->format('Ymd\THis'), 'DTEND;TZID=America/Denver:' . $en->format('Ymd\THis'),
         'SUMMARY:' . icsEsc('Interview with Peak Pickleball (' . $i['who'] . ')'), 'LOCATION:' . icsEsc($loc),
         'DESCRIPTION:' . icsEsc(($cancel ? "This interview is cancelled.\n" : '') . 'Role: ' . (($c['role'] ?? '') !== '' ? $c['role'] : HR_ROLE) . "\nWith: " . $i['who'] . "\n"
-            . ((string) $i['place'] === 'peak' ? "Entrance: from the parking lot off Jamboree Drive (no way in from inside Chapel Hills Mall).\n" : '') . 'Peak: ' . TM_PHONE . "\nTo change it, reply to the email this came with."),
+            . ((string) $i['place'] === 'peak' ? "Entrance: from the parking lot off Jamboree Drive (no way in from inside Chapel Hills Mall).\n" : '')
+            . ((string) $i['place'] === 'frc' ? "Check in at the front desk and have a seat in the common area; " . $wf . " will come out to greet you.\n" : '') . 'Peak: ' . TM_PHONE . "\nTo change it, reply to the email this came with."),
         'ORGANIZER;CN=' . $q(HR_MAIL_SIGN) . ':mailto:' . $organizer,
         'ATTENDEE;CN=' . $q($cn !== '' ? $cn : $to) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $to,
         'STATUS:' . ($cancel ? 'CANCELLED' : 'CONFIRMED'), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR');
