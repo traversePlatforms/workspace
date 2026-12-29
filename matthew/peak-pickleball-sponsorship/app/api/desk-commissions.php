@@ -63,7 +63,8 @@ function cmNextPayday(string $day): string { $t = (int) strtotime($day . ' 12:00
 function cmSponsors(): array {
     $S = [];
     foreach (dlAll() as $D) {
-        if (!empty($D['off']) || cmIsTest((string) ($D['company'] ?? ''))) continue;
+        /* 29 Dec 2026 (Matthew closed Traveling Tom's deal, "yes do both"): a closed deal that took money still counts for what it paid */
+        if ((!empty($D['off']) && empty($D['pays'])) || cmIsTest((string) ($D['company'] ?? ''))) continue;
         $pays = (array) ($D['pays'] ?? []);
         if (empty($D['signed']) && !$pays) continue;
         $id = (string) ($D['id'] ?? ''); if ($id === '') continue;
