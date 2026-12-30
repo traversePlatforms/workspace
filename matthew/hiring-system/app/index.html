@@ -806,21 +806,26 @@ function nextRound(a) { const rs = S.loc.rounds.filter((r) => r.active); const l
 async function bookPanel(a, roundId, after, fromCall = false) {
   await locFor(a); const rs = S.loc.rounds.filter((r) => r.active); if (!rs.length) return toast('No rounds are set up (Admin, Rounds).');
   const m = document.createElement('div'); m.className = 'modal'; document.body.append(m);
-  let rid = roundId ?? (a.interviews.find((i) => i.status === 'booked')?.round_id ?? rs[0].id), fmt = null;
+  let rid = roundId ?? (a.interviews.find((i) => i.status === 'booked')?.round_id ?? rs[0].id), fmt = null, day = '', pick = 0;
   const draw = async () => {
     const r = await tryDo(() => api('slots', { round: rid, days: 21 })); if (!r) return;
     const resched = a.interviews.find((i) => i.status === 'booked' && i.round_id === rid);
     /* 17 Dec 2026 (Cai): the confirmation email for this booking: the round's in-person one, or its virtual / phone version */
     const fl = r.formats || [{ k: '', name: 'In person' }]; if (fmt === null || !fl.some((f) => f.k === fmt)) fmt = resched && fl.some((f) => f.k === (resched.format || '')) ? (resched.format || '') : (r.fmtDefault || ''); const cur = fl.find((f) => f.k === fmt);
+    /* 30 Dec 2026 (Cai via Matthew): a Date dropdown and a Time dropdown, as in ADA, in place of every open time for three weeks; each time keeps its seats left */
+    const days = [...new Set(r.slots.map((s) => s.day))], open = (d) => r.slots.filter((s) => s.day === d && s.left > 0).length;
+    if (!days.includes(day) || !open(day)) day = days.find(open) || days[0] || '';
+    if (!r.slots.some((s) => s.day === day && s.start === pick && s.left > 0)) pick = r.slots.find((s) => s.day === day && s.left > 0)?.start || 0;
     m.innerHTML = `<div class="card"><button class="x s" id="bx">Close</button><h2>Book ${h(a.name)}</h2>${resched ? `<div class="warn small">Already booked for ${fmtT(resched.start)}${resched.format ? ' (' + h(FMT[resched.format]) + ')' : ''}. Picking a time reschedules it.</div>` : ''}
     <div class="f2"><div><label>Round</label><select id="bround">${rs.map((x) => `<option value="${x.id}" ${x.id === rid ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select></div>
     <div><label>Confirmation email</label><select id="bfmt" ${fl.length < 2 ? 'title="This round has only its in-person confirmation. Admin, Templates: + Virtual version / + Phone version."' : ''}>${fl.map((f) => `<option value="${f.k}" ${f.k === fmt ? 'selected' : ''}>${h(f.name)}${f.tpl ? ': ' + h(f.tpl) : ''}</option>`).join('')}</select></div></div>
     ${cur && cur.subject ? `<div class="small mute">Subject: ${h(cur.subject)}</div>` : ''}${cur && cur.needs ? '<div class="warn small">This confirmation still has a blank to fill in (Admin, Templates), e.g. the Zoom link. It is written to the outbox as it is.</div>' : ''}
     ${!a.opted_out ? '<div class="row small" style="margin-top:8px"><button class="s" id="blink">Send a booking link instead</button><span class="mute">they pick the time themselves</span></div>' : ''}
-    <h3>Open times (next 3 weeks)</h3>${r.slots.length ? `<div class="slots">${r.slots.map((s) => `<button ${s.left < 1 ? 'disabled' : ''} data-st="${s.start}"><b>${h(s.day)}</b> ${h(s.time)}<br><span class="small mute">${s.left} of ${s.cap} seats left</span></button>`).join('')}</div>` : '<p class="mute">No open times for this round. Admins set them in Admin, Rounds.</p>'}</div>`;
-    $('#bx').onclick = () => m.remove(); $('#bround').onchange = (e) => { rid = +e.target.value; fmt = null; draw(); }; $('#bfmt').onchange = (e) => { fmt = e.target.value; draw(); };
+    <h3>Pick a time (next 3 weeks)</h3>${r.slots.length ? `<div class="f2"><div><label>Date</label><select id="bday">${days.map((d) => `<option value="${h(d)}" ${d === day ? 'selected' : ''} ${open(d) ? '' : 'disabled'}>${h(d)}: ${open(d) ? open(d) + (open(d) === 1 ? ' time' : ' times') + ' open' : 'full'}</option>`).join('')}</select></div><div><label>Time</label><select id="btime">${r.slots.filter((s) => s.day === day).map((s) => `<option value="${s.start}" ${s.left < 1 ? 'disabled' : ''} ${s.start === pick ? 'selected' : ''}>${h(s.time)}: ${s.left < 1 ? 'full' : s.left + ' of ' + s.cap + ' seats left'}</option>`).join('')}</select></div></div><div class="row" style="margin-top:10px"><button id="bgo" ${pick ? '' : 'disabled'}>${resched ? 'Reschedule to this time' : 'Book this time'}</button></div>` : '<p class="mute">No open times for this round. Admins set them in Admin, Rounds.</p>'}</div>`;
+    $('#bx').onclick = () => m.remove(); $('#bround').onchange = (e) => { rid = +e.target.value; fmt = null; day = ''; pick = 0; draw(); }; $('#bfmt').onchange = (e) => { fmt = e.target.value; draw(); };
     if ($('#blink')) $('#blink').onclick = () => tryDo(async () => { await post('booklink', fromCall ? { id: a.id, round: rid, fromCall: true } : { id: a.id, round: rid }); toast('Booking link written to the outbox (not sent).'); m.remove(); after && after(); });
-    $$('[data-st]', m).forEach((b) => (b.onclick = () => tryDo(async () => { await post('book', { id: a.id, round: rid, start: +b.dataset.st, fromCall, format: fmt }); toast('Booked. Confirmation written to the outbox (not sent).'); m.remove(); after && after(); })));
+    if ($('#bday')) { $('#bday').onchange = (e) => { day = e.target.value; pick = 0; draw(); }; $('#btime').onchange = (e) => { pick = +e.target.value; $('#bgo').disabled = !pick; }; }
+    if ($('#bgo')) $('#bgo').onclick = () => { if (!pick) return; tryDo(async () => { await post('book', { id: a.id, round: rid, start: pick, fromCall, format: fmt }); toast('Booked. Confirmation written to the outbox (not sent).'); m.remove(); after && after(); }); };
   };
   draw();
 }
