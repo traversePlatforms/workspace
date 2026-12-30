@@ -37,7 +37,7 @@ function jpegWithGps() {
 
 /* ---- the site ---- */
 const INST = JSON.parse(spawnSync('php', ['-r', "define('PC',1); echo json_encode(require $argv[1]);", join(ROOT, 'server', 'instances.php')], { encoding: 'utf8' }).stdout);
-ok(INST.peak.newsletter && INST.peak.newsletter.html === true && /outbox-092b0f\/auto\/posts-nl\.php$/.test(INST.peak.newsletter.api) && JSON.stringify(INST.peak.newsletter.approvers) === '["Cammie"]', 'Peak\'s calendar: newsletter sender = Outbox\'s Peak workspace, Paste HTML on, Cammie may approve');
+ok(INST.peak.newsletter && INST.peak.newsletter.html === true && /outbox-092b0f\/auto\/posts-nl\.php$/.test(INST.peak.newsletter.api) && JSON.stringify(INST.peak.newsletter.approvers) === '["Cammie","Tyler"]', 'Peak\'s calendar: newsletter sender = Outbox\'s Peak workspace, Paste HTML on, Cammie and Tyler may approve');
 ok(INST.sixfold.newsletter && !INST.sixfold.newsletter.html && !INST.sixfold.newsletter.approvers, 'Sixfold\'s calendar: its own sender, no Paste HTML, Matthew only');
 const T = mkdtempSync(join(tmpdir(), 'pknl-')); const SITE = join(T, 'site'); const now = Math.floor(Date.now() / 1000);
 cpSync(join(ROOT, 'server'), join(SITE, 'post-calendar-tools'), { recursive: true });
@@ -255,10 +255,10 @@ try {
   /* a newsletter approved by someone else (state edited by hand) is refused by the runner and by Outbox */
   r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NP2 = r.id;
   const e2 = await call('cammie', 'edit', { id: NP2, subject: 'Second', body: '# Hello\n\nA short one.', date: day(4), time: '10:00' });
-  const s2 = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); const q2 = s2.posts[NP2]; q2.status = 'approved'; q2.approval = { by: 'Tyler', at: now, hash: e2.post.fingerprint }; writeFileSync(PEAKSTATE, JSON.stringify(s2));
+  const s2 = JSON.parse(readFileSync(PEAKSTATE, 'utf8')); const q2 = s2.posts[NP2]; q2.status = 'approved'; q2.approval = { by: 'Bria', at: now, hash: e2.post.fingerprint }; writeFileSync(PEAKSTATE, JSON.stringify(s2));
   run(q2.at + 30); ok(peakState().posts[NP2].status === 'failed' && fakes().length === 6, 'approved by anyone else: failed, nothing sent ' + peakState().posts[NP2].status + ' ' + fakes().length);
-  const br = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'handoff'], { input: JSON.stringify({ post: NP2, fp: 'f'.repeat(64), at: q2.at, by: 'Tyler', subject: 'Second', body: 'x' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
-  ok(/only on Matthew's or Cammie's own approval/.test(br.stdout) && fakes().length === 6, 'Outbox itself refuses a handoff not approved by Matthew or Cammie');
+  const br = spawnSync('php', [join(SITE, 'post-calendar-tools', 'nl-bridge.php'), join(OB, 'auto', 'posts-nl.php'), 'handoff'], { input: JSON.stringify({ post: NP2, fp: 'f'.repeat(64), at: q2.at, by: 'Bria', subject: 'Second', body: 'x' }), env: { ...process.env, ...oaEnv }, encoding: 'utf8' });
+  ok(/only on Matthew's, Cammie's or Tyler's own approval/.test(br.stdout) && fakes().length === 6, 'Outbox itself refuses a handoff not approved by Matthew, Cammie or Tyler');
   /* ---- send when approved (16 Dec 2026, Matthew: "for this particular newsletter dont set a time just allow cammie to approve it when its done") ---- */
   const rcli = (...a) => spawnSync('php', [join(SITE, 'post-calendar-tools', 'runner.php'), ...a], { env: { ...env, PC_INSTANCE: 'peak' }, encoding: 'utf8' });
   r = await call('cammie', 'create', { client: 'peak', type: 'newsletter', unscheduled: true }); const NS = r.id;

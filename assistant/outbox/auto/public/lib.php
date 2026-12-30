@@ -165,7 +165,7 @@ function oaCan(?array $u, array $W, string $what): bool {
    reviewteam: the super user on code line 0, obOwnLogin; never Claude Check's code, never J.A.R.V.I.S., never the command line).
    Off: the team sees Approvals as before and cannot approve. On: the people named here (exact name, on that workspace only, as editor)
    get the comparison view and approve as well as edit. Matthew always has the comparison. Approving never turns sending on. */
-const OA_REVIEW_TEAM = ['peak' => ['Cammie']];
+const OA_REVIEW_TEAM = ['peak' => ['Cammie', 'Tyler']];   /* 30 Dec 2026, Matthew: "give tyler access to the automations and approvals ... so we dont have to wait for cammie. Allow him full control like cammie has" */
 /* the brand kit for named editors (17 Dec 2026, Matthew: "Allow her the abulity to change the brand kit please", Cammie): logo, tagline image,
    colours, fonts, sign-off and tagline, and adding a logo file (api.php brandkit, brandasset). Never the rest of Settings, sending or approvals. */
 const OA_BRAND_KIT_PEOPLE = ['peak' => ['Cammie', 'Nneka', 'Tyler']];   /* 17 Dec 2026, Matthew: "give nneka and tyler the ability to change brand kit as well if they need to" (Tyler's sign-in is view only: the brand kit is the one thing it may change) */

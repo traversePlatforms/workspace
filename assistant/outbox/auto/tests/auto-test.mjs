@@ -698,7 +698,7 @@ try {
       ok((await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, '')).status === 401, 'signed out: 401');
       ok((await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, hc)).status === 403, 'Tyler (view only): 403');
       const ms = (await call('state', null, { w: 'peak' })).j;
-      ok(ms.review.ok === true && ms.review.on === false && ms.review.team.join() === 'Cammie' && ms.review.mayFlip === true, 'Matthew: the comparison, and the switch (off, Cammie, his own login may flip it)');
+      ok(ms.review.ok === true && ms.review.on === false && ms.review.team.join() === 'Cammie,Tyler' && ms.review.mayFlip === true, 'Matthew: the comparison, and the switch (off, Cammie and Tyler, his own login may flip it)');
       ok((await call('reviewteam', { w: 'peak', on: true }, {}, cc)).status === 403 && !fs.existsSync(rtf), 'Cammie cannot switch it on');
       ok((await call('reviewteam', { w: 'peak', on: 'yes' })).status === 400 && (await call('reviewteam', { w: 'demo', on: true })).status === 404, 'only true or false, and only where a team is named');
       /* a second code on the same app (Claude Check's, 9 Dec) is not Matthew's own login; a session from before the second code was his */

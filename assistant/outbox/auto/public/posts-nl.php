@@ -24,7 +24,7 @@ require_once __DIR__ . '/lib.php';
 
 const OA_PNL_WS = 'peak';                 /* the Outbox workspace this sender serves */
 const OA_PNL_CLIENT = 'peak';             /* and the Posts client it takes newsletters from */
-const OA_PNL_APPROVERS = ['Matthew Sharpe', 'Cammie'];   /* 16 Dec 2026 (Matthew: "let cammie approve peak newsletters herself") */
+const OA_PNL_APPROVERS = ['Matthew Sharpe', 'Cammie', 'Tyler'];   /* 30 Dec 2026: Tyler too (Matthew: "full control like cammie has")    /* 16 Dec 2026 (Matthew: "let cammie approve peak newsletters herself") */
 const OA_PNL_MARKUP_MAX = 20000;
 const OA_PNL_GAP = 1 / 12;   /* seconds between the starts of two sends: at most 12 a second, under SES's 14 */
 const OA_PNL_HTML_MAX = 100000;           /* pasted HTML, characters (Gmail clips a whole email at about 102 KB) */
@@ -304,7 +304,7 @@ function oaPnlCheck(array $is): ?string {
     if (($p['status'] ?? '') !== 'publishing') return 'its post is ' . (string) ($p['status'] ?? '?') . ' in Posts, not going out';
     $h = (string) ($p['approval']['hash'] ?? '');
     if ($h === '' || !hash_equals($h, (string) ($ap['fp'] ?? ''))) return 'its approval in Posts is not the one it was handed over with';
-    if (!in_array((string) ($p['approval']['by'] ?? ''), OA_PNL_APPROVERS, true)) return 'its approval in Posts is not Matthew\'s or Cammie\'s';
+    if (!in_array((string) ($p['approval']['by'] ?? ''), OA_PNL_APPROVERS, true)) return 'its approval in Posts is not Matthew\'s, Cammie\'s or Tyler\'s';
     if ((int) ($p['at'] ?? 0) !== (int) ($ap['for'] ?? -1)) return 'its time changed in Posts';
     $c = oaPnlClean((array) ($p['nl'] ?? []));
     foreach (['subject', 'pre', 'body', 'mode'] as $k) if ($c[$k] !== (string) ($is[$k] ?? '')) return 'its words changed in Posts';
@@ -467,7 +467,7 @@ function oaPostsNl(string $op, array $in): array {
     if ($op !== 'handoff') return ['ok' => false, 'error' => 'Unknown op.'];
     $fp = (string) ($in['fp'] ?? ''); $at = (int) ($in['at'] ?? 0); $by = mb_substr(trim((string) ($in['by'] ?? '')), 0, 80);
     if (!preg_match('/^[0-9a-f]{64}$/D', $fp) || $at <= 0) return ['ok' => false, 'error' => 'The handoff is missing its approval.'];
-    if (!in_array($by, OA_PNL_APPROVERS, true)) return ['ok' => false, 'error' => 'A Peak newsletter goes only on Matthew\'s or Cammie\'s own approval. Nothing was sent.'];
+    if (!in_array($by, OA_PNL_APPROVERS, true)) return ['ok' => false, 'error' => 'A Peak newsletter goes only on Matthew\'s, Cammie\'s or Tyler\'s own approval. Nothing was sent.'];
     if ($bl = oaPnlBlockers($W)) return ['ok' => false, 'error' => 'Peak\'s sender is not on, so nothing was sent: ' . $bl[0]];
     $is = oaPnlClean($in); if ($is['subject'] === '' || $is['body'] === '') return ['ok' => false, 'error' => 'The newsletter needs a subject and a body.'];
     $cand = $is + ['id' => $iid, 'post' => $post, 'tv' => 1, 'approved' => ['for' => $at, 'by' => $by, 'at' => obNow(), 'fp' => $fp]];
