@@ -45,7 +45,7 @@ const CM_SEED_OTHER = ['9b7e349a2f', 'c92f13dc45', 'a2a8433c9e', 'ba21298061', '
 const CM_LANDED = [
     ['key' => 'wildcraft', 'company' => 'Wildcraft Farmers Market', 'who' => 'Sari Kimbell (owner) and Muthu', 'what' => 'Event rental', 'closedBy' => 'Nneka',
      'rate' => 10, 'match' => 'wildcraft', 'cust' => ['100000301'], 'since' => '2026-12-08',
-     'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took the deposit (QuickBooks invoice 1237, 21 Dec: Multicourt Rental, January deposit, under Sari Kimbell). Matthew (28 Dec): 10% of the whole rental, not just the deposit: the $1,875 deposit counts now and every later payment from them counts as it comes in. Full price and dates still to confirm.'],
+     'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took the deposit (QuickBooks invoice 1237, 21 Dec: Multicourt Rental, January deposit, under Sari Kimbell). Matthew (28 Dec, confirmed 30 Dec): 10% of the whole rental, taken as the money comes in. The rental (Tyler, 29 Dec): every Saturday 9 Jan to 24 Apr 2027, 5 courts; January $3,000, February $3,200, March $3,600, April $4,000; $13,800 in all, so 10% is $1,380. The $1,875 deposit counts toward April (April balance $2,125), and its $187.50 was paid in December, so nothing more is claimed on it.'],
 ];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
 const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%)'];
