@@ -47,6 +47,11 @@ const CM_LANDED = [
      'rate' => 10, 'match' => 'wildcraft', 'cust' => ['100000301'], 'since' => '2026-12-08',
      'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took the deposit (QuickBooks invoice 1237, 21 Dec: Multicourt Rental, January deposit, under Sari Kimbell). Matthew (28 Dec, confirmed 30 Dec): 10% of the whole rental, taken as the money comes in. The rental (Tyler, 29 Dec): every Saturday 9 Jan to 24 Apr 2027, 5 courts; January $3,000, February $3,200, March $3,600, April $4,000; $13,800 in all, so 10% is $1,380. The $1,875 deposit counts toward April (April balance $2,125), and its $187.50 was paid in December, so nothing more is claimed on it.'],
 ];
+/* 30 Dec 2026 (Matthew: "add it to my commissions for next month. I already sent lance out the email for this months comissions"): a payment whose
+   commission goes on a later month than the rule gives: [company match (lower case, part of the name), the day it came in, the month it is paid in, why] */
+const CM_MOVE = [
+    ['lux', '2026-12-30', '2027-01', 'Moved to January: December’s commissions were already sent to Lance (Matthew, 30 Dec)'],
+];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
 const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%)'];
 
@@ -187,7 +192,9 @@ function cmBuild(array $raw): array {
             $com = (int) round($p['amount'] * $rate / 100);
             $payday = $rate === CM_FIRST ? cmNextPayday($p['day']) : '';
             $pm = $rate === CM_FIRST ? substr($payday, 0, 7) : substr($p['day'], 0, 7);
-            $lines[] = $p + ['rate' => $rate, 'commission' => $com, 'payMonth' => $pm, 'payWhen' => $rate === CM_FIRST ? 'the paycheck after it came in (Fri ' . date('j M', (int) strtotime($payday)) . ')' : 'the last paycheck of ' . cmMonthName($pm)];
+            $mv = null; foreach (CM_MOVE as $x) if ($p['day'] === $x[1] && str_contains(cmNorm((string) $S['company']), $x[0])) $mv = $x;
+            if ($mv) { $pm = $mv[2]; }
+            $lines[] = $p + ['rate' => $rate, 'commission' => $com, 'payMonth' => $pm, 'payWhen' => $mv ? 'the last paycheck of ' . cmMonthName($pm) . ' (' . $mv[3] . ')' : ($rate === CM_FIRST ? 'the paycheck after it came in (Fri ' . date('j M', (int) strtotime($payday)) . ')' : 'the last paycheck of ' . cmMonthName($pm))];
             $dm = substr($p['day'], 0, 7);
             $M[$dm] = $M[$dm] ?? ['collected' => 0, 'owed' => 0]; $M[$dm]['collected'] += $p['amount'];
             $M[$pm] = $M[$pm] ?? ['collected' => 0, 'owed' => 0]; $M[$pm]['owed'] += $com;
