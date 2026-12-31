@@ -1,0 +1,9 @@
+{
+  "name": "consulting-presence",
+  "private": true,
+  "description": "Weekly snapshot of a consulting client's public online presence (snapshot.mjs). Lighthouse runs the mobile page test on this machine's Chrome.",
+  "type": "module",
+  "dependencies": {
+    "lighthouse": "12.8.2"
+  }
+}

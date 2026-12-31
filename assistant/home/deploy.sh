@@ -11,11 +11,12 @@ LABEL="${1:?label}"; CHECK=0; [ "${2:-}" = --check ] && CHECK=1
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$REPO" || exit 1; SRC=assistant/home
 SG="${JARVIS_SG:-bash $HOME/jarvis/bin/sg.sh trav}"; SITE='$HOME/www/traverseplatforms.com'; PUB=public_html/home-bb5624
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+# 31 Dec 2026: consulting/ (a consulting client's online numbers page) and api/presence.php (its server; data in consulting-presence-data/)
 # 12 Dec 2026: passkey sign-in: signin/ (the Sign-in page), pk.js (the Face ID button other apps load), api/passkey.php (the page's server)
-MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js signin/index.html pk.js)
+MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js signin/index.html pk.js consulting/index.html)
 COPY=(.htaccess home.css manifest.json sw.js app-icons.js icon.svg traverse/icon.svg traverse/apple-touch-icon.png sixfold/icon.svg sixfold/apple-touch-icon.png surge/icon.svg surge/apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png traverse-mark-color.svg traverse-mark-reverse.svg
   fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg traverse/365-badge.png
-  api/todo.php api/passkey.php api/numbers.php connections/index.php)
+  api/todo.php api/passkey.php api/numbers.php api/presence.php connections/index.php)
 # 12 Dec 2026: the Connections list (assistant/connections/, names only) goes BESIDE public_html, in home-private/ (0700, files 0600); only
 # connections/index.php reads it, for Matthew's one sign-in. Sent the same way (backup, .new, md5), under the names below.
 # 13 Dec 2026: the homes' how-to is off the homes (Matthew: "Remove the how to use document from my main home page"); api/howto.php and

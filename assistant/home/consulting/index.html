@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>(function(){function a(){try{var t=localStorage.getItem("traverse.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="traverse.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<title>Online numbers · Traverse consulting</title>
+<meta name="theme-color" content="#13294b">
+<link rel="stylesheet" href="../home.css">
+<link rel="icon" href="../traverse/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../traverse/apple-touch-icon.png">
+<!-- A consulting client's online numbers (31 Dec 2026, Matthew: "with the consulting make sure theres a section for the analytics and metrics
+     of their online presence similar to what we have for peak but obviously just from what we can since i know we arent connected to their
+     back end"). Opened from Traverse tools > Consulting > <client> numbers, as ?c=<client>. Public pages only, read weekly by the cloud
+     machine (traverse/consulting/presence/snapshot.mjs); Google, Instagram and Yelp are typed in here by Matthew. Holds nothing itself:
+     api/presence.php answers for Matthew's one sign-in only. Each number shows where it came from and when; first run against latest. -->
+<style>
+.prc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px 14px;box-shadow:var(--shadow);margin-bottom:18px}
+.prt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.prt th,.prt td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+.prt thead th{border-top:0;font-size:12px;color:var(--soft);font-weight:700;white-space:nowrap}
+.prt td.v{white-space:nowrap;font-weight:700}.prt td.l{color:var(--ink)}.prt td.c{white-space:nowrap;color:var(--soft)}
+.prt td.up{color:#1d7a3a}.prt td.dn{color:#b3261e}
+.prx{overflow-x:auto}.prd summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:10px}
+.prf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:12px}
+.prf label{display:flex;flex-direction:column;font-size:12px;color:var(--soft);gap:3px}
+.prf select,.prf input{font:inherit;font-size:15px;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+.prf button{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;min-height:40px;cursor:pointer}
+.prmsg{font-size:13px;color:var(--soft);margin:6px 0 0}.prerr{color:#b3261e}
+#pr > .nbm{margin-bottom:16px}
+@media (max-width:560px){.prc{padding:10px 12px 12px}.prt{font-size:13px}.prt th,.prt td{padding:6px 5px}.prt td.l{min-width:104px}.prt thead th{white-space:normal}.prt td.v,.prt td.c{white-space:normal}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <a class="tv-home" href="../traverse/" data-co="traverse" aria-label="Back to Traverse tools" title="Back to Traverse tools"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Traverse</span></a>
+    <span class="sp"></span>
+    <button type="button" class="ib" id="look"></button>
+  </div>
+  <p class="date" id="today"></p>
+  <h1 id="ttl">Online numbers</h1>
+</div></header>
+<main class="wrap" id="main"><div id="pr" aria-live="polite"><p class="nbm">Loading the numbers…</p></div></main>
+<footer class="foot"><img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
+<script>window.HOME = { co: 'traverse', sections: [] };</script>
+<script src="../home.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = (new URLSearchParams(location.search).get('c') || '').replace(/[^a-z0-9]/g, '');
+  var API = '/home-bb5624/api/presence.php?c=' + encodeURIComponent(C);
+  var box = document.getElementById('pr');
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var fmt = function (n) { return typeof n === 'number' ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(n); };
+  var day = function (s) { if (!s) return ''; var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  var sd = function (s) { if (!s) return ''; var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ’' + String(d.getFullYear()).slice(2); };   /* short, for table heads */
+  var val = function (f) { return f ? (f.n != null ? f.n : f.v) : null; };
+  function change(a, b) {   /* first against latest: a number's difference; words only say they changed */
+    if (a == null || b == null) return ['', ''];
+    if (typeof a === 'number' && typeof b === 'number') { var d = Math.round((b - a) * 100) / 100; return d === 0 ? ['No change', ''] : [(d > 0 ? '+' : '−') + fmt(Math.abs(d)), d > 0 ? 'up' : 'dn']; }
+    return a === b ? ['No change', ''] : ['Changed', ''];
+  }
+  function table(rows, heads) {
+    var w = el('div', 'prx'), t = el('table', 'prt'), th = el('thead'), tr = el('tr');
+    heads.forEach(function (h) { tr.appendChild(el('th', null, h)); }); th.appendChild(tr); t.appendChild(th);
+    var tb = el('tbody'); rows.forEach(function (r) { var x = el('tr'); r.forEach(function (c, i) { var td = el('td', c && c.cls ? c.cls : (i === 0 ? 'l' : 'v'), c && c.t != null ? c.t : c); if (c && c.title) td.title = c.title; x.appendChild(td); }); tb.appendChild(x); });
+    t.appendChild(tb); w.appendChild(t); return w;
+  }
+  function head(card, src, href, sub) {
+    var h = el('div', 'nbh'), t = href ? el('a', 'nbs', src) : el('b', 'nbs', src);
+    if (href) { t.href = href; t.target = '_blank'; t.rel = 'noopener'; t.title = 'Open ' + src; }
+    h.appendChild(t); if (sub) h.appendChild(el('span', 'nba', sub)); card.appendChild(h);
+  }
+  /* one source across the runs: rows = its figures (latest run's order, then any older ones), first run that read it against the latest */
+  function sourceCard(k, runs) {
+    var seen = runs.map(function (r) { var g = null; (r.groups || []).forEach(function (x) { if (x.k === k) g = x; }); return g ? { r: r, g: g } : null; }).filter(Boolean);
+    if (!seen.length) return null;
+    var last = seen[seen.length - 1], good = seen.filter(function (s) { return !s.g.error && (s.g.figs || []).length; });
+    var card = el('section', 'prc');
+    head(card, last.g.src, last.g.href, last.g.error ? 'Not read on ' + day(last.r.at) : 'Read ' + last.g.asOf);
+    if (last.g.error) card.appendChild(el('p', 'prmsg prerr', 'Last run: ' + last.g.error + '. Its numbers below are from the last run that read it.'));
+    if (!good.length) { card.appendChild(el('p', 'prmsg', 'Not read yet.')); return card; }
+    var first = good[0], lat = good[good.length - 1], order = [], L = {};
+    good.slice().reverse().forEach(function (s) { (s.g.figs || []).forEach(function (f) { if (!L[f.k]) { L[f.k] = f.l; order.push(f.k); } }); });
+    var by = function (s, fk) { var o = null; (s.g.figs || []).forEach(function (f) { if (f.k === fk) o = f; }); return o; };
+    var one = good.length === 1;
+    var rows = order.map(function (fk) {
+      var a = val(by(first, fk)), b = val(by(lat, fk)), ch = change(a, b);
+      return one ? [L[fk], b == null ? '' : fmt(b)] : [L[fk], a == null ? '' : fmt(a), b == null ? '' : fmt(b), { t: ch[0], cls: 'c' + (ch[1] ? ' ' + ch[1] : '') }];
+    });
+    card.appendChild(table(rows, one ? ['', 'First, ' + sd(lat.r.at)] : ['', 'First, ' + sd(first.r.at), 'Latest, ' + sd(lat.r.at), 'Change']));
+    if (good.length > 2) {   /* every run, newest first (the last 12) */
+      var d = el('details', 'prd'); d.appendChild(el('summary', null, 'Every run (' + good.length + ')'));
+      var R = good.slice(-12).reverse();
+      d.appendChild(table(order.map(function (fk) { return [L[fk]].concat(R.map(function (s) { var v = val(by(s, fk)); return v == null ? '' : fmt(v); })); }), [''].concat(R.map(function (s) { return sd(s.r.at); }))));
+      card.appendChild(d);
+    }
+    if (last.g.note) card.appendChild(el('p', 'nbn', last.g.note));
+    return card;
+  }
+  function manualCard(M, client) {
+    var card = el('section', 'prc'); head(card, 'Typed in by you', '', 'Google, Instagram, Yelp');
+    card.appendChild(el('p', 'nbn', 'These sites refuse automated reads, so these numbers are only what you type in, with the day you read them. A second entry for the same number and day replaces the first.'));
+    var F = M.fields || [], E = M.entries || [];
+    var rows = F.map(function (f) {
+      var es = E.filter(function (e) { return e.k === f.k; }), a = es[0], b = es[es.length - 1];
+      if (!a) return [{ t: f.l, title: f.why || '' }, { t: 'Not typed in yet', cls: 'c' }, '', ''];
+      var ch = es.length > 1 ? change(a.n, b.n) : ['', ''];
+      return [{ t: f.l, title: f.why || '' }, fmt(a.n) + ' (' + sd(a.date) + ')', es.length > 1 ? fmt(b.n) + ' (' + sd(b.date) + ')' : '', { t: ch[0], cls: 'c' + (ch[1] ? ' ' + ch[1] : '') }];
+    });
+    card.appendChild(table(rows, ['', 'First', 'Latest', 'Change']));
+    var links = el('p', 'nbn'), seen = {};
+    F.forEach(function (f) { if (!f.href || seen[f.src]) return; seen[f.src] = 1; if (links.childNodes.length) links.appendChild(document.createTextNode(' · ')); var a = el('a', null, 'Open ' + f.src); a.href = f.href; a.target = '_blank'; a.rel = 'noopener'; links.appendChild(a); });
+    if (links.childNodes.length) card.appendChild(links);
+    var form = el('form', 'prf'), l1 = el('label', null, 'Number'), sel = el('select'); sel.name = 'k';
+    F.forEach(function (f) { var o = el('option', null, f.l); o.value = f.k; sel.appendChild(o); }); l1.appendChild(sel);
+    var l2 = el('label', null, 'Value'), num = el('input'); num.type = 'number'; num.step = 'any'; num.min = '0'; num.required = true; num.inputMode = 'decimal'; l2.appendChild(num);
+    var l3 = el('label', null, 'Day you read it'), dt = el('input'); dt.type = 'date'; dt.required = true;
+    var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); dt.value = today; dt.max = today; l3.appendChild(dt);
+    var bt = el('button', null, 'Save'); bt.type = 'submit';
+    [l1, l2, l3, bt].forEach(function (x) { form.appendChild(x); });
+    var msg = el('p', 'prmsg');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); bt.disabled = true; msg.className = 'prmsg'; msg.textContent = 'Saving…';
+      fetch(API + '&a=manual', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Presence': '1' }, body: JSON.stringify({ k: sel.value, n: num.value, date: dt.value }) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+        .then(function (j) { bt.disabled = false; if (j && j.ok) { draw(j); } else { msg.className = 'prmsg prerr'; msg.textContent = (j && j.error) || 'Could not save it.'; } })
+        .catch(function () { bt.disabled = false; msg.className = 'prmsg prerr'; msg.textContent = 'Could not reach the server.'; });
+    });
+    card.appendChild(form); card.appendChild(msg);
+    return card;
+  }
+  function draw(j) {
+    box.textContent = '';
+    var cl = j.client || {}; document.getElementById('ttl').textContent = (cl.name || 'Client') + ': online numbers'; document.title = (cl.name || 'Client') + ' online numbers · Traverse';
+    var runs = j.runs || [];
+    box.appendChild(el('p', 'nbm', 'Public pages only: we are not connected to ' + (cl.name || 'their') + '’s accounts, so visits, sales and post reach are not here. '
+      + 'The cloud computer reads these every Monday morning; the first run is the “before” to measure against.'
+      + (runs.length ? ' ' + runs.length + ' run' + (runs.length > 1 ? 's' : '') + ' so far, first ' + day(runs[0].at) + '.' : ' No run yet.')));
+    var ks = []; runs.forEach(function (r) { (r.groups || []).forEach(function (g) { if (ks.indexOf(g.k) < 0) ks.push(g.k); }); });
+    ks.forEach(function (k) { var c = sourceCard(k, runs); if (c) box.appendChild(c); });
+    box.appendChild(manualCard(j.manual || {}, cl));
+  }
+  if (!C) { box.textContent = ''; box.appendChild(el('p', 'nbm', 'No client picked. Open this from Traverse tools > Consulting.')); return; }
+  fetch(API, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: null }; }); })
+    .then(function (x) {
+      if (x.j && x.j.ok) return draw(x.j);
+      box.textContent = '';
+      if (x.s === 401) { var p = el('p', 'nbm', 'Sign in first: '), a = el('a', null, 'Face ID / fingerprint sign-in'); a.href = '/home-bb5624/signin/'; p.appendChild(a); p.appendChild(document.createTextNode(', or J.A.R.V.I.S. in this browser.')); box.appendChild(p); }
+      else box.appendChild(el('p', 'nbm', (x.j && x.j.error) || 'Could not load the numbers.'));
+    }).catch(function () { box.textContent = ''; box.appendChild(el('p', 'nbm', 'Could not reach the server.')); });
+})();
+</script>
+</body>
+</html>

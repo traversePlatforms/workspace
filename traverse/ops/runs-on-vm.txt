@@ -19,3 +19,4 @@ claude-signin-check.timer  daily 09:05  traverse/ops/claude-year-token.sh check:
 peak-design-drive.timer  hourly :25  matthew/peak-pickleball-sponsorship/tools/design-drive-sync.sh: Peak's shared Drive pictures, read only, to the server's private peak-design-drive/ (the Design studio's From Peak Drive; since 16 Dec 2026 also Posts' From Drive)
 fulfill-tick.timer  hourly :17  traverse/sponsor-fulfill/ops/tick.sh: Sponsor fulfillment reminders on the due day + J.A.R.V.I.S. flag for hand-offs 3 days late (28 Dec 2026)
 apt-watch
+presence-snapshot.timer  Mon 06:20  traverse/consulting/presence/snapshot.mjs: consulting clients' public online numbers (website, Lighthouse, Facebook) to the server's private consulting-presence-data/; page /home-bb5624/consulting/?c=activenutrition (31 Dec 2026)

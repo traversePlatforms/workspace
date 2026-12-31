@@ -1,0 +1,11 @@
+[Unit]
+Description=Consulting clients' public online numbers: weekly snapshot, sent to the server (Matthew, 31 Dec 2026)
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/yard/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Denver
+WorkingDirectory=/home/yard/main/traverse/consulting/presence
+ExecStart=/usr/bin/env node /home/yard/main/traverse/consulting/presence/snapshot.mjs
+TimeoutStartSec=15min
+Nice=10

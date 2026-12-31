@@ -7,7 +7,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'home-test-')), PUB = path.join(T, 'public_html', 'home-bb5624');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL ' + m); } };
 const w = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
-for (const f of ['api/todo.php', 'api/numbers.php', 'connections/index.php']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
+for (const f of ['api/todo.php', 'api/numbers.php', 'api/presence.php', 'connections/index.php']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
 w(path.join(T, 'owner-signin/owner.php'), fs.readFileSync(path.join(REPO, 'shared/owner-signin/owner.php')));
 const tok = crypto.randomBytes(32).toString('hex');
 w(path.join(T, 'jv/owner-pass.json'), JSON.stringify({ [crypto.createHash('sha256').update(tok).digest('hex')]: { at: Math.floor(Date.now() / 1000) } }));
@@ -75,13 +75,41 @@ try {
   const old = Date.now() / 1000 - 2 * 86400; fs.utimesSync(lf, old, old);
   r = await get('connections/', true); ok(!r.b.includes('LIVE-COPY-X') && r.b.includes('data-job="srv-azure"'), 'jobs: a live copy over a day old is not used');
   w(lf, '<script>x</script>'); r = await get('connections/', true); ok(!r.b.includes('<script>x') && r.b.includes('data-job="srv-azure"'), 'jobs: a file without the markers is not used');
+  /* 31 Dec 2026: a consulting client's online numbers (api/presence.php): Matthew only; the weekly runs as sent; manual numbers typed in,
+     checked (known field, number in range, a real past date, same origin), one per field and day (the later wins) */
+  const PD = path.join(T, 'consulting-presence-data');
+  w(path.join(PD, 'clients.json'), fs.readFileSync(path.join(REPO, 'traverse/consulting/presence/clients.json')));
+  const run = (at, fo, perf, err) => ({ at, asOf: at.slice(0, 10) + ' 06:20', client: 'activenutrition', groups: [
+    { k: 'website', src: 'Website (activenutritioncos.com)', href: 'https://activenutritioncos.com/', asOf: at.slice(0, 10) + ' 06:20', figs: [{ k: 'up', l: 'Home page answers', v: 'Yes' }, { k: 'desc', l: 'Search description (meta description)', v: 'No' }] },
+    { k: 'lighthouse', src: 'Mobile page test (Lighthouse, run on Jarvis)', href: '', asOf: '', figs: perf == null ? [] : [{ k: 'lh_performance', l: 'Speed score (of 100)', n: perf }], ...(err ? { error: err } : {}) },
+    { k: 'facebook', src: 'Facebook page (public preview)', href: 'https://www.facebook.com/Active107', asOf: '', figs: [{ k: 'followers', l: 'Followers', n: fo }] }] });
+  w(path.join(PD, 'activenutrition.jsonl'), [run('2026-12-31T16:11:00Z', 1675, 85), run('2027-01-04T13:20:00Z', 1690, null, 'The page test did not finish')].map(x => JSON.stringify(x)).join('\n') + '\n');
+  const pres = async (q, signed, body, hdr = {}) => { const r = await fetch('http://127.0.0.1:' + port + '/home-bb5624/api/presence.php' + q, { method: body ? 'POST' : 'GET', headers: { ...(signed ? { Cookie: 'jvown=' + tok } : {}), ...(body ? { 'Content-Type': 'application/json', 'X-Presence': '1' } : {}), ...hdr }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; };
+  let P = await pres('?c=activenutrition'); ok(P.s === 401 && !P.j.runs, 'presence: signed out = 401, no numbers');
+  P = await pres('?c=activenutrition', false, { k: 'google_reviews', n: 5, date: '2026-12-30' }); ok(P.s === 401 && !fs.existsSync(path.join(PD, 'activenutrition-manual.jsonl')), 'presence: signed out cannot type a number in');
+  P = await pres('?c=nosuch', true); ok(P.s === 404, 'presence: an unknown client = 404');
+  P = await pres('?c=../x', true); ok(P.s === 404, 'presence: a bad client name = 404');
+  P = await pres('?c=activenutrition', true);
+  ok(P.s === 200 && P.j.ok && P.j.client.name === 'Active Nutrition' && P.j.runs.length === 2 && P.j.runs[1].groups[1].error, 'presence: both runs come through, a source not read keeps its error (never 0)');
+  ok(P.j.manual.fields.map(f => f.k).join(',') === 'google_rating,google_reviews,ig_followers,ig_posts,yelp_rating,yelp_reviews' && P.j.manual.fields.every(f => f.why && f.src) && P.j.manual.entries.length === 0, 'presence: the manual fields, each with its source and why; none typed yet');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_rating', n: '4.74', date: '2026-12-30' }); ok(P.s === 200 && P.j.manual.entries.length === 1 && P.j.manual.entries[0].n === 4.7, 'presence: a rating typed in, kept to 1 decimal');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_rating', n: '4.8', date: '2026-12-30' }); ok(P.j.manual.entries.length === 1 && P.j.manual.entries[0].n === 4.8, 'presence: the same field and day again replaces it');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 109, date: '2026-12-29' }); ok(P.j.manual.entries.length === 2 && P.j.manual.entries[0].date === '2026-12-29', 'presence: entries come oldest first');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_rating', n: 6, date: '2026-12-30' }); ok(P.s === 400, 'presence: a rating over 5 is refused');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 'lots', date: '2026-12-30' }); ok(P.s === 400, 'presence: not a number is refused');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'tiktok', n: 3, date: '2026-12-30' }); ok(P.s === 400, 'presence: an unknown field is refused');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2099-01-01' }); ok(P.s === 400, 'presence: a future date is refused');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2026-02-31' }); ok(P.s === 400, 'presence: a date that does not exist is refused');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2026-12-30' }, { Origin: 'https://evil.example' }); ok(P.s === 403, 'presence: another site cannot post');
+  P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2026-12-30' }, { 'X-Presence': '' }); ok(P.s === 400, 'presence: a post without the page\'s header is refused');
+  ok((fs.statSync(path.join(PD, 'activenutrition-manual.jsonl')).mode & 0o777) === 0o600, 'presence: the typed-in file is private (600)');
   /* 12 Dec 2026 (Matthew: "go ahead with the compact to do strip"): the To do card in a real browser: one line per company, zeros hidden,
      "all clear", every count a link to its old place, the register on one line, Show/Hide remembered; screenshots at 1366 and 390 wide
      (HOME_SHOTS=<folder>). Needs PUPPETEER_CORE (a puppeteer-core folder); without it these checks are skipped and say so. */
   const PC = [process.env.PUPPETEER_CORE, '/tmp/claude-1000/s/112285916551/scratchpad/node_modules/puppeteer-core'].find(p => p && fs.existsSync(path.join(p, 'lib/esm/puppeteer/puppeteer-core.js')));
   if (!PC) console.log('home-test: PUPPETEER_CORE not set: the To do strip checks were skipped');
   else {
-    for (const f of ['index.html', 'home.js', 'home.css', 'app-icons.js', 'icon.svg', 'traverse-mark-reverse.svg', 'traverse-mark-color.svg', 'pk.js', 'sixfold/index.html', 'traverse/index.html', 'surge/index.html', 'sixfold/sixfold-mark.svg', 'surge/surge-wordmark-white.svg', 'traverse/365-badge.png']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
+    for (const f of ['index.html', 'home.js', 'home.css', 'app-icons.js', 'icon.svg', 'traverse-mark-reverse.svg', 'traverse-mark-color.svg', 'pk.js', 'sixfold/index.html', 'traverse/index.html', 'surge/index.html', 'sixfold/sixfold-mark.svg', 'surge/surge-wordmark-white.svg', 'traverse/365-badge.png', 'consulting/index.html']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
     /* a stand-in for the Peak app's answer (his Peak sign-in): 435 five-star waiting, 2 to sign, reviews 9 (7 low), 0 follow-ups, 1 inbox, 4 leads */
     w(path.join(T, 'public_html/peak-desk-28d38d/api/desk.php'), `<?php header('Content-Type: application/json'); if (($_GET['action'] ?? '') === 'myleads') { echo '{"ok":true,"counts":{"open":4}}'; exit; }
 echo json_encode(['ok' => true, 'name' => 'Matthew Sharpe', 'summary' => ['five' => ['n' => 12, 'waiting' => 435], 'tosign' => ['n' => 2]], 'tiles' => [['k' => 'reviews', 'n' => ['waiting' => 9, 'low' => 7]], ['k' => 'desk', 'n' => ['due' => 0, 'late' => 0, 'inbox' => 1]], ['k' => 'numbers', 'n' => ['label' => 'paying members', 'now' => 312, 'before' => 308, 'asOf' => '2026-12-11']]]]);`);
@@ -189,6 +217,25 @@ echo json_encode(['ok' => true, 'today' => '2026-12-12', 'last' => ['from' => '2
         const H = await pg.evaluate(() => ({ id: !!document.getElementById('howto'), link: [...document.querySelectorAll('a')].some(a => /howto/i.test(a.getAttribute('href') || '') || /how to use/i.test(a.textContent + ' ' + (a.getAttribute('aria-label') || ''))) }));
         ok(!H.id && !H.link, 'no How to use on /' + pgn + ' at ' + tag + ' ' + JSON.stringify(H));
       }
+      /* 31 Dec 2026: the consulting numbers page: a card per source (first against latest, change), a source not read on the last run says
+         so, the typed-in card with its form; a number typed in shows straight away. Screenshots at 1366 and 390 (HOME_SHOTS) */
+      await pg.setCookie({ name: 'jvown', value: tok, domain: '127.0.0.1', path: '/' });   /* signed back in (the checks above signed out) */
+      for (const [vp, tag] of [[{ width: 1366, height: 900 }, 'computer-1366'], [{ width: 390, height: 844, isMobile: true, hasTouch: true }, 'phone-390']]) {
+        await pg.setViewport(vp); await pg.goto('http://127.0.0.1:' + port + '/home-bb5624/consulting/?c=activenutrition', { waitUntil: 'networkidle0' });
+        const Q = await pg.evaluate(() => ({ h1: document.getElementById('ttl').textContent, cards: [...document.querySelectorAll('.prc .nbs')].map(x => x.textContent),
+          fb: [...document.querySelectorAll('.prc')].find(c => /Facebook/.test(c.textContent))?.innerText || '', lh: [...document.querySelectorAll('.prc')].find(c => /Lighthouse/.test(c.textContent))?.innerText || '',
+          form: !!document.querySelector('.prf select option[value=ig_followers]'), wide: document.documentElement.scrollWidth <= innerWidth + 1 }));
+        ok(Q.h1 === 'Active Nutrition: online numbers' && Q.cards.length === 4 && Q.cards[3] === 'Typed in by you', 'consulting page ' + tag + ': title and four cards ' + JSON.stringify(Q.cards));
+        ok(/1,675/.test(Q.fb) && /1,690/.test(Q.fb) && /\+15/.test(Q.fb), 'consulting page ' + tag + ': Facebook first, latest and the change');
+        ok(/did not finish/.test(Q.lh) && /85/.test(Q.lh), 'consulting page ' + tag + ': a source not read says so and keeps the last reading');
+        ok(Q.form && Q.wide, 'consulting page ' + tag + ': the form for typed-in numbers; nothing wider than the screen');
+        if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-numbers-' + tag + '.png'), fullPage: true });
+      }
+      await pg.select('.prf select', 'ig_followers'); await pg.type('.prf input[type=number]', '812'); await pg.click('.prf button');
+      await pg.waitForFunction(() => /812/.test(document.querySelector('.prc:last-of-type').textContent), { timeout: 4000 }).catch(() => {});
+      ok(await pg.evaluate(() => /812/.test([...document.querySelectorAll('.prc')].pop().textContent)), 'consulting page: a number typed in shows straight away');
+      await pg.goto(base + 'traverse/', { waitUntil: 'networkidle0' });
+      ok(await pg.evaluate(() => [...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/home-bb5624/consulting/?c=activenutrition')), 'Traverse tools: Consulting has the Active Nutrition numbers tile');
       ok(!errs.length, 'no page errors ' + errs.join(' '));
     } finally { await br.close(); }
   }

@@ -1,0 +1,23 @@
+{
+  "_note": "Consulting clients whose PUBLIC online presence is measured (snapshot.mjs beside this file explains it). One key per client; the key is the page's ?c= value. Only public pages, never a client login. manual: numbers no automated read can get; Matthew types them on the page.",
+  "activenutrition": {
+    "name": "Active Nutrition",
+    "since": "2026-12-31",
+    "site": {
+      "home": "https://activenutritioncos.com/",
+      "pages": [{ "k": "menu", "l": "Menu page", "url": "https://activenutritioncos.com/services-menu/" }],
+      "sitemap": "https://activenutritioncos.com/wp-sitemap.xml",
+      "address": "Austin Bluffs",
+      "phone": "645-8079"
+    },
+    "facebook": "https://www.facebook.com/Active107",
+    "manual": [
+      { "k": "google_rating", "l": "Google rating (stars)", "dec": 1, "max": 5, "src": "Google Business Profile", "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs", "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)" },
+      { "k": "google_reviews", "l": "Google reviews", "src": "Google Business Profile", "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs", "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)" },
+      { "k": "ig_followers", "l": "Instagram followers", "src": "Instagram @active.nutritionn", "href": "https://www.instagram.com/active.nutritionn/", "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)" },
+      { "k": "ig_posts", "l": "Instagram posts", "src": "Instagram @active.nutritionn", "href": "https://www.instagram.com/active.nutritionn/", "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)" },
+      { "k": "yelp_rating", "l": "Yelp rating (stars)", "dec": 1, "max": 5, "src": "Yelp", "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO", "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)" },
+      { "k": "yelp_reviews", "l": "Yelp reviews", "src": "Yelp", "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO", "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)" }
+    ]
+  }
+}

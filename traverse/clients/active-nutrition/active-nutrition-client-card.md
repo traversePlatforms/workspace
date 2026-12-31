@@ -48,6 +48,7 @@ None yet. Get these at the first meeting, on m.sharpe@traverseplatforms.com, as 
 
 - Digital presence audit (30 Dec 2026): digital-audit-2026-12-30.md
 - Game plan (31 Dec 2026): game-plan-2026-12-31.md
+- Online numbers (from 31 Dec 2026, weekly): Traverse tools > Consulting > Active Nutrition numbers (/home-bb5624/consulting/?c=activenutrition). Public pages only; Google, Instagram and Yelp typed in by hand there.
 
 ## Other context
 
