@@ -26,14 +26,9 @@
 | Google | [Search "Active Nutrition Protein Smoothie Bar"](https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs) | About 105–109 ratings, 4.7–4.9 (the sources disagree; check on the profile itself) |
 | Restaurantji | Search restaurantji.com for "Active Nutrition Protein Smoothie Bar" | Address and hours came from here (exact page address not kept) |
 
-## Access we have
+## Access
 
-None yet. Get these at the first meeting, on m.sharpe@traverseplatforms.com, as a manager, never with her passwords:
-- [ ] Google Business Profile (manager)
-- [ ] Website (WordPress login; ask if Sweet Brand Studio still looks after it)
-- [ ] Domain and hosting (where, and who pays)
-- [ ] Facebook and Instagram (Meta Business Suite, Page admin)
-- [ ] Point of sale (which system she uses; decides online ordering)
+None, by design. Matthew is consulting only (31 Dec 2026): he suggests fixes and she or her people make them. If she hires him for a done-for-you job (priced separately), she adds m.sharpe@traverseplatforms.com as a manager on just the account that job needs, and removes him when it's finished. Never her passwords.
 
 ## Still to find out from her
 
@@ -42,7 +37,10 @@ None yet. Get these at the first meeting, on m.sharpe@traverseplatforms.com, as 
 - What her Herbalife agreement allows in advertising and claims.
 - Real photos of drinks, the counter, her.
 - The one goal to measure first.
-- Price for the work (Matthew sets it).
+- Who looks after her website (herself, Sweet Brand Studio, someone else).
+- Her point of sale (decides how online ordering could work).
+- Whether she'll share a monthly screenshot of her Google listing's performance and her Instagram/Facebook insights (optional).
+- Price for the consulting, and for any done-for-you job (Matthew sets them).
 
 ## Documents
 
