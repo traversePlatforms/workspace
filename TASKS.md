@@ -1637,7 +1637,7 @@ Goal (Matthew): finish everything by the end of the year so Peak runs on its own
 - [ ] **Peak Google reviews: one 1-star waiting** (DL, June 2026, staff exchange; drafted). Every other review is replied to (589 posted). Matthew approves it on the Peak app's Reviews page.
 - [ ] **Lance: add to the hiring desk (ADA replacement) and Surge's post calendar, HIDDEN until Matthew says (31 Dec).** Waiting on: which roles.
 - [ ] **Peak: next week, visit to look at gift cards, phones and QR scanners in one trip** (Matthew 31 Dec; Tyler is asked for a day in the reply draft).
-- [ ] **Commission change (Matthew 31 Dec): 5% month to month on all sponsors obtained since he started at Peak, going forward.** **Starts January 2027 (Matthew 31 Dec).** Wildcraft stays 10% but is on hold until Scott and Brandon settle the expo question. Commissions page change waits on one answer: is Lux & Lav's $1,000 moved to January paid at 5% ($50) or the old 2% ($20)?
+- [x] **Commission change (Matthew 31 Dec): 5% month to month on all sponsors obtained since he started at Peak, going forward.** **Starts January 2027 (Matthew 31 Dec).** Wildcraft stays 10% but is on hold until Scott and Brandon settle the expo question. **LIVE 31 Dec (commit 29bedf24, md5 match):** commissions page counts 5% on sponsor payments from January 2027; Lux & Lav's moved $1,000 = $50 (Matthew: 5%). December stays 2%.
 - [x] **Tyler has Cammie's access (30 Dec):** Emails and Posts approvals, newsletters, J.A.R.V.I.S. Automation sending stays OFF (Matthew only).
 
 ## ⏰ Dated reminders — check these at the top of a session
