@@ -116,6 +116,10 @@
       {
         "l": "Meeting script for Angelica, PDF (31 Dec 2026)",
         "path": "traverse/clients/active-nutrition/meeting-script-angelica-2026-12-31.pdf"
+      },
+      {
+        "l": "Online checklist for Angelica, PDF (31 Dec 2026)",
+        "path": "traverse/clients/active-nutrition/guide/Active-Nutrition-Online-Checklist.pdf"
       }
     ],
     "shared": {
@@ -174,9 +178,9 @@
             {
               "id": "p1_2",
               "ref": "P1-2",
-              "l": "Claim the Google listing and add the website",
-              "why": "The listing shows \"Own this business?\" (normally unclaimed) and \"Add website\": Google sends searchers to Facebook, Yelp and Instagram, never to her site",
-              "how": "Claim it at business.google.com (Google verifies by phone, video or postcard); add activenutritioncos.com; check name, hours, categories, menu link; add 10+ real photos; reply to recent reviews",
+              "l": "Get owner access to the Google listing and add the website",
+              "why": "The listing has no website (\"Add website\"), and someone already replies to reviews, so somebody manages it: Google sends searchers to Facebook, Yelp and Instagram, never to her site",
+              "how": "Check People and access (or Request access at business.google.com/add); add activenutritioncos.com; check name, hours, categories, menu link; add 10+ real photos; reply to recent reviews",
               "dfy": true
             },
             {

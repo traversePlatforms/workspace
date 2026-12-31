@@ -88,7 +88,7 @@ The strongest thing they have is a Google listing with about 105–109 ratings, 
 **Update 31 Dec (Matthew's own Google search, screenshots):**
 - 4.7 stars from 126 Google reviews; category "Juice shop"; $10–20; hours as Restaurantji lists them.
 - **No website on the listing** ("Add missing information: Add website").
-- **"Own this business?" is shown**, which normally means the listing is unclaimed.
+- **"Own this business?" is shown.** Correction 31 Dec: that link shows to anyone who isn't a manager; her reviews have owner replies, so someone manages the listing.
 - Results under it: Facebook 1.7K+ followers (5.0 from 23), Yelp 4.7 from 18, Instagram active.nutritionn 1.2K+ followers. The website wasn't on the screen.
 
 **Update 31 Dec (her Facebook page, Matthew's screenshot):** 100% recommend from 20 reviews (the page's own figure, which replaces Google's 5.0/23 snippet); website link herbalife.com, not her site; address "Suit 18" with the city repeated; contact email a personal AOL address; latest post 18 Dec.
