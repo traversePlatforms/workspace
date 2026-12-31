@@ -14,7 +14,7 @@
 // Each run appends one line to <data>/<client>.jsonl (default ~/jarvis/state/consulting-presence, PRESENCE_DATA to change), then sends that
 // file and clients.json to the server's private consulting-presence-data/ (beside public_html, 0700): live copy backed up to
 // ~/upload-backups/ first, md5 compared after. The page: /home-bb5624/consulting/?c=<client> (api/presence.php, Matthew's sign-in only).
-//   node traverse/consulting/presence/snapshot.mjs [--client <k>] [--no-upload] [--no-lighthouse] [--dry]
+//   node traverse/consulting/presence/snapshot.mjs [--client <k>] [--no-upload] [--no-lighthouse] [--dry] [--config-only]
 // Runs weekly on the cloud machine: ops/presence-snapshot.timer (traverse/ops/runs-on-vm.txt).
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -157,6 +157,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const C = JSON.parse(fs.readFileSync(path.join(HERE, 'clients.json'), 'utf8'));
   const DATA = process.env.PRESENCE_DATA || path.join(os.homedir(), 'jarvis/state/consulting-presence');
   let bad = 0;
+  if (has('--config-only')) {   // 31 Dec 2026: the page's card, plan and access list changed: send clients.json alone, no new reading
+    try { console.log(upload(path.join(HERE, 'clients.json'), 'clients.json')); } catch (e) { console.log(e.message); bad++; }
+    process.exit(bad ? 1 : 0);
+  }
   for (const [k, c] of Object.entries(C)) {
     if (k.startsWith('_') || (only && k !== only)) continue;
     if (!/^[a-z0-9]{2,30}$/.test(k)) { console.log(k + ': bad key, skipped'); bad++; continue; }

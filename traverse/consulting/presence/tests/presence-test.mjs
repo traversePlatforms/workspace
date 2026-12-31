@@ -9,6 +9,13 @@ const v = (F, k) => { const f = (F || []).find((x) => x.k === k); return f ? (f.
 
 const C = JSON.parse(fs.readFileSync(path.join(HERE, '../clients.json'), 'utf8'));
 ok(Object.keys(C).filter((k) => !k.startsWith('_')).every((k) => /^[a-z0-9]{2,30}$/.test(k) && C[k].name), 'clients.json: keys are page-safe and named');
+{ /* 31 Dec 2026: the consulting page's config: plan states and shared ticks are kept by these ids, so they must be unique and page-safe */
+  const A = C.activenutrition, items = A.plan.phases.flatMap((p) => p.items), ids = items.map((i) => i.id).concat(A.shared.items.map((i) => i.id));
+  ok(new Set(ids).size === ids.length && ids.every((i) => /^[a-z0-9_]{2,40}$/.test(i)), 'clients.json: plan and shared ids unique and page-safe');
+  ok(items.length === 19 && items.every((i) => i.l && i.why && i.how && typeof i.dfy === 'boolean'), 'clients.json: 19 recommendations, each with why, how and a done-for-you flag');
+  ok(A.shared.items.length === 8 && !A.access && !/password|login to|manager on/i.test(JSON.stringify(A.shared)), 'clients.json: what she shares is information, no account access (consulting only)');
+  ok(A.docs.every((d) => fs.existsSync(path.join(HERE, '../../../..', d.path))), 'clients.json: every document it links exists');
+}
 ok(C.activenutrition.manual.every((f) => /^[a-z0-9_]{2,40}$/.test(f.k) && f.l && f.src && f.why), 'clients.json: every manual field has a label, a source and why it is typed in');
 
 const page = `<html><head><title>Shop &#8211; Teas &amp; Shakes</title><meta name="description" content="Protein shakes in town">

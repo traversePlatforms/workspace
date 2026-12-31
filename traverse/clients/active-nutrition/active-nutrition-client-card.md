@@ -46,7 +46,7 @@ None, by design. Matthew is consulting only (31 Dec 2026): he suggests fixes and
 
 - Digital presence audit (30 Dec 2026): digital-audit-2026-12-30.md
 - Game plan (31 Dec 2026): game-plan-2026-12-31.md
-- Online numbers (from 31 Dec 2026, weekly): Traverse tools > Consulting > Active Nutrition numbers (/home-bb5624/consulting/?c=activenutrition). Public pages only; Google, Instagram and Yelp typed in by hand there.
+- Consulting page (from 31 Dec 2026): Traverse tools > Consulting > Active Nutrition (/home-bb5624/consulting/?c=activenutrition). Scores read weekly from public pages (Google, Instagram and Yelp typed in by hand), website health, the game plan's states, what she has shared, meeting notes, and a printable report for her.
 
 ## Other context
 

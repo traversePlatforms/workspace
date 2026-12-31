@@ -103,6 +103,33 @@ try {
   P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2026-12-30' }, { Origin: 'https://evil.example' }); ok(P.s === 403, 'presence: another site cannot post');
   P = await pres('?c=activenutrition&a=manual', true, { k: 'google_reviews', n: 3, date: '2026-12-30' }, { 'X-Presence': '' }); ok(P.s === 400, 'presence: a post without the page\'s header is refused');
   ok((fs.statSync(path.join(PD, 'activenutrition-manual.jsonl')).mode & 0o777) === 0o600, 'presence: the typed-in file is private (600)');
+  /* 31 Dec 2026 (rebuilt page): plan states, what she has shared, meeting notes; all in <client>-state.json (600), Matthew only */
+  const SF = path.join(PD, 'activenutrition-state.json');
+  P = await pres('?c=activenutrition', true);
+  ok(P.j.client.plan.length === 3 && P.j.client.plan.map(p => p.items.length).join() === '9,5,5' && P.j.client.shared.length === 8 && P.j.client.card.owner && P.j.client.docs.length === 3, 'presence: the config comes through (3 phases 9/5/5, 8 shared items, card, 3 docs)');
+  ok(!JSON.stringify(P.j.client).match(/"access"/), 'presence: no account-access list (consulting only)');
+  P = await pres('?c=activenutrition&a=state', false, { id: 'p1_1', s: 'done' }); ok(P.s === 401 && !fs.existsSync(SF), 'presence: signed out cannot change the plan');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p1_1', s: 'shared' }); ok(P.s === 200 && P.j.state.plan.p1_1.s === 'shared' && /^\d{4}-\d{2}-\d{2}$/.test(P.j.state.plan.p1_1.date), 'presence: a recommendation shared with her, with the day');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p1_1', s: 'done' }); ok(P.j.state.plan.p1_1.s === 'done', 'presence: then done');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p1_1', s: 'suggested' }); ok(!P.j.state.plan.p1_1, 'presence: back to suggested clears it');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p1_1', s: 'finished' }); ok(P.s === 400, 'presence: an unknown state is refused');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p9_9', s: 'done' }); ok(P.s === 400, 'presence: an unknown recommendation is refused');
+  P = await pres('?c=activenutrition&a=state', true, { id: 'p1_2', s: 'done' }, { Origin: 'https://evil.example' }); ok(P.s === 403, 'presence: another site cannot change the plan');
+  P = await pres('?c=activenutrition&a=tick', true, { list: 'shared', id: 's_name', on: true }); ok(P.s === 200 && P.j.state.shared.s_name.date, 'presence: a shared item ticked, with the day');
+  P = await pres('?c=activenutrition&a=tick', true, { list: 'shared', id: 's_name', on: false }); ok(!P.j.state.shared.s_name, 'presence: and unticked');
+  P = await pres('?c=activenutrition&a=tick', true, { list: 'plan', id: 'p1_1', on: true }); ok(P.s === 400, 'presence: tick is only for the shared list');
+  P = await pres('?c=activenutrition&a=note', true, { date: '2026-12-31', text: 'Met at noon.', next: 'Send the plan.' }); const n1 = P.j.state.notes[0];
+  ok(P.s === 200 && n1 && /^n[a-f0-9]{10}$/.test(n1.id) && n1.text === 'Met at noon.' && n1.next === 'Send the plan.', 'presence: a meeting note added');
+  P = await pres('?c=activenutrition&a=note', true, { date: '2027-01-07', text: 'Second.', next: '' }); ok(P.j.state.notes.length === 2 && P.j.state.notes[0].text === 'Second.', 'presence: notes newest first');
+  P = await pres('?c=activenutrition&a=note', true, { id: n1.id, date: '2026-12-31', text: 'Met at noon, edited.', next: '' }); ok(P.j.state.notes.find(n => n.id === n1.id).text === 'Met at noon, edited.' && P.j.state.notes.find(n => n.id === n1.id).edited, 'presence: a note edited');
+  P = await pres('?c=activenutrition&a=note', true, { date: '2026-12-31', text: 'x'.repeat(6001), next: '' }); ok(P.s === 400, 'presence: a note too long is refused');
+  P = await pres('?c=activenutrition&a=note', true, { date: '2026-12-31', text: '  ', next: '' }); ok(P.s === 400, 'presence: an empty note is refused');
+  P = await pres('?c=activenutrition&a=note', true, { id: 'n0000000000', date: '2026-12-31', text: 'a', next: '' }); ok(P.s === 404, 'presence: editing a note that is not there = 404');
+  P = await pres('?c=activenutrition&a=note', true, { id: '../x', date: '2026-12-31', text: 'a', next: '' }); ok(P.s === 400, 'presence: a bad note id is refused');
+  P = await pres('?c=activenutrition&a=notedel', true, { id: n1.id }); ok(P.j.state.notes.length === 1 && P.j.state.notes[0].text === 'Second.', 'presence: a note deleted');
+  P = await pres('?c=activenutrition&a=notedel', true, { id: P.j.state.notes[0].id }); ok(P.j.state.notes.length === 0, 'presence: the last note deleted');
+  ok((fs.statSync(SF).mode & 0o777) === 0o600, 'presence: the state file is private (600)');
+  P = await pres('?c=activenutrition&a=nosuch', true, {}); ok(P.s === 400, 'presence: an unknown action is refused');
   /* 12 Dec 2026 (Matthew: "go ahead with the compact to do strip"): the To do card in a real browser: one line per company, zeros hidden,
      "all clear", every count a link to its old place, the register on one line, Show/Hide remembered; screenshots at 1366 and 390 wide
      (HOME_SHOTS=<folder>). Needs PUPPETEER_CORE (a puppeteer-core folder); without it these checks are skipped and say so. */
@@ -217,25 +244,52 @@ echo json_encode(['ok' => true, 'today' => '2026-12-12', 'last' => ['from' => '2
         const H = await pg.evaluate(() => ({ id: !!document.getElementById('howto'), link: [...document.querySelectorAll('a')].some(a => /howto/i.test(a.getAttribute('href') || '') || /how to use/i.test(a.textContent + ' ' + (a.getAttribute('aria-label') || ''))) }));
         ok(!H.id && !H.link, 'no How to use on /' + pgn + ' at ' + tag + ' ' + JSON.stringify(H));
       }
-      /* 31 Dec 2026: the consulting numbers page: a card per source (first against latest, change), a source not read on the last run says
-         so, the typed-in card with its form; a number typed in shows straight away. Screenshots at 1366 and 390 (HOME_SHOTS) */
+      /* 31 Dec 2026 (rebuilt): the consulting page: six score tiles (first against latest, sparkline, a missing typed-in number has its own
+         Add), website health, the plan's states, what she has shared, notes, documents, the report; light and dark, 1366 and 390 wide
+         (HOME_SHOTS) */
       await pg.setCookie({ name: 'jvown', value: tok, domain: '127.0.0.1', path: '/' });   /* signed back in (the checks above signed out) */
-      for (const [vp, tag] of [[{ width: 1366, height: 900 }, 'computer-1366'], [{ width: 390, height: 844, isMobile: true, hasTouch: true }, 'phone-390']]) {
-        await pg.setViewport(vp); await pg.goto('http://127.0.0.1:' + port + '/home-bb5624/consulting/?c=activenutrition', { waitUntil: 'networkidle0' });
-        const Q = await pg.evaluate(() => ({ h1: document.getElementById('ttl').textContent, cards: [...document.querySelectorAll('.prc .nbs')].map(x => x.textContent),
-          fb: [...document.querySelectorAll('.prc')].find(c => /Facebook/.test(c.textContent))?.innerText || '', lh: [...document.querySelectorAll('.prc')].find(c => /Lighthouse/.test(c.textContent))?.innerText || '',
-          form: !!document.querySelector('.prf select option[value=ig_followers]'), wide: document.documentElement.scrollWidth <= innerWidth + 1 }));
-        ok(Q.h1 === 'Active Nutrition: online numbers' && Q.cards.length === 4 && Q.cards[3] === 'Typed in by you', 'consulting page ' + tag + ': title and four cards ' + JSON.stringify(Q.cards));
-        ok(/1,675/.test(Q.fb) && /1,690/.test(Q.fb) && /\+15/.test(Q.fb), 'consulting page ' + tag + ': Facebook first, latest and the change');
-        ok(/did not finish/.test(Q.lh) && /85/.test(Q.lh), 'consulting page ' + tag + ': a source not read says so and keeps the last reading');
-        ok(Q.form && Q.wide, 'consulting page ' + tag + ': the form for typed-in numbers; nothing wider than the screen');
-        if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-numbers-' + tag + '.png'), fullPage: true });
+      const CU = 'http://127.0.0.1:' + port + '/home-bb5624/consulting/?c=activenutrition';
+      for (const theme of ['light', 'dark']) for (const [vp, tag] of [[{ width: 1366, height: 900 }, 'computer-1366'], [{ width: 390, height: 844, isMobile: true, hasTouch: true }, 'phone-390']]) {
+        await pg.setViewport(vp); await pg.goto(CU, { waitUntil: 'domcontentloaded' }); await pg.evaluate(t => localStorage.setItem('traverse.theme', t), theme);
+        await pg.goto(CU, { waitUntil: 'networkidle0' }); await pg.waitForSelector('.cx-tile', { timeout: 5000 }).catch(() => {});
+        const Q = await pg.evaluate(() => { const T = k => document.querySelector('.cx-tile[data-k=' + k + ']'); return { h1: document.getElementById('ttl').textContent, tiles: document.querySelectorAll('.cx-tile').length,
+          fb: T('fb')?.innerText || '', fbSpark: !!T('fb')?.querySelector('svg.cx-sp'), fbUp: !!T('fb')?.querySelector('.cx-d.up'), speed: T('speed')?.innerText || '', igAdd: !!T('ig')?.querySelector('form.cx-add'),
+          checks: document.querySelectorAll('#health .cx-checks li').length, fixes: document.querySelectorAll('#health .cx-fix b').length, sel: document.querySelectorAll('#plan select.cx-st').length,
+          dfy: [...document.querySelectorAll('#plan .cx-tag')].filter(t => /priced separately/.test(t.textContent)).length, shared: document.querySelectorAll('#shared input[type=checkbox]').length,
+          docs: [...document.querySelectorAll('#docs a.cx-doc')].map(a => a.getAttribute('href')), access: /access/i.test(document.querySelector('#main').innerText.replace(/Accessibility/g, '')),
+          wide: document.documentElement.scrollWidth <= innerWidth + 1, dark: document.documentElement.getAttribute('data-theme') }; });
+        ok(Q.h1 === 'Active Nutrition' && Q.tiles === 6, 'consulting ' + theme + ' ' + tag + ': title and six score tiles');
+        ok(/1,690/.test(Q.fb) && /\+15/.test(Q.fb) && Q.fbSpark && Q.fbUp, 'consulting ' + theme + ' ' + tag + ': Facebook latest, +15 in the good colour, a sparkline');
+        ok(/85/.test(Q.speed) && /Not read on/.test(Q.speed), 'consulting ' + theme + ' ' + tag + ': speed keeps the last reading and says the last run failed');
+        ok(Q.igAdd, 'consulting ' + theme + ' ' + tag + ': Instagram not typed in yet has its own Add');
+        ok(Q.checks === 2 && Q.fixes === 1, 'consulting ' + theme + ' ' + tag + ': website checks with a fix for each red ' + Q.checks + '/' + Q.fixes);
+        ok(Q.sel === 19 && Q.dfy >= 10 && Q.shared === 8, 'consulting ' + theme + ' ' + tag + ': 19 recommendations with a state, done-for-you tags, 8 shared items');
+        ok(Q.docs.length === 3 && Q.docs.every(h => h.startsWith('/docs-6c1f4e/f/traverse/clients/active-nutrition/')), 'consulting ' + theme + ' ' + tag + ': the three documents');
+        ok(!Q.access && Q.wide && Q.dark === (theme === 'dark' ? 'dark' : 'light'), 'consulting ' + theme + ' ' + tag + ': no access list, nothing wider than the screen, the theme');
+        if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-' + theme + '-' + tag + '.png'), fullPage: true });
       }
-      await pg.select('.prf select', 'ig_followers'); await pg.type('.prf input[type=number]', '812'); await pg.click('.prf button');
-      await pg.waitForFunction(() => /812/.test(document.querySelector('.prc:last-of-type').textContent), { timeout: 4000 }).catch(() => {});
-      ok(await pg.evaluate(() => /812/.test([...document.querySelectorAll('.prc')].pop().textContent)), 'consulting page: a number typed in shows straight away');
+      await pg.evaluate(() => localStorage.setItem('traverse.theme', 'light'));
+      await pg.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await pg.goto(CU, { waitUntil: 'networkidle0' });
+      await pg.type('.cx-tile[data-k=ig] input[type=number]', '812'); await pg.click('.cx-tile[data-k=ig] button');
+      await pg.waitForFunction(() => /812/.test(document.querySelector('.cx-tile[data-k=ig]').textContent), { timeout: 4000 }).catch(() => {});
+      ok(await pg.evaluate(() => /812/.test(document.querySelector('.cx-tile[data-k=ig]').textContent) && /First reading/.test(document.querySelector('.cx-tile[data-k=ig]').textContent)), 'consulting: a number typed in a tile shows straight away');
+      await pg.select('#plan li[data-id=p1_3] select', 'doing'); await pg.waitForFunction(() => /She’s doing it/.test(document.querySelector('#plan li[data-id=p1_3] .cx-when')?.textContent || ''), { timeout: 4000 }).catch(() => {});
+      await pg.select('#plan li[data-id=p1_9] select', 'done'); await pg.waitForFunction(() => document.querySelector('#plan li[data-id=p1_9] select')?.value === 'done' && document.querySelector('#plan li[data-id=p1_9] .cx-when'), { timeout: 4000 }).catch(() => {});
+      ok(await pg.evaluate(() => /1 of 9 done/.test(document.querySelector('#plan .cx-pgt').textContent) && /1 she’s doing/.test(document.querySelector('#plan .cx-pgt').textContent)), 'consulting: plan states saved and counted');
+      await pg.click('#shared input[type=checkbox]'); await pg.waitForFunction(() => /Have it/.test(document.querySelector('#shared .w').textContent), { timeout: 4000 }).catch(() => {});
+      ok(await pg.evaluate(() => /Have it/.test(document.querySelector('#shared .w').textContent)), 'consulting: a shared item ticked');
+      await pg.type('#notes textarea', 'INTERNAL-NOTE-X talked about the name'); await pg.click('#notes .cx-nf button[type=submit]');
+      await pg.waitForFunction(() => /INTERNAL-NOTE-X/.test(document.querySelector('#notes .cx-nl')?.textContent || ''), { timeout: 4000 }).catch(() => {});
+      ok(await pg.evaluate(() => /INTERNAL-NOTE-X/.test(document.querySelector('#notes .cx-nl')?.textContent || '')), 'consulting: a meeting note added on the page');
+      if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-used-phone-390.png'), fullPage: true });
+      await pg.click('#rbtn'); await new Promise(r => setTimeout(r, 300));
+      const RP = await pg.evaluate(() => ({ shown: getComputedStyle(document.getElementById('rp')).display !== 'none', main: getComputedStyle(document.getElementById('main')).display, t: document.querySelector('.rp')?.textContent || '' }));
+      ok(RP.shown && RP.main === 'none' && /Where you started/.test(RP.t) && /1,675/.test(RP.t) && /1,690/.test(RP.t) && /She’s doing it/.test(RP.t) && /Done/.test(RP.t), 'consulting report: scores first and now, the plan with states');
+      ok(!/INTERNAL-NOTE-X|Have it|Still need|priced separately|Typed in|refuse/.test(RP.t), 'consulting report: no notes, no shared list, no pricing tags, no source caveats');
+      if (process.env.HOME_SHOTS) { await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-report-phone-390.png'), fullPage: true }); await pg.setViewport({ width: 1366, height: 900 }); await pg.goto(CU, { waitUntil: 'networkidle0' }); await pg.click('#rbtn'); await new Promise(r => setTimeout(r, 300)); await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'consulting-report-1366.png'), fullPage: true }); await pg.emulateMediaType('print'); await pg.pdf({ path: path.join(process.env.HOME_SHOTS, 'consulting-report-print.pdf'), format: 'letter', printBackground: true }); await pg.emulateMediaType('screen'); }
       await pg.goto(base + 'traverse/', { waitUntil: 'networkidle0' });
-      ok(await pg.evaluate(() => [...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/home-bb5624/consulting/?c=activenutrition')), 'Traverse tools: Consulting has the Active Nutrition numbers tile');
+      const TL = await pg.evaluate(() => [...document.querySelectorAll('a')].filter(a => /consulting|activenutrition/.test(a.getAttribute('href') || '')).map(a => a.getAttribute('href')));
+      ok(TL.length === 1 && TL[0] === '/home-bb5624/consulting/?c=activenutrition', 'Traverse tools: Consulting has one Active Nutrition tile, to the consulting page ' + JSON.stringify(TL));
       ok(!errs.length, 'no page errors ' + errs.join(' '));
     } finally { await br.close(); }
   }

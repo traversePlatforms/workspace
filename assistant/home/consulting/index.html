@@ -6,30 +6,180 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">
-<title>Online numbers · Traverse consulting</title>
+<title>Consulting · Traverse</title>
 <meta name="theme-color" content="#13294b">
 <link rel="stylesheet" href="../home.css">
 <link rel="icon" href="../traverse/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../traverse/apple-touch-icon.png">
-<!-- A consulting client's online numbers (31 Dec 2026, Matthew: "with the consulting make sure theres a section for the analytics and metrics
-     of their online presence similar to what we have for peak but obviously just from what we can since i know we arent connected to their
-     back end"). Opened from Traverse tools > Consulting > <client> numbers, as ?c=<client>. Public pages only, read weekly by the cloud
-     machine (traverse/consulting/presence/snapshot.mjs); Google, Instagram and Yelp are typed in here by Matthew. Holds nothing itself:
-     api/presence.php answers for Matthew's one sign-in only. Each number shows where it came from and when; first run against latest. -->
+<!-- A consulting client's page (31 Dec 2026). First built that morning as the online numbers (Matthew: "make sure theres a section for the
+     analytics and metrics of their online presence similar to what we have for peak"); rebuilt that afternoon (Matthew: "How can we build out
+     this consulting page so it has everything i need to and it cleaner, the colors are better"): score tiles with trends, website health, the
+     game plan, what she has shared, meeting notes, the documents, and a printable report for the client. Matthew is consulting only (31 Dec):
+     the game plan is recommendations she carries out, each with a state; "done for you" items are separate, separately priced jobs.
+     Opened from Traverse tools > Consulting > <client>, as ?c=<client>. Holds nothing itself: api/presence.php answers for Matthew's one
+     sign-in only. Every number shows where it came from and when; a number not read is not shown. Config (card, plan, shared list, docs):
+     traverse/consulting/presence/clients.json. -->
 <style>
-.prc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px 14px;box-shadow:var(--shadow);margin-bottom:18px}
-.prt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-.prt th,.prt td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
-.prt thead th{border-top:0;font-size:12px;color:var(--soft);font-weight:700;white-space:nowrap}
-.prt td.v{white-space:nowrap;font-weight:700}.prt td.l{color:var(--ink)}.prt td.c{white-space:nowrap;color:var(--soft)}
-.prt td.up{color:#1d7a3a}.prt td.dn{color:#b3261e}
-.prx{overflow-x:auto}.prd summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:10px}
-.prf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:12px}
-.prf label{display:flex;flex-direction:column;font-size:12px;color:var(--soft);gap:3px}
-.prf select,.prf input{font:inherit;font-size:15px;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
-.prf button{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;min-height:40px;cursor:pointer}
-.prmsg{font-size:13px;color:var(--soft);margin:6px 0 0}.prerr{color:#b3261e}
-#pr > .nbm{margin-bottom:16px}
-@media (max-width:560px){.prc{padding:10px 12px 12px}.prt{font-size:13px}.prt th,.prt td{padding:6px 5px}.prt td.l{min-width:104px}.prt thead th{white-space:normal}.prt td.v,.prt td.c{white-space:normal}}
+:root{--good:#006c10;--bad:#b3261e;--neu:#566174;--spark:#8792a6;--chip:#eef1f6;--chipInk:#13294b;--ok:#e3f3e6;--okInk:#0b5a19;--no:#fbe7e5;--noInk:#9c2119;--bar:#13294b;--barT:#e1e5ec;
+  --st-sug:#eef1f6;--st-sugI:#3c4759;--st-sha:#e3ecfa;--st-shaI:#1d4b8f;--st-doi:#fdf0d8;--st-doiI:#7a4a00;--st-don:#e3f3e6;--st-donI:#0b5a19;--st-ski:#f0f0f0;--st-skiI:#5f6672}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--good:#53c556;--bad:#ff8a80;--neu:#a3b1c6;--spark:#7d8ba3;--chip:#1d2a42;--chipInk:#dbe5f5;--ok:#14331d;--okInk:#7ddc87;--no:#3a1a1b;--noInk:#ff9d94;--bar:#ff7a45;--barT:#243149;
+  --st-sug:#1d2a42;--st-sugI:#c9d4e6;--st-sha:#17305a;--st-shaI:#a9c8ff;--st-doi:#3a2c10;--st-doiI:#f5c770;--st-don:#14331d;--st-donI:#7ddc87;--st-ski:#222a36;--st-skiI:#98a3b5}}
+:root[data-theme="dark"]{--good:#53c556;--bad:#ff8a80;--neu:#a3b1c6;--spark:#7d8ba3;--chip:#1d2a42;--chipInk:#dbe5f5;--ok:#14331d;--okInk:#7ddc87;--no:#3a1a1b;--noInk:#ff9d94;--bar:#ff7a45;--barT:#243149;
+  --st-sug:#1d2a42;--st-sugI:#c9d4e6;--st-sha:#17305a;--st-shaI:#a9c8ff;--st-doi:#3a2c10;--st-doiI:#f5c770;--st-don:#14331d;--st-donI:#7ddc87;--st-ski:#222a36;--st-skiI:#98a3b5}
+body{font-size:16px}
+.cx-meta{margin:10px 0 0;color:#ffffffd0;font-size:15px;line-height:1.5}
+.cx-meta a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.cx-meta small{color:#ffffffa8;font-size:13px}
+.cx-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.cx-links a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff38;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+.cx-links a:hover{background:#ffffff26}
+.cx-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
+.cx-chip{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;background:#ffffff1f;color:#fff;font-size:13px;font-weight:700}
+.cx-rbtn{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;font:700 15px var(--sans);cursor:pointer}
+.cx-rbtn:focus-visible,.cx-links a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main.wrap{padding-top:22px}
+.cx-sec{margin:0 0 30px}
+.cx-sec>h2{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cx-sec>h2 span{font-size:13px;letter-spacing:0;text-transform:none;font-weight:400}
+.cx-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}
+.cx-card+.cx-card{margin-top:14px}
+.cx-note{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.cx-err{color:var(--bad)}
+/* score tiles */
+.cx-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:760px){.cx-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+.cx-tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;min-width:0}
+.cx-tl{font-size:14px;color:var(--soft);font-weight:700}
+.cx-tv{font:700 30px/1.05 var(--disp);font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.01em}
+.cx-of{font:400 15px var(--sans);color:var(--soft)}
+.cx-tv.none{font:700 15px var(--sans);color:var(--soft)}
+.cx-d{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.cx-d.up{color:var(--good)}.cx-d.dn{color:var(--bad)}.cx-d.flat{color:var(--neu);font-weight:400}
+.cx-spw{position:relative}.cx-sp{display:block;width:100%;height:34px;overflow:visible}
+.cx-dot{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--card);transform:translate(-50%,-50%);pointer-events:none}
+.cx-src{font-size:12.5px;color:var(--soft);margin-top:auto;line-height:1.35}
+.cx-src a{color:inherit}
+.cx-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cx-add input{font:inherit;font-size:16px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px;min-width:0}
+.cx-add input[type=number]{width:96px}.cx-add input[type=date]{flex:1 1 130px}
+.cx-btn{font:700 15px var(--sans);padding:0 16px;min-height:40px;border-radius:10px;border:0;background:var(--top);color:#fff;cursor:pointer}
+:root[data-theme="dark"] .cx-btn,:root[data-theme="dark"] .cx-rbtn{background:var(--acc);color:#0b1220}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cx-btn,:root:not([data-theme="light"]) .cx-rbtn{background:var(--acc);color:#0b1220}}
+:root .cx-btn.ghost{background:transparent;color:var(--ink)}
+.cx-btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.cx-btn:disabled{opacity:.6}
+.cx-link{background:none;border:0;padding:4px 0;color:var(--soft);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;align-self:flex-start}
+.cx-more{margin-top:14px}
+.cx-kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:15px;margin:4px 0 0}
+.cx-kv dt{color:var(--ink)}.cx-kv dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.cx-kv dd small{font-weight:400;color:var(--soft);font-size:12.5px;display:block}
+.cx-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:12px}
+.cx-form label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--soft)}
+.cx-form select,.cx-form input,.cx-form textarea{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:42px}
+.cx-msg{font-size:13.5px;color:var(--soft);margin:6px 0 0;min-height:1em}
+/* checks */
+.cx-checks{list-style:none;margin:0;padding:0}
+.cx-checks li{display:grid;grid-template-columns:26px 1fr;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.cx-checks li:first-child{border-top:0;padding-top:2px}
+.cx-ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.cx-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.cx-ic.ok{background:var(--ok);color:var(--okInk)}.cx-ic.no{background:var(--no);color:var(--noInk)}
+.cx-cl{font-size:15.5px}.cx-fix{grid-column:2;font-size:14px;color:var(--soft)}
+.cx-fix b{color:var(--noInk);font-weight:700}
+.cx-sum{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:0 0 10px}
+.cx-sum b{font:700 26px var(--disp)}
+details.cx-det summary{cursor:pointer;color:var(--soft);font-size:14px;margin-top:12px;min-height:32px;display:flex;align-items:center}
+/* plan */
+.cx-ph h3{margin:0;font:700 19px/1.2 var(--disp)}
+.cx-phh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.cx-phh span{font-size:13.5px;color:var(--soft)}
+.cx-pg{height:8px;border-radius:999px;background:var(--barT);margin:10px 0 4px;overflow:hidden}
+.cx-pg i{display:block;height:100%;border-radius:999px;background:var(--bar)}
+.cx-pgt{font-size:13.5px;color:var(--soft)}
+.cx-items{list-style:none;margin:10px 0 0;padding:0}
+.cx-it{padding:12px 0;border-top:1px solid var(--line)}
+.cx-ith{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.cx-ith>div{min-width:0}
+@media (max-width:560px){.cx-ith{flex-direction:column;gap:8px}.cx-st{align-self:flex-start}}
+.cx-ref{display:inline-block;font:700 12px var(--sans);color:var(--soft);margin-right:6px;font-variant-numeric:tabular-nums}
+.cx-itt{font-weight:700;font-size:16px}
+.cx-it.skipped .cx-itt{text-decoration:line-through;color:var(--soft)}
+.cx-why{font-size:14.5px;color:var(--soft);margin:4px 0 0}
+.cx-how{font-size:14.5px;margin:4px 0 0}
+.cx-how b{font-weight:700}
+.cx-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.cx-tag{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--chipInk)}
+.cx-when{font-size:12.5px;color:var(--soft)}
+.cx-st{font:700 14px var(--sans);border-radius:999px;border:1px solid transparent;padding:6px 30px 6px 12px;min-height:38px;flex:none;cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.cx-st[data-s=suggested]{background-color:var(--st-sug);color:var(--st-sugI)}.cx-st[data-s=shared]{background-color:var(--st-sha);color:var(--st-shaI)}
+.cx-st[data-s=doing]{background-color:var(--st-doi);color:var(--st-doiI)}.cx-st[data-s=done]{background-color:var(--st-don);color:var(--st-donI)}.cx-st[data-s=skipped]{background-color:var(--st-ski);color:var(--st-skiI)}
+.cx-done{font-size:14px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--tileH);color:var(--soft)}
+/* shared */
+.cx-sh{list-style:none;margin:0;padding:0}
+.cx-sh li{border-top:1px solid var(--line)}.cx-sh li:first-child{border-top:0}
+.cx-sh label{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:11px 0;cursor:pointer;align-items:start}
+.cx-sh input{width:22px;height:22px;margin:1px 0 0;accent-color:#0b7a20}
+.cx-sh .t{font-size:15.5px}.cx-sh .w{display:block;font-size:12.5px;color:var(--soft);margin-top:2px}
+.cx-sh .w.have{color:var(--okInk);font-weight:700}
+/* notes */
+.cx-nf{display:grid;gap:10px}
+.cx-nf label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--soft)}
+.cx-nf textarea,.cx-nf input{font:inherit;font-size:16px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cx-nf textarea{min-height:110px;resize:vertical}
+.cx-nf .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cx-nl{list-style:none;margin:14px 0 0;padding:0}
+.cx-n{border-top:1px solid var(--line);padding:12px 0}
+.cx-nh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cx-nh b{font-size:15.5px}
+.cx-nt{white-space:pre-wrap;margin:6px 0 0;font-size:15.5px}
+.cx-nx{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--acc);background:var(--tileH);border-radius:0 10px 10px 0;font-size:15px;white-space:pre-wrap}
+.cx-nx b{display:block;font-size:12.5px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+.cx-na{display:flex;gap:4px}
+/* docs */
+.cx-docs{display:grid;gap:10px}
+@media (min-width:760px){.cx-docs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cx-doc{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);text-decoration:none;min-height:64px}
+.cx-doc b{font-size:15.5px}.cx-doc span{font-size:13px;color:var(--soft)}
+.cx-doc:hover{border-color:var(--acc)}
+/* the report for the client: always a white sheet, on screen and on paper */
+#rp{display:none}
+body.rpt>header,body.rpt>main,body.rpt>footer{display:none}
+body.rpt #rp{display:block}
+.rp-bar{max-width:820px;margin:0 auto;padding:14px 16px;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.rp-bar p{margin:0;font-size:14px;color:var(--soft);flex:1 1 220px}
+.rp{max-width:820px;margin:0 auto 30px;background:#fff;color:#16202e;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font-size:14.5px;line-height:1.4}
+.rp-h{background:#13294b;color:#fff;padding:22px 28px;border-bottom:4px solid #d6400c;display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.rp-h h1{font:700 26px/1.1 var(--disp);margin:2px 0 0}.rp-h p{margin:0;font-size:13px;color:#ffffffc8}
+.rp-h .mk{display:flex;align-items:center;gap:8px;font:700 16px var(--disp)}
+.rp-h .mk img{width:26px;height:26px}
+.rp-b{padding:18px 28px 22px}
+.rp h2{font:700 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#566174;margin:16px 0 8px}
+.rp h2:first-child{margin-top:0}
+.rp table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rp th,.rp td{text-align:left;padding:6px 8px;border-bottom:1px solid #e1e5ec;vertical-align:top}
+.rp th{font-size:12px;color:#566174;font-weight:700}
+.rp td.n{text-align:right;white-space:nowrap}.rp th.n{text-align:right}
+.rp .up{color:#006c10;font-weight:700}.rp .dn{color:#b3261e;font-weight:700}.rp .fl{color:#566174}
+.rp-ph{margin:10px 0 0;break-inside:avoid}
+.rp-ph h3{margin:0;font-size:14.5px;display:flex;justify-content:space-between;gap:8px}
+.rp-ph h3 span{font-weight:400;color:#566174;font-size:13px}
+.rp-ph ul{list-style:none;margin:4px 0 0;padding:0;columns:2;column-gap:22px}
+.rp-ph li{font-size:13px;padding:2px 0;break-inside:avoid;display:flex;justify-content:space-between;gap:8px}
+.rp-ph li i{font-style:normal;font-weight:700;white-space:nowrap;font-size:12px}
+.rp-ph li i.done{color:#006c10}.rp-ph li i.doing{color:#7a4a00}.rp-ph li i.shared{color:#1d4b8f}.rp-ph li i.suggested,.rp-ph li i.skipped{color:#566174}
+.rp-f{padding:10px 28px 18px;font-size:12px;color:#566174;border-top:1px solid #e1e5ec}
+@media (max-width:620px){.rp-h,.rp-b,.rp-f{padding-left:16px;padding-right:16px}.rp-ph ul{columns:1}}
+@media print{
+  @page{size:letter;margin:12mm}
+  body{background:#fff!important}
+  body.rpt .rp-bar{display:none}
+  body.rpt .rp{box-shadow:none;border-radius:0;margin:0;max-width:none;font-size:12.5px}
+  body.rpt .rp-h{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:14px 18px}
+  body.rpt .rp-b{padding:10px 18px}.rp-f{padding:8px 18px}
+  .rp th,.rp td{padding:4px 6px}
+  .jvgo{display:none!important}
+  body:not(.rpt) .cx-rbtn,body:not(.rpt) .cx-add,body:not(.rpt) .cx-form,body:not(.rpt) .cx-nf,body:not(.rpt) .tv-home,body:not(.rpt) #look{display:none}
+}
 </style>
 </head>
 <body>
@@ -39,11 +189,13 @@
     <span class="sp"></span>
     <button type="button" class="ib" id="look"></button>
   </div>
-  <p class="date" id="today"></p>
-  <h1 id="ttl">Online numbers</h1>
+  <p class="date">Consulting client</p>
+  <h1 id="ttl">Consulting</h1>
+  <div id="hd"></div>
 </div></header>
-<main class="wrap" id="main"><div id="pr" aria-live="polite"><p class="nbm">Loading the numbers…</p></div></main>
+<main class="wrap" id="main"><div id="pr" aria-live="polite"><p class="nbm">Loading…</p></div></main>
 <footer class="foot"><img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
+<div id="rp"></div>
 <script>window.HOME = { co: 'traverse', sections: [] };</script>
 <script src="../home.js"></script>
 <script>
@@ -51,105 +203,355 @@
   'use strict';
   var C = (new URLSearchParams(location.search).get('c') || '').replace(/[^a-z0-9]/g, '');
   var API = '/home-bb5624/api/presence.php?c=' + encodeURIComponent(C);
-  var box = document.getElementById('pr');
+  var DOCS = '/docs-6c1f4e/';
+  var box = document.getElementById('pr'), hd = document.getElementById('hd'), rp = document.getElementById('rp');
+  var J = null;   /* the last answer from the server */
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  var fmt = function (n) { return typeof n === 'number' ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(n); };
-  var day = function (s) { if (!s) return ''; var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
-  var sd = function (s) { if (!s) return ''; var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ’' + String(d.getFullYear()).slice(2); };   /* short, for table heads */
-  var val = function (f) { return f ? (f.n != null ? f.n : f.v) : null; };
-  function change(a, b) {   /* first against latest: a number's difference; words only say they changed */
-    if (a == null || b == null) return ['', ''];
-    if (typeof a === 'number' && typeof b === 'number') { var d = Math.round((b - a) * 100) / 100; return d === 0 ? ['No change', ''] : [(d > 0 ? '+' : '−') + fmt(Math.abs(d)), d > 0 ? 'up' : 'dn']; }
-    return a === b ? ['No change', ''] : ['Changed', ''];
+  var add = function (p) { for (var i = 1; i < arguments.length; i++) if (arguments[i] != null) p.appendChild(typeof arguments[i] === 'string' ? document.createTextNode(arguments[i]) : arguments[i]); return p; };
+  var link = function (t, href, c) { var a = el('a', c, t); a.href = href; if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; } return a; };
+  var fmt = function (n, dec) { return typeof n === 'number' ? n.toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec == null ? 2 : dec }) : String(n); };
+  var dt = function (s) { var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? null : d; };
+  var day = function (s) { var d = dt(s); return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+  var sday = function (s) { var d = dt(s); return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
+  var today = function () { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); };
+  var SVG = 'http://www.w3.org/2000/svg';
+  var svgEl = function (t, a) { var e = document.createElementNS(SVG, t); for (var k in a) e.setAttribute(k, a[k]); return e; };
+  var icon = function (ok) { var s = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s.appendChild(svgEl('path', { d: ok ? 'M5 12.5l4.5 4.5L19 7.5' : 'M7 7l10 10M17 7L7 17' })); return s; };
+
+  function post(a, body) {
+    return fetch(API + '&a=' + a, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Presence': '1' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (j) { if (j && j.ok) { J = j; return j; } throw new Error((j && j.error) || 'Could not save it.'); }, function (e) { throw e && e.message && !/fetch/i.test(e.message) ? e : new Error('Could not reach the server.'); });
   }
-  function table(rows, heads) {
-    var w = el('div', 'prx'), t = el('table', 'prt'), th = el('thead'), tr = el('tr');
-    heads.forEach(function (h) { tr.appendChild(el('th', null, h)); }); th.appendChild(tr); t.appendChild(th);
-    var tb = el('tbody'); rows.forEach(function (r) { var x = el('tr'); r.forEach(function (c, i) { var td = el('td', c && c.cls ? c.cls : (i === 0 ? 'l' : 'v'), c && c.t != null ? c.t : c); if (c && c.title) td.title = c.title; x.appendChild(td); }); tb.appendChild(x); });
-    t.appendChild(tb); w.appendChild(t); return w;
+
+  /* ---------- the readings behind each score ---------- */
+  function runSeries(runs, gk, fk) {   /* [{d, n, at}] from the weekly runs, only runs that read that source */
+    var o = []; (runs || []).forEach(function (r) { (r.groups || []).forEach(function (g) { if (g.k !== gk || g.error) return; (g.figs || []).forEach(function (f) { if (f.k === fk && typeof f.n === 'number') o.push({ d: String(r.asOf || r.at).slice(0, 10), n: f.n }); }); }); });
+    return o;
   }
-  function head(card, src, href, sub) {
-    var h = el('div', 'nbh'), t = href ? el('a', 'nbs', src) : el('b', 'nbs', src);
-    if (href) { t.href = href; t.target = '_blank'; t.rel = 'noopener'; t.title = 'Open ' + src; }
-    h.appendChild(t); if (sub) h.appendChild(el('span', 'nba', sub)); card.appendChild(h);
+  function lastTry(runs, gk) { var o = null; (runs || []).forEach(function (r) { (r.groups || []).forEach(function (g) { if (g.k === gk) o = { r: r, g: g }; }); }); return o; }
+  var SCORES = [
+    { k: 'google_rating', l: 'Google rating', m: 'google_rating', dec: 1, of: 5 },
+    { k: 'google_reviews', l: 'Google reviews', m: 'google_reviews' },
+    { k: 'ig', l: 'Instagram followers', m: 'ig_followers' },
+    { k: 'fb', l: 'Facebook followers', g: 'facebook', f: 'followers', src: 'Facebook public page' },
+    { k: 'speed', l: 'Website speed', g: 'lighthouse', f: 'lh_performance', of: 100, src: 'Lighthouse phone test' },
+    { k: 'search', l: 'Search score', g: 'lighthouse', f: 'lh_seo', of: 100, src: 'Lighthouse phone test' }
+  ];
+  function series(s, j) {
+    if (s.m) return (j.manual.entries || []).filter(function (e) { return e.k === s.m; }).map(function (e) { return { d: e.date, n: e.n }; });
+    return runSeries(j.runs, s.g, s.f);
   }
-  /* one source across the runs: rows = its figures (latest run's order, then any older ones), first run that read it against the latest */
-  function sourceCard(k, runs) {
-    var seen = runs.map(function (r) { var g = null; (r.groups || []).forEach(function (x) { if (x.k === k) g = x; }); return g ? { r: r, g: g } : null; }).filter(Boolean);
-    if (!seen.length) return null;
-    var last = seen[seen.length - 1], good = seen.filter(function (s) { return !s.g.error && (s.g.figs || []).length; });
-    var card = el('section', 'prc');
-    head(card, last.g.src, last.g.href, last.g.error ? 'Not read on ' + day(last.r.at) : 'Read ' + last.g.asOf);
-    if (last.g.error) card.appendChild(el('p', 'prmsg prerr', 'Last run: ' + last.g.error + '. Its numbers below are from the last run that read it.'));
-    if (!good.length) { card.appendChild(el('p', 'prmsg', 'Not read yet.')); return card; }
-    var first = good[0], lat = good[good.length - 1], order = [], L = {};
-    good.slice().reverse().forEach(function (s) { (s.g.figs || []).forEach(function (f) { if (!L[f.k]) { L[f.k] = f.l; order.push(f.k); } }); });
-    var by = function (s, fk) { var o = null; (s.g.figs || []).forEach(function (f) { if (f.k === fk) o = f; }); return o; };
-    var one = good.length === 1;
-    var rows = order.map(function (fk) {
-      var a = val(by(first, fk)), b = val(by(lat, fk)), ch = change(a, b);
-      return one ? [L[fk], b == null ? '' : fmt(b)] : [L[fk], a == null ? '' : fmt(a), b == null ? '' : fmt(b), { t: ch[0], cls: 'c' + (ch[1] ? ' ' + ch[1] : '') }];
+  function field(k) { var o = null; (J.manual.fields || []).forEach(function (f) { if (f.k === k) o = f; }); return o; }
+  function change(S) {   /* first reading against the latest; up is good for every score here */
+    if (S.length < 2) return { t: 'First reading', c: 'flat' };
+    var d = Math.round((S[S.length - 1].n - S[0].n) * 100) / 100;
+    if (d === 0) return { t: 'No change since ' + sday(S[0].d), c: 'flat' };
+    return { t: (d > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(d)) + ' since ' + sday(S[0].d), c: d > 0 ? 'up' : 'dn', d: d };
+  }
+  function spark(S, label) {   /* de-emphasis line, the latest reading in the accent; a hover title on every point */
+    var W = 160, H = 34, P = 4, min = Infinity, max = -Infinity;
+    S.forEach(function (p) { min = Math.min(min, p.n); max = Math.max(max, p.n); });
+    if (max === min) { max += 1; min -= 1; }
+    var x = function (i) { return P + i * (W - 2 * P) / (S.length - 1); }, y = function (n) { return H - P - (n - min) * (H - 2 * P) / (max - min); };
+    var sv = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', class: 'cx-sp', role: 'img',
+      'aria-label': label + ' readings: ' + S.map(function (p) { return sday(p.d) + ' ' + fmt(p.n); }).join(', ') });
+    sv.appendChild(svgEl('polyline', { points: S.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.n).toFixed(1); }).join(' '), fill: 'none', stroke: 'var(--spark)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+    S.forEach(function (p, i) {
+      var last = i === S.length - 1, g = svgEl('g', {});
+      var t = svgEl('title', {}); t.textContent = day(p.d) + ': ' + fmt(p.n); g.appendChild(t);
+      g.appendChild(svgEl('circle', { cx: x(i), cy: y(p.n), r: 9, fill: 'transparent' }));
+      sv.appendChild(g);
     });
-    card.appendChild(table(rows, one ? ['', 'First, ' + sd(lat.r.at)] : ['', 'First, ' + sd(first.r.at), 'Latest, ' + sd(lat.r.at), 'Change']));
-    if (good.length > 2) {   /* every run, newest first (the last 12) */
-      var d = el('details', 'prd'); d.appendChild(el('summary', null, 'Every run (' + good.length + ')'));
-      var R = good.slice(-12).reverse();
-      d.appendChild(table(order.map(function (fk) { return [L[fk]].concat(R.map(function (s) { var v = val(by(s, fk)); return v == null ? '' : fmt(v); })); }), [''].concat(R.map(function (s) { return sd(s.r.at); }))));
-      card.appendChild(d);
+    /* the latest reading's dot is HTML over the line, so the stretched drawing does not squash it */
+    var w = el('div', 'cx-spw'), dot = el('span', 'cx-dot'), L = S[S.length - 1];
+    dot.style.left = (100 * x(S.length - 1) / W) + '%'; dot.style.top = y(L.n) + 'px';
+    add(w, sv, dot); return w;
+  }
+  function addForm(k, onDone) {   /* a typed-in number: value + the day it was read */
+    var f = el('form', 'cx-add'), n = el('input'), d = el('input'), b = el('button', 'cx-btn', 'Save'), msg = el('p', 'cx-msg'), fd = field(k) || {};
+    n.type = 'number'; n.step = 'any'; n.min = '0'; if (fd.max) n.max = fd.max; n.required = true; n.inputMode = 'decimal'; n.placeholder = fd.max ? '0–' + fd.max : 'Number'; n.setAttribute('aria-label', (fd.l || 'Number') + ': value');
+    d.type = 'date'; d.required = true; d.value = today(); d.max = today(); d.setAttribute('aria-label', 'Day you read it');
+    b.type = 'submit'; add(f, n, d, b);
+    var w = el('div'); add(w, f, msg);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault(); b.disabled = true; msg.className = 'cx-msg'; msg.textContent = 'Saving…';
+      post('manual', { k: k, n: n.value, date: d.value }).then(function () { draw(); if (onDone) onDone(); }, function (e) { b.disabled = false; msg.className = 'cx-msg cx-err'; msg.textContent = e.message; });
+    });
+    return w;
+  }
+  function tile(s) {
+    var S = series(s, J), t = el('div', 'cx-tile'); t.setAttribute('data-k', s.k);
+    add(t, el('div', 'cx-tl', s.l));
+    if (!S.length) {
+      add(t, el('div', 'cx-tv none', 'Not read yet'));
+      if (s.m) { add(t, el('div', 'cx-src', 'Type it in from ' + ((field(s.m) || {}).src || 'the page') + ':')); add(t, addForm(s.m)); var fh = (field(s.m) || {}).href; if (fh) add(t, add(el('div', 'cx-src'), link('Open ' + field(s.m).src, fh))); }
+      else { var lt = lastTry(J.runs, s.g); add(t, el('div', 'cx-src', lt && lt.g.error ? 'Not read on ' + day(lt.r.asOf) + ': ' + lt.g.error : 'Read weekly, Mondays')); }
+      return t;
     }
-    if (last.g.note) card.appendChild(el('p', 'nbn', last.g.note));
-    return card;
+    var L = S[S.length - 1], ch = change(S);
+    var tv = el('div', 'cx-tv', fmt(L.n, s.dec)); if (s.of) add(tv, el('span', 'cx-of', ' / ' + s.of)); add(t, tv);
+    add(t, el('div', 'cx-d ' + ch.c, ch.t));
+    if (S.length > 1) add(t, spark(S, s.l));
+    var src = el('div', 'cx-src');
+    if (s.m) { var fd = field(s.m) || {}; add(src, 'Typed in by you from ' + (fd.src || '') + ', ' + day(L.d)); }
+    else { var lt2 = lastTry(J.runs, s.g); add(src, s.src + ', read ' + day(L.d)); if (lt2 && lt2.g.error && String(lt2.r.asOf).slice(0, 10) !== L.d) add(src, '. Not read on ' + day(lt2.r.asOf) + ' (' + lt2.g.error + ')'); }
+    add(t, src);
+    if (s.m) { var up = el('button', 'cx-link', 'Add a newer reading'); up.type = 'button'; up.addEventListener('click', function () { up.replaceWith(addForm(s.m)); }); add(t, up); }
+    return t;
   }
-  function manualCard(M, client) {
-    var card = el('section', 'prc'); head(card, 'Typed in by you', '', 'Google, Instagram, Yelp');
-    card.appendChild(el('p', 'nbn', 'These sites refuse automated reads, so these numbers are only what you type in, with the day you read them. A second entry for the same number and day replaces the first.'));
-    var F = M.fields || [], E = M.entries || [];
-    var rows = F.map(function (f) {
-      var es = E.filter(function (e) { return e.k === f.k; }), a = es[0], b = es[es.length - 1];
-      if (!a) return [{ t: f.l, title: f.why || '' }, { t: 'Not typed in yet', cls: 'c' }, '', ''];
-      var ch = es.length > 1 ? change(a.n, b.n) : ['', ''];
-      return [{ t: f.l, title: f.why || '' }, fmt(a.n) + ' (' + sd(a.date) + ')', es.length > 1 ? fmt(b.n) + ' (' + sd(b.date) + ')' : '', { t: ch[0], cls: 'c' + (ch[1] ? ' ' + ch[1] : '') }];
+  function otherNumbers() {   /* the typed-in numbers that are not tiles (Instagram posts, Yelp), and a form for any of them */
+    var tileK = SCORES.map(function (s) { return s.m; }), rest = (J.manual.fields || []).filter(function (f) { return tileK.indexOf(f.k) < 0; });
+    var c = el('div', 'cx-card cx-more'); add(c, add(el('div', 'cx-tl'), 'Other typed-in numbers'));
+    var dl = el('dl', 'cx-kv');
+    rest.forEach(function (f) {
+      var es = (J.manual.entries || []).filter(function (e) { return e.k === f.k; }), L = es[es.length - 1];
+      add(dl, el('dt', null, f.l));
+      var dd = el('dd', null, L ? fmt(L.n, f.dec) : 'Not typed in yet'); if (L) add(dd, el('small', null, day(L.date) + (es.length > 1 ? ' · first ' + fmt(es[0].n, f.dec) + ' on ' + sday(es[0].date) : '')));
+      else dd.style.fontWeight = '400';
+      add(dl, dd);
     });
-    card.appendChild(table(rows, ['', 'First', 'Latest', 'Change']));
-    var links = el('p', 'nbn'), seen = {};
-    F.forEach(function (f) { if (!f.href || seen[f.src]) return; seen[f.src] = 1; if (links.childNodes.length) links.appendChild(document.createTextNode(' · ')); var a = el('a', null, 'Open ' + f.src); a.href = f.href; a.target = '_blank'; a.rel = 'noopener'; links.appendChild(a); });
-    if (links.childNodes.length) card.appendChild(links);
-    var form = el('form', 'prf'), l1 = el('label', null, 'Number'), sel = el('select'); sel.name = 'k';
-    F.forEach(function (f) { var o = el('option', null, f.l); o.value = f.k; sel.appendChild(o); }); l1.appendChild(sel);
-    var l2 = el('label', null, 'Value'), num = el('input'); num.type = 'number'; num.step = 'any'; num.min = '0'; num.required = true; num.inputMode = 'decimal'; l2.appendChild(num);
-    var l3 = el('label', null, 'Day you read it'), dt = el('input'); dt.type = 'date'; dt.required = true;
-    var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); dt.value = today; dt.max = today; l3.appendChild(dt);
-    var bt = el('button', null, 'Save'); bt.type = 'submit';
-    [l1, l2, l3, bt].forEach(function (x) { form.appendChild(x); });
-    var msg = el('p', 'prmsg');
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault(); bt.disabled = true; msg.className = 'prmsg'; msg.textContent = 'Saving…';
-      fetch(API + '&a=manual', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Presence': '1' }, body: JSON.stringify({ k: sel.value, n: num.value, date: dt.value }) })
-        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
-        .then(function (j) { bt.disabled = false; if (j && j.ok) { draw(j); } else { msg.className = 'prmsg prerr'; msg.textContent = (j && j.error) || 'Could not save it.'; } })
-        .catch(function () { bt.disabled = false; msg.className = 'prmsg prerr'; msg.textContent = 'Could not reach the server.'; });
-    });
-    card.appendChild(form); card.appendChild(msg);
-    return card;
+    add(c, dl);
+    var form = el('form', 'cx-form'), l1 = el('label', null, 'Number'), sel = el('select'), l2 = el('label', null, 'Value'), num = el('input'), l3 = el('label', null, 'Day you read it'), d = el('input'), b = el('button', 'cx-btn', 'Save'), msg = el('p', 'cx-msg');
+    (J.manual.fields || []).forEach(function (f) { var o = el('option', null, f.l); o.value = f.k; sel.appendChild(o); }); sel.value = rest.length ? rest[0].k : '';
+    num.type = 'number'; num.step = 'any'; num.min = '0'; num.required = true; num.inputMode = 'decimal'; d.type = 'date'; d.required = true; d.value = today(); d.max = today(); b.type = 'submit';
+    add(l1, sel); add(l2, num); add(l3, d); add(form, l1, l2, l3, b);
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); b.disabled = true; msg.className = 'cx-msg'; msg.textContent = 'Saving…';
+      post('manual', { k: sel.value, n: num.value, date: d.value }).then(function () { draw(); }, function (e) { b.disabled = false; msg.className = 'cx-msg cx-err'; msg.textContent = e.message; }); });
+    add(c, form, msg);
+    var links = el('p', 'cx-note'), seen = {};
+    (J.manual.fields || []).forEach(function (f) { if (!f.href || seen[f.src]) return; seen[f.src] = 1; if (links.childNodes.length) add(links, ' · '); add(links, link('Open ' + f.src, f.href)); });
+    add(c, links, el('p', 'cx-note', 'Google, Instagram and Yelp refuse automated reads, so these are only what you type in, with the day you read them. A second entry for the same number and day replaces the first.'));
+    return c;
   }
-  function draw(j) {
-    box.textContent = '';
-    var cl = j.client || {}; document.getElementById('ttl').textContent = (cl.name || 'Client') + ': online numbers'; document.title = (cl.name || 'Client') + ' online numbers · Traverse';
-    var runs = j.runs || [];
-    box.appendChild(el('p', 'nbm', 'Public pages only: we are not connected to ' + (cl.name || 'their') + '’s accounts, so visits, sales and post reach are not here. '
-      + 'The cloud computer reads these every Monday morning; the first run is the “before” to measure against.'
-      + (runs.length ? ' ' + runs.length + ' run' + (runs.length > 1 ? 's' : '') + ' so far, first ' + day(runs[0].at) + '.' : ' No run yet.')));
-    var ks = []; runs.forEach(function (r) { (r.groups || []).forEach(function (g) { if (ks.indexOf(g.k) < 0) ks.push(g.k); }); });
-    ks.forEach(function (k) { var c = sourceCard(k, runs); if (c) box.appendChild(c); });
-    box.appendChild(manualCard(j.manual || {}, cl));
+
+  /* ---------- website health, from a run's website reading ---------- */
+  var CHECKS = [
+    { k: 'up', l: 'Home page loads', r: 'a home page that loads', fix: 'The home page did not answer. Ask whoever hosts the site.' },
+    { k: 'https', l: 'Plain http:// sends visitors to the secure https:// address', r: 'the secure https:// redirect', fix: 'Turn on the https redirect in the hosting.' },
+    { k: 'desc', l: 'Home page has a search description', r: 'a search description on the home page', fix: 'Write a one-line description that says what and where (P1-8).' },
+    { k: 'menu_desc', l: 'Menu page has a search description', r: 'a search description on the menu page', fix: 'Write a description for the menu page too (P1-8).' },
+    { k: 'tags', l: 'Visits are measured (analytics on the site)', pass: function (v) { return v !== 'None found'; }, r: 'visit measuring (analytics)', fix: 'Add Google Analytics and Search Console (P1-5).' },
+    { k: 'ld', l: 'Business details for search engines (structured data)', r: 'business details for search engines', fix: 'Add the business details block: name, address, phone, hours.' },
+    { k: 'ld_street', l: 'Those details include the street address', r: 'the street address in those details', fix: 'Add the street address to the business details.' },
+    { k: 'ld_hours', l: 'Those details include opening hours', r: 'opening hours in those details', fix: 'Add opening hours to the business details.' },
+    { k: 'ld_phone', l: 'Those details include the phone', r: 'the phone in those details', fix: 'Add the phone to the business details.' },
+    { k: 'phone', l: 'Phone on the home page', r: 'the phone on the home page', fix: 'Put the phone number on the home page.' },
+    { k: 'addr', l: 'Street address on the home page', r: 'the street address on the home page', fix: 'Put the address in the footer and Contact page, matching Google (P1-3).' },
+    { k: 'hours', l: 'Opening hours on the home page', r: 'opening hours on the home page', fix: 'Put the hours on the site, matching Google (P1-3).' },
+    { k: 'sitemap', l: 'Sitemap for search engines', r: 'a sitemap for search engines', fix: 'Turn the sitemap back on and send it to Search Console.' }
+  ];
+  function checksOf(g) {   /* [{c, pass, v}] for the checks that run read */
+    var F = {}; (g.figs || []).forEach(function (f) { F[f.k] = f.n != null ? f.n : f.v; });
+    return CHECKS.filter(function (c) { return F[c.k] != null; }).map(function (c) { var v = F[c.k]; return { c: c, v: v, pass: c.pass ? c.pass(v) : v === 'Yes' }; });
+  }
+  function webRuns() { var o = []; (J.runs || []).forEach(function (r) { (r.groups || []).forEach(function (g) { if (g.k === 'website' && !g.error && (g.figs || []).length) o.push({ r: r, g: g }); }); }); return o; }
+  function health() {
+    var sec = el('section', 'cx-sec'); sec.id = 'health'; var W = webRuns(), lt = lastTry(J.runs, 'website');
+    var h = add(el('h2'), 'Website health'); sec.appendChild(h);
+    var c = el('div', 'cx-card'); sec.appendChild(c);
+    if (!W.length) { add(c, el('p', 'cx-note', lt && lt.g.error ? 'Not read on ' + day(lt.r.asOf) + ': ' + lt.g.error : 'Not read yet. The cloud computer reads the site every Monday morning.')); return sec; }
+    var L = W[W.length - 1], K = checksOf(L.g), ok = K.filter(function (x) { return x.pass; }).length;
+    add(h, el('span', null, 'Read ' + day(L.r.asOf) + ' from ' + (J.client.site || '').replace(/^https?:\/\/|\/$/g, '')));
+    var sm = el('div', 'cx-sum'); add(sm, el('b', null, ok + ' of ' + K.length), 'checks pass');
+    if (W.length > 1) { var F0 = checksOf(W[0].g), o0 = F0.filter(function (x) { return x.pass; }).length; add(sm, el('span', 'cx-note', '(' + o0 + ' of ' + F0.length + ' on ' + day(W[0].r.asOf) + ')')); }
+    add(c, sm);
+    if (lt && lt.g.error && lt.r !== L.r) add(c, el('p', 'cx-note cx-err', 'Not read on ' + day(lt.r.asOf) + ' (' + lt.g.error + '). These are from ' + day(L.r.asOf) + '.'));
+    var ul = el('ul', 'cx-checks');
+    K.slice().sort(function (a, b) { return a.pass - b.pass; }).forEach(function (x) {
+      var li = el('li'), ic = el('span', 'cx-ic ' + (x.pass ? 'ok' : 'no')); ic.appendChild(icon(x.pass)); ic.setAttribute('role', 'img'); ic.setAttribute('aria-label', x.pass ? 'Pass' : 'Needs fixing');
+      add(li, ic, el('span', 'cx-cl', x.c.l));
+      if (!x.pass) { var fx = el('span', 'cx-fix'); add(fx, el('b', null, 'Fix: '), x.c.fix); add(li, fx); }
+      else if (x.c.k === 'tags') add(li, el('span', 'cx-fix', String(x.v)));
+      ul.appendChild(li);
+    });
+    add(c, ul);
+    /* the other readings: words and sizes, no pass or fail */
+    var F = {}, Lb = {}; (L.g.figs || []).forEach(function (f) { F[f.k] = f.n != null ? f.n : f.v; Lb[f.k] = f.l; });
+    var LH = lastTry(J.runs, 'lighthouse'), lhF = {}; if (LH && !LH.g.error) (LH.g.figs || []).forEach(function (f) { lhF[f.k] = f; });
+    var det = el('details', 'cx-det'); add(det, el('summary', null, 'Other readings'));
+    var dl = el('dl', 'cx-kv');
+    ['title', 'ms', 'html_kb', 'menu_kb', 'ld_links'].forEach(function (k) { if (F[k] == null) return; add(dl, el('dt', null, Lb[k]), el('dd', null, typeof F[k] === 'number' ? fmt(F[k]) : F[k])); });
+    ['lcp', 'fcp', 'weight', 'lh_accessibility', 'lh_best-practices'].forEach(function (k) { if (lhF[k]) add(dl, el('dt', null, lhF[k].l + ' (Lighthouse)'), el('dd', null, fmt(lhF[k].n))); });
+    dl.querySelectorAll('dd').forEach(function (d) { if (d.textContent.length > 24) { d.style.textAlign = 'left'; d.style.gridColumn = '1 / -1'; d.style.fontWeight = '400'; } });
+    add(det, dl); add(c, det);
+    return sec;
+  }
+
+  /* ---------- the game plan: recommendations she carries out ---------- */
+  var STATES = [['suggested', 'Suggested'], ['shared', 'Shared with her'], ['doing', 'She’s doing it'], ['done', 'Done'], ['skipped', 'Skipped']];
+  var SNAME = {}; STATES.forEach(function (s) { SNAME[s[0]] = s[1]; });
+  function stOf(id) { var x = (J.state.plan || {})[id]; return x && SNAME[x.s] ? x : { s: 'suggested' }; }
+  function phaseCount(p) { var n = { done: 0, doing: 0, shared: 0, suggested: 0, skipped: 0 }; (p.items || []).forEach(function (it) { n[stOf(it.id).s]++; }); n.all = (p.items || []).length; return n; }
+  function plan() {
+    var sec = el('section', 'cx-sec'); sec.id = 'plan';
+    var h = add(el('h2'), 'Game plan'); add(h, el('span', null, 'Recommendations she carries out; “done for you” is priced separately')); sec.appendChild(h);
+    (J.client.plan || []).forEach(function (p) {
+      var c = el('div', 'cx-card cx-ph'), n = phaseCount(p), base = n.all - n.skipped;
+      add(c, add(el('div', 'cx-phh'), el('h3', null, p.l), el('span', null, p.when || '')));
+      var pg = el('div', 'cx-pg'), bar = el('i'); bar.style.width = (base ? Math.round(100 * n.done / base) : 0) + '%'; pg.appendChild(bar);
+      pg.setAttribute('role', 'img'); pg.setAttribute('aria-label', n.done + ' of ' + base + ' done');
+      var parts = [n.done + ' of ' + base + ' done']; if (n.doing) parts.push(n.doing + ' she’s doing'); if (n.shared) parts.push(n.shared + ' shared'); if (n.skipped) parts.push(n.skipped + ' skipped');
+      add(c, pg, el('div', 'cx-pgt', parts.join(' · ')));
+      var ul = el('ul', 'cx-items');
+      (p.items || []).forEach(function (it) {
+        var st = stOf(it.id), li = el('li', 'cx-it ' + st.s); li.setAttribute('data-id', it.id);
+        var hd2 = el('div', 'cx-ith'), tt = el('div'); add(tt, el('span', 'cx-ref', it.ref || ''), el('span', 'cx-itt', it.l));
+        var sel = el('select', 'cx-st'); sel.setAttribute('aria-label', 'State of ' + (it.ref ? it.ref + ' ' : '') + it.l);
+        STATES.forEach(function (s) { var o = el('option', null, s[1]); o.value = s[0]; sel.appendChild(o); }); sel.value = st.s; sel.setAttribute('data-s', st.s);
+        sel.addEventListener('change', function () {
+          var was = st.s, v = sel.value; sel.setAttribute('data-s', v); sel.disabled = true;
+          post('state', { id: it.id, s: v }).then(function () { draw(); }, function (e) { sel.value = was; sel.setAttribute('data-s', was); sel.disabled = false; alert(e.message); });
+        });
+        add(hd2, tt, sel); add(li, hd2);
+        if (it.why) add(li, el('p', 'cx-why', it.why + '.'));
+        if (it.how) add(li, add(el('p', 'cx-how'), el('b', null, 'How she does it: '), it.how + (/[.!?]$/.test(it.how) ? '' : '.')));
+        var tg = el('div', 'cx-tags');
+        if (it.dfy) add(tg, el('span', 'cx-tag', 'Done for you: priced separately' + (it.dfyNote ? ' · ' + it.dfyNote : '')));
+        if (st.date) add(tg, el('span', 'cx-when', SNAME[st.s] + ' ' + day(st.date)));
+        if (tg.childNodes.length) add(li, tg);
+        ul.appendChild(li);
+      });
+      add(c, ul);
+      if (p.done) add(c, add(el('p', 'cx-done'), el('b', null, 'Done when: '), p.done));
+      sec.appendChild(c);
+    });
+    return sec;
+  }
+
+  /* ---------- what she has shared (information, never logins) ---------- */
+  function shared() {
+    var sec = el('section', 'cx-sec'); sec.id = 'shared'; var I = J.client.shared || [], S = J.state.shared || {};
+    var have = I.filter(function (it) { return S[it.id]; }).length;
+    var h = add(el('h2'), 'What she’s shared with me'); add(h, el('span', null, have + ' of ' + I.length + ' in hand · information, never logins')); sec.appendChild(h);
+    var c = el('div', 'cx-card'), ul = el('ul', 'cx-sh');
+    I.forEach(function (it) {
+      var li = el('li'), lb = el('label'), cb = el('input'), on = !!S[it.id], tx = el('span', 't', it.l), w = el('span', 'w' + (on ? ' have' : ''), on ? 'Have it, ' + day(S[it.id].date) : 'Still need');
+      cb.type = 'checkbox'; cb.checked = on;
+      cb.addEventListener('change', function () { cb.disabled = true; post('tick', { list: 'shared', id: it.id, on: cb.checked }).then(function () { draw(); }, function (e) { cb.checked = !cb.checked; cb.disabled = false; alert(e.message); }); });
+      add(tx, w); add(lb, cb, tx); add(li, lb); ul.appendChild(li);
+    });
+    add(c, ul); sec.appendChild(c); return sec;
+  }
+
+  /* ---------- meeting notes ---------- */
+  var editing = null;   /* the id of the note in the form, or null for a new one */
+  function notes() {
+    var sec = el('section', 'cx-sec'); sec.id = 'notes'; var N = J.state.notes || [];
+    var h = add(el('h2'), 'Meeting notes'); add(h, el('span', null, N.length ? N.length + ' note' + (N.length > 1 ? 's' : '') + ', newest first' : 'None yet')); sec.appendChild(h);
+    var c = el('div', 'cx-card'), f = el('form', 'cx-nf');
+    var cur = editing ? N.filter(function (n) { return n.id === editing; })[0] : null; if (!cur) editing = null;
+    var ld = el('label', null, 'Meeting date'), d = el('input'); d.type = 'date'; d.required = true; d.value = cur ? cur.date : today(); add(ld, d);
+    var lt = el('label', null, 'Notes'), t = el('textarea'); t.maxLength = 6000; t.value = cur ? cur.text : ''; add(lt, t);
+    var lx = el('label', null, 'Next steps'), x = el('textarea'); x.maxLength = 3000; x.style.minHeight = '70px'; x.value = cur ? cur.next : ''; add(lx, x);
+    var row = el('div', 'row'), b = el('button', 'cx-btn', cur ? 'Save changes' : 'Add note'), msg = el('span', 'cx-msg'); b.type = 'submit'; add(row, b);
+    if (cur) { var cn = el('button', 'cx-btn ghost', 'Cancel'); cn.type = 'button'; cn.addEventListener('click', function () { editing = null; draw(); }); add(row, cn); }
+    add(row, msg); add(f, ld, lt, lx, row);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault(); if (!t.value.trim() && !x.value.trim()) { msg.className = 'cx-msg cx-err'; msg.textContent = 'Write the note first.'; return; }
+      b.disabled = true; msg.className = 'cx-msg'; msg.textContent = 'Saving…';
+      var body = { date: d.value, text: t.value, next: x.value }; if (editing) body.id = editing;
+      post('note', body).then(function () { editing = null; draw(); }, function (e) { b.disabled = false; msg.className = 'cx-msg cx-err'; msg.textContent = e.message; });
+    });
+    add(c, f);
+    if (N.length) {
+      var ul = el('ul', 'cx-nl');
+      N.forEach(function (n) {
+        var li = el('li', 'cx-n'), nh = el('div', 'cx-nh'), na = el('div', 'cx-na'), e = el('button', 'cx-link', 'Edit'), del = el('button', 'cx-link', 'Delete'); e.type = del.type = 'button';
+        e.addEventListener('click', function () { editing = n.id; draw(); var tf = document.querySelector('#notes textarea'); if (tf) { tf.focus(); tf.scrollIntoView({ block: 'center' }); } });
+        del.addEventListener('click', function () { if (!confirm('Delete the note from ' + day(n.date) + '?')) return; post('notedel', { id: n.id }).then(function () { if (editing === n.id) editing = null; draw(); }, function (er) { alert(er.message); }); });
+        add(na, e, del); add(nh, el('b', null, day(n.date) + (n.edited ? ' · edited' : '')), na); add(li, nh);
+        if (n.text) add(li, el('p', 'cx-nt', n.text));
+        if (n.next) add(li, add(el('div', 'cx-nx'), el('b', null, 'Next steps'), n.next));
+        ul.appendChild(li);
+      });
+      add(c, ul);
+    }
+    sec.appendChild(c); return sec;
+  }
+
+  /* ---------- documents ---------- */
+  function docs() {
+    var sec = el('section', 'cx-sec'); sec.id = 'docs'; var D = J.client.docs || [];
+    var h = add(el('h2'), 'Documents'); add(h, add(el('span'), link('All ' + J.client.name + ' documents', DOCS + '?c=' + encodeURIComponent(C)))); sec.appendChild(h);
+    var g = el('div', 'cx-docs');
+    D.forEach(function (d) { var a = el('a', 'cx-doc'); a.href = DOCS + 'f/' + d.path.split('/').map(encodeURIComponent).join('/'); a.target = '_blank'; a.rel = 'noopener'; add(a, el('b', null, d.l), el('span', null, 'Opens in Documents')); g.appendChild(a); });
+    sec.appendChild(g); return sec;
+  }
+
+  /* ---------- the report for the client: scores first against latest, website checks, the plan's states. No notes, no shared list ---------- */
+  function report() {
+    rp.textContent = ''; var cl = J.client, card = cl.card || {};
+    var bar = el('div', 'rp-bar'), back = el('button', 'cx-btn ghost', '← Back'), pr = el('button', 'cx-btn', 'Print or save as PDF'); back.type = pr.type = 'button';
+    back.addEventListener('click', function () { document.body.classList.remove('rpt'); scrollTo(0, 0); });
+    pr.addEventListener('click', function () { window.print(); });
+    add(bar, back, el('p', null, 'This is what Angelica sees. Nothing internal is on it.'), pr); rp.appendChild(bar);
+    var s = el('article', 'rp'), h = el('div', 'rp-h'), hl = el('div'), mk = el('div', 'mk'), im = el('img'); im.src = '../traverse-mark-reverse.svg'; im.alt = '';
+    add(hl, el('p', null, 'Online presence report'), el('h1', null, card.business || cl.name), el('p', null, 'Prepared for ' + (card.owner || '') + ' · ' + day(today())));
+    add(mk, im, 'Traverse'); add(h, hl, mk); s.appendChild(h);
+    var b = el('div', 'rp-b'), dates = [];
+    add(b, el('h2', null, 'Where you started, and where you are now'));
+    var tb = el('table'), th = el('tr'); ['', 'Started', 'Now', 'Change'].forEach(function (x, i) { var e = el('th', i ? 'n' : null, x); th.appendChild(e); }); add(tb, add(el('thead'), th));
+    var body = el('tbody'), rows = 0;
+    SCORES.forEach(function (sc) {
+      var S = series(sc, J); if (!S.length) return; rows++; var a = S[0], z = S[S.length - 1], ch = change(S), r = el('tr'); dates.push(a.d, z.d);
+      var u = sc.of ? ' / ' + sc.of : '';
+      add(r, el('td', null, sc.l), el('td', 'n', fmt(a.n, sc.dec) + u + '  (' + sday(a.d) + ')'), el('td', 'n', S.length > 1 ? fmt(z.n, sc.dec) + u + '  (' + sday(z.d) + ')' : '—'),
+        el('td', 'n ' + (ch.c === 'up' ? 'up' : ch.c === 'dn' ? 'dn' : 'fl'), S.length > 1 ? (ch.d ? (ch.d > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(ch.d)) : 'No change') : 'First reading'));
+      body.appendChild(r);
+    });
+    add(tb, body); if (rows) add(b, tb); else add(b, el('p', null, 'The first readings are still to come.'));
+    var W = webRuns();
+    if (W.length) {
+      var K1 = checksOf(W[W.length - 1].g), K0 = checksOf(W[0].g), c1 = K1.filter(function (x) { return x.pass; }).length, c0 = K0.filter(function (x) { return x.pass; }).length;
+      dates.push(String(W[0].r.asOf).slice(0, 10), String(W[W.length - 1].r.asOf).slice(0, 10));
+      add(b, el('h2', null, 'Website checks'));
+      add(b, el('p', null, c1 + ' of ' + K1.length + ' checks pass now' + (W.length > 1 ? ' (' + c0 + ' of ' + K0.length + ' on ' + day(W[0].r.asOf) + ').' : '.') + ' Still to fix: ' + (K1.filter(function (x) { return !x.pass; }).map(function (x) { return x.c.r; }).join('; ') || 'nothing') + '.'));
+    }
+    add(b, el('h2', null, 'The plan'));
+    (cl.plan || []).forEach(function (p) {
+      var n = phaseCount(p), base = n.all - n.skipped, d = el('div', 'rp-ph');
+      add(d, add(el('h3', null, p.l), el('span', null, n.done + ' of ' + base + ' done')));
+      var ul = el('ul'); (p.items || []).forEach(function (it) { var st = stOf(it.id); add(ul, add(el('li'), el('span', null, it.l), el('i', st.s, SNAME[st.s]))); });
+      add(d, ul); b.appendChild(d);
+    });
+    s.appendChild(b);
+    dates = dates.filter(Boolean).sort();
+    add(s, el('div', 'rp-f', (dates.length ? 'Numbers read from public pages between ' + day(dates[0]) + ' and ' + day(dates[dates.length - 1]) + '. ' : '') + 'Traverse · Matthew Sharpe'));
+    rp.appendChild(s);
+    document.body.classList.add('rpt'); scrollTo(0, 0);
+  }
+
+  /* ---------- the header and the whole page ---------- */
+  function header() {
+    var cl = J.client, card = cl.card || {}; hd.textContent = '';
+    document.getElementById('ttl').textContent = cl.name; document.title = cl.name + ' · Traverse consulting';
+    var m = el('p', 'cx-meta');
+    if (card.business && card.business !== cl.name) add(m, card.business, el('br'));
+    if (card.owner) add(m, 'Owner ' + card.owner, el('br'));
+    if (card.address) { add(m, card.address); if (card.addressNote) add(m, ' ', el('small', null, '(' + card.addressNote + ')')); add(m, el('br')); }
+    if (card.phone) add(m, link(card.phone, 'tel:' + card.phone.replace(/[^0-9+]/g, '')));
+    if (m.childNodes.length) hd.appendChild(m);
+    var L = el('nav', 'cx-links'); L.setAttribute('aria-label', cl.name + ' online'); (card.links || []).forEach(function (x) { add(L, link(x.l, x.href)); }); if (L.childNodes.length) hd.appendChild(L);
+    var ch = el('div', 'cx-chips');
+    if (cl.since) add(ch, el('span', 'cx-chip', 'Started ' + day(cl.since)));
+    var runs = J.runs || []; add(ch, el('span', 'cx-chip', runs.length ? 'Last read ' + day(runs[runs.length - 1].asOf) + ', ' + String(runs[runs.length - 1].asOf).slice(11, 16) : 'Not read yet'));
+    var rb = el('button', 'cx-rbtn', 'Report for ' + String(card.owner || 'the client').split(' ')[0]); rb.type = 'button'; rb.id = 'rbtn'; rb.addEventListener('click', report); add(ch, rb);
+    hd.appendChild(ch);
+  }
+  function draw() {
+    header(); box.textContent = '';
+    var sc = el('section', 'cx-sec'); sc.id = 'scores'; add(sc, add(el('h2'), 'Scores', el('span', null, 'First reading against the latest')));
+    var g = el('div', 'cx-tiles'); SCORES.forEach(function (s) { g.appendChild(tile(s)); }); add(sc, g, otherNumbers());
+    add(box, sc, health(), plan(), shared(), notes(), docs());
   }
   if (!C) { box.textContent = ''; box.appendChild(el('p', 'nbm', 'No client picked. Open this from Traverse tools > Consulting.')); return; }
   fetch(API, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: null }; }); })
     .then(function (x) {
-      if (x.j && x.j.ok) return draw(x.j);
+      if (x.j && x.j.ok) { J = x.j; return draw(); }
       box.textContent = '';
       if (x.s === 401) { var p = el('p', 'nbm', 'Sign in first: '), a = el('a', null, 'Face ID / fingerprint sign-in'); a.href = '/home-bb5624/signin/'; p.appendChild(a); p.appendChild(document.createTextNode(', or J.A.R.V.I.S. in this browser.')); box.appendChild(p); }
-      else box.appendChild(el('p', 'nbm', (x.j && x.j.error) || 'Could not load the numbers.'));
+      else box.appendChild(el('p', 'nbm', (x.j && x.j.error) || 'Could not load the page.'));
     }).catch(function () { box.textContent = ''; box.appendChild(el('p', 'nbm', 'Could not reach the server.')); });
 })();
 </script>

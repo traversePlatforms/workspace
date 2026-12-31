@@ -1,23 +1,338 @@
 {
-  "_note": "Consulting clients whose PUBLIC online presence is measured (snapshot.mjs beside this file explains it). One key per client; the key is the page's ?c= value. Only public pages, never a client login. manual: numbers no automated read can get; Matthew types them on the page.",
+  "_note": "Consulting clients whose PUBLIC online presence is measured (snapshot.mjs beside this file explains it). One key per client; the key is the page's ?c= value. Only public pages, never a client login. manual: numbers no automated read can get; Matthew types them on the page. card, docs, access, plan: what the consulting page shows (31 Dec 2026); ids in access and plan are where the page's ticks are kept, so never reuse or rename one.",
   "activenutrition": {
     "name": "Active Nutrition",
     "since": "2026-12-31",
+    "card": {
+      "_src": "traverse/clients/active-nutrition/active-nutrition-client-card.md (31 Dec 2026)",
+      "owner": "Angelica Camuñez",
+      "business": "Active Nutrition Protein Smoothie Bar",
+      "address": "3609 Austin Bluffs Pkwy, Suite 18, Colorado Springs, CO 80918",
+      "addressNote": "from Restaurantji; confirm with her",
+      "phone": "(719) 645-8079",
+      "links": [
+        {
+          "k": "website",
+          "l": "Website",
+          "href": "https://activenutritioncos.com/"
+        },
+        {
+          "k": "instagram",
+          "l": "Instagram",
+          "href": "https://www.instagram.com/active.nutritionn/"
+        },
+        {
+          "k": "facebook",
+          "l": "Facebook",
+          "href": "https://www.facebook.com/Active107"
+        },
+        {
+          "k": "google",
+          "l": "Google",
+          "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs"
+        },
+        {
+          "k": "yelp",
+          "l": "Yelp",
+          "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO"
+        }
+      ]
+    },
     "site": {
       "home": "https://activenutritioncos.com/",
-      "pages": [{ "k": "menu", "l": "Menu page", "url": "https://activenutritioncos.com/services-menu/" }],
+      "pages": [
+        {
+          "k": "menu",
+          "l": "Menu page",
+          "url": "https://activenutritioncos.com/services-menu/"
+        }
+      ],
       "sitemap": "https://activenutritioncos.com/wp-sitemap.xml",
       "address": "Austin Bluffs",
       "phone": "645-8079"
     },
     "facebook": "https://www.facebook.com/Active107",
     "manual": [
-      { "k": "google_rating", "l": "Google rating (stars)", "dec": 1, "max": 5, "src": "Google Business Profile", "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs", "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)" },
-      { "k": "google_reviews", "l": "Google reviews", "src": "Google Business Profile", "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs", "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)" },
-      { "k": "ig_followers", "l": "Instagram followers", "src": "Instagram @active.nutritionn", "href": "https://www.instagram.com/active.nutritionn/", "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)" },
-      { "k": "ig_posts", "l": "Instagram posts", "src": "Instagram @active.nutritionn", "href": "https://www.instagram.com/active.nutritionn/", "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)" },
-      { "k": "yelp_rating", "l": "Yelp rating (stars)", "dec": 1, "max": 5, "src": "Yelp", "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO", "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)" },
-      { "k": "yelp_reviews", "l": "Yelp reviews", "src": "Yelp", "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO", "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)" }
-    ]
+      {
+        "k": "google_rating",
+        "l": "Google rating (stars)",
+        "dec": 1,
+        "max": 5,
+        "src": "Google Business Profile",
+        "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs",
+        "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)"
+      },
+      {
+        "k": "google_reviews",
+        "l": "Google reviews",
+        "src": "Google Business Profile",
+        "href": "https://www.google.com/maps/search/Active+Nutrition+Protein+Smoothie+Bar+Colorado+Springs",
+        "why": "Google answers automated reads with a page that needs a browser (tried 31 Dec 2026)"
+      },
+      {
+        "k": "ig_followers",
+        "l": "Instagram followers",
+        "src": "Instagram @active.nutritionn",
+        "href": "https://www.instagram.com/active.nutritionn/",
+        "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)"
+      },
+      {
+        "k": "ig_posts",
+        "l": "Instagram posts",
+        "src": "Instagram @active.nutritionn",
+        "href": "https://www.instagram.com/active.nutritionn/",
+        "why": "Instagram refuses automated reads (429, tried 31 Dec 2026)"
+      },
+      {
+        "k": "yelp_rating",
+        "l": "Yelp rating (stars)",
+        "dec": 1,
+        "max": 5,
+        "src": "Yelp",
+        "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO",
+        "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)"
+      },
+      {
+        "k": "yelp_reviews",
+        "l": "Yelp reviews",
+        "src": "Yelp",
+        "href": "https://www.yelp.com/search?find_desc=Active+Nutrition&find_loc=Colorado+Springs%2C+CO",
+        "why": "Yelp refuses automated reads (403, tried 31 Dec 2026)"
+      }
+    ],
+    "docs": [
+      {
+        "l": "Client card",
+        "path": "traverse/clients/active-nutrition/active-nutrition-client-card.md"
+      },
+      {
+        "l": "Digital presence audit (30 Dec 2026)",
+        "path": "traverse/clients/active-nutrition/digital-audit-2026-12-30.md"
+      },
+      {
+        "l": "Game plan (31 Dec 2026)",
+        "path": "traverse/clients/active-nutrition/game-plan-2026-12-31.md"
+      }
+    ],
+    "shared": {
+      "_src": "game-plan-2026-12-31.md, What to ask her (information, not logins). Consulting only: never a login",
+      "items": [
+        {
+          "id": "s_name",
+          "l": "The name she wants to keep: \"Active Nutrition\", \"Active Nutrition Protein Smoothie Bar\" or \"Active Nutrition Protein Bar\"."
+        },
+        {
+          "id": "s_hours",
+          "l": "Hours and address exactly as she wants them shown."
+        },
+        {
+          "id": "s_website",
+          "l": "Who looks after the website: herself, Sweet Brand Studio, or someone else, and whether there's a contract."
+        },
+        {
+          "id": "s_pos",
+          "l": "Point of sale: what she rings sales up on (Square, Clover, Toast, other). That decides how online ordering could work."
+        },
+        {
+          "id": "s_herbalife",
+          "l": "Herbalife: whether her distributor agreement has rules on advertising, claims and online sales. She pulls them; we don't guess."
+        },
+        {
+          "id": "s_photos",
+          "l": "Photos: whether she has real photos of the drinks, the counter and herself."
+        },
+        {
+          "id": "s_goal",
+          "l": "Goals: more walk-ins, more orders, the weight-loss challenge, or something else. Pick one to measure first."
+        },
+        {
+          "id": "s_numbers",
+          "l": "Numbers she's willing to share as a monthly screenshot: Google Business Profile performance (calls, directions, website clicks), and Instagram and Facebook insights. Optional. Without them, the plan uses public numbers only."
+        }
+      ]
+    },
+    "plan": {
+      "_src": "traverse/clients/active-nutrition/game-plan-2026-12-31.md (consulting version, c0e5d701). Each item is a recommendation she carries out; dfy = Matthew could do it as a separate, separately priced job",
+      "phases": [
+        {
+          "k": "p1",
+          "l": "Phase 1: the basics",
+          "when": "Weeks 1–2",
+          "items": [
+            {
+              "id": "p1_1",
+              "ref": "P1-1",
+              "l": "Pick one business name and use it everywhere",
+              "why": "Three names split her search results",
+              "how": "Decide the name; change it on the website header, the Google listing and the Facebook page name",
+              "dfy": true
+            },
+            {
+              "id": "p1_2",
+              "ref": "P1-2",
+              "l": "Check the Google listing",
+              "why": "It's the first thing searchers see",
+              "how": "In Google Business Profile: confirm name, address, hours, phone, website link, categories and menu link; add 10+ real photos",
+              "dfy": true
+            },
+            {
+              "id": "p1_3",
+              "ref": "P1-3",
+              "l": "Address, hours and a map on the website",
+              "why": "The site has a phone number but no address or hours",
+              "how": "Add them to the footer and Contact page, matching Google exactly",
+              "dfy": true
+            },
+            {
+              "id": "p1_4",
+              "ref": "P1-4",
+              "l": "Replace the \"Review coming soon\" boxes",
+              "why": "Empty review boxes look unfinished",
+              "how": "Quote 3–5 real Google reviews, with the reviewers' wording unchanged",
+              "dfy": true
+            },
+            {
+              "id": "p1_5",
+              "ref": "P1-5",
+              "l": "Turn on measuring",
+              "why": "Without it nobody can tell what's working",
+              "how": "Google Analytics and Search Console on the site (submit the sitemap), and Meta Pixel if she'll run ads",
+              "dfy": true
+            },
+            {
+              "id": "p1_6",
+              "ref": "P1-6",
+              "l": "Shrink the images",
+              "why": "The menu page is about 6.4 MB, slow on phones",
+              "how": "Resize and compress the photos to under about 1.5 MB in total for the page",
+              "dfy": true
+            },
+            {
+              "id": "p1_7",
+              "ref": "P1-7",
+              "l": "Clean up the site",
+              "why": "Leftover pages look unfinished",
+              "how": "Delete the sample page and \"Hello world\" post, fix the garbled Large combo line, add prices for bowls and waffles",
+              "dfy": true
+            },
+            {
+              "id": "p1_8",
+              "ref": "P1-8",
+              "l": "Page titles and descriptions",
+              "why": "Google shows them in results",
+              "how": "Titles that say what and where, e.g. \"Protein shakes, loaded teas and smoothies in Colorado Springs\"",
+              "dfy": true
+            },
+            {
+              "id": "p1_9",
+              "ref": "P1-9",
+              "l": "Fix the Facebook link on the site",
+              "why": "It points to a share link, not her page",
+              "how": "Change the link to her Facebook page",
+              "dfy": true
+            }
+          ],
+          "done": "a search for her shop's name shows the site and the Google listing, with the same name, hours and address on both. Matthew checks this from the public pages."
+        },
+        {
+          "k": "p2",
+          "l": "Phase 2: reviews and ordering",
+          "when": "Weeks 3–6",
+          "items": [
+            {
+              "id": "p2_1",
+              "ref": "P2-1",
+              "l": "Ask for reviews",
+              "why": "Review count and rating drive Google ranking",
+              "how": "A small counter sign or table tent with a QR code to her Google review page; staff ask happy regulars. No rewards for reviews, which breaks Google's rules",
+              "dfy": true,
+              "dfyNote": "Matthew makes the sign and QR code"
+            },
+            {
+              "id": "p2_2",
+              "ref": "P2-2",
+              "l": "Answer every review",
+              "why": "Shows she cares, good or bad",
+              "how": "Reply on Google within a few days",
+              "dfy": true,
+              "dfyNote": "Matthew drafts, she posts"
+            },
+            {
+              "id": "p2_3",
+              "ref": "P2-3",
+              "l": "Order ahead for pickup",
+              "why": "Customers can order without calling",
+              "how": "Use what her point of sale already offers before paying for anything new; add an \"Order ahead\" button on the site and the Google listing",
+              "dfy": true
+            },
+            {
+              "id": "p2_4",
+              "ref": "P2-4",
+              "l": "Delivery (optional)",
+              "why": "More reach, but the apps take a cut",
+              "how": "Only if she wants it and the margins work after the fees",
+              "dfy": false
+            },
+            {
+              "id": "p2_5",
+              "ref": "P2-5",
+              "l": "Other listings match",
+              "why": "Apple Maps, Yelp and Bing show her too",
+              "how": "Check each shows the same name, address, hours and phone; correct any that don't",
+              "dfy": true
+            }
+          ],
+          "done": "a customer can order ahead without calling, and new Google reviews arrive every week. Matthew checks both from the public pages."
+        },
+        {
+          "k": "p3",
+          "l": "Phase 3: social and staying visible",
+          "when": "Month 2 on",
+          "items": [
+            {
+              "id": "p3_1",
+              "ref": "P3-1",
+              "l": "One handle everywhere if possible",
+              "why": "@active.nutritionn (double n) is easy to get wrong",
+              "how": "Check whether a cleaner handle is free; if not, keep it and use it the same way everywhere",
+              "dfy": false
+            },
+            {
+              "id": "p3_2",
+              "ref": "P3-2",
+              "l": "Facebook page address",
+              "why": "/Active107 doesn't say who she is",
+              "how": "Change it to the brand name if Facebook allows",
+              "dfy": false
+            },
+            {
+              "id": "p3_3",
+              "ref": "P3-3",
+              "l": "A posting rhythm she can keep",
+              "why": "Steady beats daily-then-nothing",
+              "how": "About 3 posts a week: drinks being made (short videos), the special, regulars and staff (with their OK), hours changes",
+              "dfy": true,
+              "dfyNote": "Matthew drafts a month of posts, she approves and posts"
+            },
+            {
+              "id": "p3_4",
+              "ref": "P3-4",
+              "l": "Google posts",
+              "why": "Keeps the listing fresh",
+              "how": "One a week on the Google listing: a special, an event or a new drink",
+              "dfy": true
+            },
+            {
+              "id": "p3_5",
+              "ref": "P3-5",
+              "l": "Peak cross-promotion",
+              "why": "She's already a Peak sponsor",
+              "how": "Use what her Peak package includes (newsletter, lobby tabling). Check her package before promising anything",
+              "dfy": false
+            }
+          ]
+        }
+      ]
+    }
   }
 }
