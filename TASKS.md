@@ -1714,3 +1714,6 @@ spoken notice given; waiting on her signature) · SX-2 (reference set settled, i
 last touched and none of them were on it. What changed: SX-2a ticked; SX-2 was three versions
 stale; SX-2b and SX-9e are new, both split out of work that shipped with a decision left over;
 SX-1b(1) and SX-9c's open flags were answered by checks that had already been run.
+
+- [x] **31 Dec: Active Nutrition consulting page rebuilt (d6c48a19, live):** one Consulting > Active Nutrition tile; score tiles + trends, website health, consulting-only game plan (19 items, states, DFY tags), what she's shared, meeting notes, documents, printable report for Angelica. Matthew only.
+- [x] **31 Dec: email preview images fixed** (Outbox oaAbsBase, 2eb49eda): approval previews showed the tagline/logo broken; Peak 59 emails + Traverse 6 checked, 0 broken. Traverse email folder (emails-e0c051) updated to current code; sending stays off.
