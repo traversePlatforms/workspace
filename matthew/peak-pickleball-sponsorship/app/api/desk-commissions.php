@@ -33,6 +33,11 @@ const CM_NOT_MONEY = ['10462'];  /* 28 Dec 2026 (Matthew: "yes change commission
                                      reverses the 18 Dec CM_REAL_PAY entry. */   /* 18 Dec (Matthew: "Toms payment went through and is still in the system"): QuickBooks Payments he has checked are real money
                                      of their own, never the same money as a same-size payment beside them: counted, no doubt shown */
 const CM_SYS = 2; const CM_FIRST = 10; const CM_LATER = 5;
+/* 31 Dec 2026 (Matthew: "My commissions going forward is 5% month to month on all sponsors that weve obtain since I started"; "Start the 5% in
+   January"): the sponsor rate is CM_SYS_NEW for every payment whose commission month is CM_SYS_FROM or later (the month it came in, or its
+   CM_MOVE month: Lux & Lav's 30 Dec $1,000 moved to January is 5%, Matthew 31 Dec). Earlier months stay at CM_SYS. Leads of his or Claire's keep
+   10% first, then 5%. */
+const CM_SYS_NEW = 5; const CM_SYS_FROM = '2027-01';
 const CM_TTL = 600;                      /* QuickBooks read again on page open after 10 minutes */
 const CM_TEST = ['matt house', 'brandon test', 'matt test', 'brqnd 2wr'];
 /* 17 Dec 2026 (Matthew): the five deals landed so far were nobody's lead of his or Claire's: Zenith and Sky Vending, Active Nutrition, Castle Rock
@@ -53,7 +58,7 @@ const CM_MOVE = [
     ['lux', '2026-12-30', '2027-01', 'Moved to January: December’s commissions were already sent to Lance (Matthew, 30 Dec)'],
 ];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
-const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%)'];
+const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%, 5% from Jan 2027)'];
 
 /** Matthew's own sign-in, not looking through someone's eyes, not J.A.R.V.I.S. */
 function cmMay(string $me): bool { return strcasecmp(trim($me), CM_OWNER) === 0 && !defined('DESK_VIEWER') && !defined('DESK_VIA'); }
@@ -186,13 +191,14 @@ function cmBuild(array $raw): array {
         $leadWhy = is_array($set) && isset(CM_LEADS[$set['v'] ?? '']) ? 'You set this' : ($seed ? 'You decided 17 Dec: not your or Claire’s lead' : $autoWhy);
         $lines = []; $firstDone = false; $lastRate = $lead === 'other' ? CM_SYS : CM_FIRST;
         foreach ($pays as $p) {
-            if ($lead === 'other') $rate = CM_SYS;
+            $mv = null; foreach (CM_MOVE as $x) if ($p['day'] === $x[1] && str_contains(cmNorm((string) $S['company']), $x[0])) $mv = $x;
+            $sys = ($mv ? $mv[2] : substr($p['day'], 0, 7)) >= CM_SYS_FROM ? CM_SYS_NEW : CM_SYS;
+            if ($lead === 'other') $rate = $sys;
             elseif ($p['amount'] < 0) $rate = $lastRate;
             else { $rate = $firstDone ? CM_LATER : CM_FIRST; $firstDone = true; $lastRate = $rate; }
             $com = (int) round($p['amount'] * $rate / 100);
             $payday = $rate === CM_FIRST ? cmNextPayday($p['day']) : '';
             $pm = $rate === CM_FIRST ? substr($payday, 0, 7) : substr($p['day'], 0, 7);
-            $mv = null; foreach (CM_MOVE as $x) if ($p['day'] === $x[1] && str_contains(cmNorm((string) $S['company']), $x[0])) $mv = $x;
             if ($mv) { $pm = $mv[2]; }
             $lines[] = $p + ['rate' => $rate, 'commission' => $com, 'payMonth' => $pm, 'payWhen' => $mv ? 'the last paycheck of ' . cmMonthName($pm) . ' (' . $mv[3] . ')' : ($rate === CM_FIRST ? 'the paycheck after it came in (Fri ' . date('j M', (int) strtotime($payday)) . ')' : 'the last paycheck of ' . cmMonthName($pm))];
             $dm = substr($p['day'], 0, 7);
@@ -230,7 +236,7 @@ function cmBuild(array $raw): array {
     $T['received'] = array_sum(array_map(fn($m) => $m['received'] ? $m['owed'] : 0, $months)); $T['outstanding'] = $T['commission'] - $T['received'];
     $cur = null; foreach ($months as $m) if ($m['now']) $cur = $m;
     return ['ok' => true, 'sponsors' => $out, 'months' => $months, 'totals' => $T, 'month' => ['month' => $ym, 'name' => cmMonthName($ym), 'owed' => $cur ? $cur['owed'] : 0, 'received' => $cur ? $cur['received'] : false],
-        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'start' => CM_START, 'before' => $before, 'landed' => $landed, 'today' => date('Y-m-d', $now)];
+        'qb' => ['at' => (int) ($raw['at'] ?? 0), 'err' => (string) ($raw['err'] ?? '')], 'rates' => ['sys' => CM_SYS, 'sysNew' => CM_SYS_NEW, 'sysFrom' => CM_SYS_FROM, 'first' => CM_FIRST, 'later' => CM_LATER], 'leads' => CM_LEADS, 'statement' => CM_STATEMENT, 'start' => CM_START, 'before' => $before, 'landed' => $landed, 'today' => date('Y-m-d', $now)];
 }
 
 /** the home tile's line: this month's owed total, from the copy only (never QuickBooks); null when it can't be had */

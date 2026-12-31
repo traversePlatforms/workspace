@@ -164,7 +164,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
     st.appendChild(stat('k-com', usd(T.commission), 'Commission to date'));
     st.appendChild(stat(T.received ? 'k-com' : '', usd(T.received), 'Received from Surge'));
     st.appendChild(stat(T.outstanding ? 'k-wait' : '', usd(T.outstanding), 'Not ticked received yet'));
-    var lg = el('div', 'legend'); [['var(--c-col)', 'Collected / 2% sponsor'], ['var(--c-com)', 'Your commission / 10%'], ['var(--c-five)', '5% later payments'], ['var(--c-gold)', 'Landed outside the desk'], ['var(--c-wait)', 'Waiting / not received']].forEach(function (x) { var sp = el('span'), i = el('i'); i.style.setProperty('--lg', x[0]); sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); lg.appendChild(sp); }); m.appendChild(lg);
+    var lg = el('div', 'legend'); [['var(--c-col)', 'Collected / 2% (to Dec 2026)'], ['var(--c-com)', 'Your commission / 10%'], ['var(--c-five)', '5% (sponsors from Jan 2027, later payments)'], ['var(--c-gold)', 'Landed outside the desk'], ['var(--c-wait)', 'Waiting / not received']].forEach(function (x) { var sp = el('span'), i = el('i'); i.style.setProperty('--lg', x[0]); sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); lg.appendChild(sp); }); m.appendChild(lg);
     /* by month */
     m.appendChild(el('h2', 'h-col', 'By month'));
     if (!D.months.length) m.appendChild(el('p', 'note', 'No sponsor money collected yet.'));
@@ -191,7 +191,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
     D.sponsors.forEach(function (S) {
       var c = el('section', 'sp-card lead-' + S.lead); c.setAttribute('data-sponsor', S.id); c.setAttribute('aria-label', S.company); m.appendChild(c);
       var h = el('div', 'sp-head'), l = el('div'); l.appendChild(el('h3', null, S.company)); l.appendChild(el('span', 'soft small', (S.signed ? 'Signed ' + day(S.signed) + ' · ' : '') + (S.from === 'quickbooks' ? 'from QuickBooks' : 'from the desk’s records')));
-      l.appendChild(el('br')); l.appendChild(el('span', 'tag ' + (S.lead === 'other' ? 't-other' : 't-mine'), S.lead === 'other' ? '2% sponsor' : (S.lead === 'claire' ? 'Claire’s lead · 10% then 5%' : 'Your lead · 10% then 5%')));
+      l.appendChild(el('br')); l.appendChild(el('span', 'tag ' + (S.lead === 'other' ? 't-other' : 't-mine'), S.lead === 'other' ? 'Sponsor · 2%, 5% from Jan 2027' : (S.lead === 'claire' ? 'Claire’s lead · 10% then 5%' : 'Your lead · 10% then 5%')));
       if (!S.signed) l.appendChild(el('span', 'tag t-wait', 'Not signed'));
       h.appendChild(l); var f = el('div', 'fig', usd(S.commission)); f.appendChild(el('div', 'soft small', 'on ' + usd(S.collected) + ' collected')); h.appendChild(f); c.appendChild(h);
       var lw = el('label', 'lead'); lw.appendChild(el('span', null, 'Whose lead'));
@@ -200,7 +200,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
       Object.keys(D.leads).forEach(function (k) { var o = el('option', null, D.leads[k]); o.value = k; sel.appendChild(o); });
       sel.value = S.set ? S.lead : ''; if (!S.set && S.lead !== S.auto) { sel.value = S.lead; }   /* 17 Dec's decision shows as the choice */
       sel.addEventListener('change', function () { sel.disabled = true; save({ id: S.id, lead: sel.value || null }); });
-      lw.appendChild(sel); lw.appendChild(el('span', null, S.leadWhy + (S.lead === 'other' ? ' · 2% on every payment' : ' · 10% of the first payment, then 5%'))); c.appendChild(lw);
+      lw.appendChild(sel); lw.appendChild(el('span', null, S.leadWhy + (S.lead === 'other' ? ' · 2% on every payment, 5% from January 2027' : ' · 10% of the first payment, then 5%'))); c.appendChild(lw);
       S.notes.forEach(function (n) { c.appendChild(el('p', /same money|counted once/.test(n) ? 'note warn' : 'note', n)); });
       if (S.lines.length) {
         var tw = el('div', 'tw'), t = el('table'), hr = el('tr'), thd = el('thead'), tb = el('tbody'); tw.appendChild(t); c.appendChild(tw); thd.appendChild(hr); t.appendChild(thd); t.appendChild(tb);
@@ -240,7 +240,7 @@ h2.h-gold{--hk:var(--c-gold)}h2.h-col{--hk:var(--c-col)}h2.h-com{--hk:var(--c-co
     var ul = el('ul', 'rules small'); m.appendChild(ul);
     ['On the money Peak actually collects from a sponsor, after refunds. Never on what a contract is worth.',
      'Only new sponsors: ones whose first payment to Peak came on or after your start date, ' + day(D.start) + '. A sponsor that paid Peak before then never counts, even for later payments.',
-     D.rates.sys + '% on every payment from a new sponsor, paid on the last paycheck of the month it came in.',
+     D.rates.sys + '% on every payment from a new sponsor, paid on the last paycheck of the month it came in. From January 2027 it is ' + (D.rates.sysNew || 5) + '% (month to month).',
      'Your lead or Claire’s: ' + D.rates.first + '% of the first payment, paid on the paycheck after it comes in; then ' + D.rates.later + '% of every later payment, on the last paycheck of its month. Instead of the ' + D.rates.sys + '%, never both.',
      'Test deals are left out. Money QuickBooks shows twice is counted once, and flagged.'].forEach(function (x) { ul.appendChild(el('li', null, x)); });
     var p = el('p', 'small'), a = el('a', null, 'Statement for the Surge agreement'); a.href = D.statement; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.appendChild(a); p.appendChild(document.createTextNode(' (the signing-time statement)')); m.appendChild(p);

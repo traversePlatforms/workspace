@@ -2673,12 +2673,13 @@ try {
       ok(C.ok && sp(k1) && sp(k2) && C.qb.at > 0 && !C.qb.err, 'My commissions: Matthew’s own sign-in reads it, from QuickBooks');
       ok(QB.calls.slice(q0).every((x) => x.startsWith('GET ') || x === 'POST /oauth2/v1/tokens/bearer'), 'QuickBooks is only read (no write of any kind)');
       let S1 = sp(k1), S2 = sp(k2);
-      ok(S1.lead === 'other' && S1.from === 'quickbooks' && S1.lines.length === 3 && S1.lines.every((l) => l.rate === 2) && S1.collected === cents(1400) && S1.commission === 2000 + 1000 - 200,
-        '2% on every payment Peak collected, after the refund ($1,000 + $500 − $100 = $1,400 → $28), never the contract value');
+      const sr = (d) => (d.slice(0, 7) >= '2027-01' ? 5 : 2);   /* 31 Dec 2026 (Matthew): the sponsor rate is 5% from January 2027 */
+      ok(S1.lead === 'other' && S1.from === 'quickbooks' && S1.lines.length === 3 && S1.lines.every((l) => l.rate === sr(l.payMonth)) && S1.collected === cents(1400) && S1.commission === S1.lines.reduce((n, l) => n + Math.round(l.amount * sr(l.payMonth) / 100), 0),
+        '2% (5% from January 2027) on every payment Peak collected, after the refund ($1,000 + $500 − $100 = $1,400), never the contract value');
       ok(!S1.lines.some((l) => l.src.startsWith('The desk')), 'QuickBooks has the sponsor’s money: the desk’s own record of the same payment is not counted again');
       ok(S2.lines.length === 1 && S2.collected === cents(300) && S2.doubts === 1 && S2.notes.some((n) => /counted once/.test(n) && /7003/.test(n)), 'a payment sitting unapplied beside a same-size sales receipt is counted once, and the doubt shown');
       ok(!C.sponsors.some((x) => /matt test/i.test(x.company)) && !JSON.stringify(C).includes('Not On The Desk'), 'test deals are left out; QuickBooks customers who are not desk sponsors are not counted');
-      const SD = sp('deadbeefde'); ok(SD && SD.from === 'desk' && SD.collected === 20000 && SD.commission === 400, 'a sponsor QuickBooks has nothing for: the desk’s own record, at 2%');
+      const SD = sp('deadbeefde'); ok(SD && SD.from === 'desk' && SD.collected === 20000 && SD.commission === 200 * sr(td(1)), 'a sponsor QuickBooks has nothing for: the desk’s own record, at the sponsor rate');
       ok(C.totals.collected === C.sponsors.reduce((n, x) => n + x.collected, 0) && C.totals.commission === C.months.reduce((n, m) => n + m.owed, 0), 'the months add up to the totals');
       ok(S1.lines[0].payWhen.startsWith('the last paycheck of') && S1.lines[0].payMonth === td(3).slice(0, 7), '2% is paid on the last paycheck of the month the money came in');
       /* his or Claire's lead: 10% of the first payment, then 5%, instead of the 2% */
