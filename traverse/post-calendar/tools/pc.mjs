@@ -24,7 +24,7 @@
  *   { "brand": "sixfold" | "surge" | <client id>, "type": "single" | "photoset" (default single),
  *     "date": "YYYY-MM-DD", "time": "15:00" (Mountain; leave both out for "not scheduled yet"), "targets": ["fb", "ig"],
  *     "image": "<path>"  (single; a .mp4 here makes it a video post: Facebook video + Instagram Reel)   or   "images": ["<path>", ...] or [{ "path": "<path>", "caption": "..." }]  (photoset, 2-10),
- *     "fb_caption": "...", "ig_caption": "...", "album": "Facebook album name (photoset)", "note": "shown on the draft only", "key": "optional id",
+ *     "fb_caption": "...", "ig_caption": "...", "album": "Facebook album name (photoset)", "note": "shown on the draft only", "sponsor": "optional sponsor label (31 Dec 2026)", "key": "optional id",
  *     "li_caption": "...", "li_comment": "first comment, the place for links" (LinkedIn, Surge only; "targets": ["li"]; a LinkedIn-only post may have no image),
  *     "card": "<name>.card.json" (a designed card's recipe, so Change photo works on the calendar; 19 Nov) }
  *   A newsletter (2026-12-12): { "brand": "sixfold", "type": "newsletter", "subject": "...", "pre": "the preheader", "body": "the newsletter's
@@ -92,7 +92,7 @@ async function importManifest(file, dry, refresh = false) {
     const label = `#${it.n} ${it.client} ${it.m.date || 'unscheduled'} ${it.m.time || ''}`;
     if (!it.client) { console.log(label + ': no brand/client, skipped'); bad++; continue; }
     if (it.missing.length) { console.log(label + ': picture not found (' + it.missing.join(', ') + '), skipped'); bad++; continue; }
-    if (it.type === 'single' && it.pics.length !== 1 && !(it.pics.length === 0 && JSON.stringify(it.m.targets || []) === '["li"]')) { console.log(label + ': a single post needs one image, skipped'); bad++; continue; }
+    if (it.type === 'single' && it.pics.length !== 1 && !(it.pics.length === 0 && JSON.stringify(it.m.targets || []) === '["li"]') && !(it.pics.length === 0 && it.m.sponsor)) {   /* a sponsor placeholder may come without its picture (31 Dec 2026) */ console.log(label + ': a single post needs one image, skipped'); bad++; continue; }
     if (it.type === 'newsletter') {   /* 2026-12-12: a newsletter, as a draft; only Matthew approves it on the calendar */
       if (!String(it.m.subject || '').trim() || !String(it.m.body || '').trim()) { console.log(label + ': a newsletter needs a subject and a body, skipped'); bad++; continue; }
       if (dry) { console.log(label + ': would load (newsletter, "' + it.m.subject + '")'); continue; }
@@ -104,7 +104,7 @@ async function importManifest(file, dry, refresh = false) {
       console.log(label + ': newsletter loaded as draft ' + jn.id); made++; continue;
     }
     if (dry) { console.log(label + `: would load (${it.type}, ${it.pics.length} picture${it.pics.length === 1 ? '' : 's'}, ${(it.m.targets || []).join('+')})`); continue; }
-    const body = { client: it.client, type: it.type, targets: it.m.targets || ['fb', 'ig'], fb: it.m.fb_caption || '', ig: it.m.ig_caption || '', li: it.m.li_caption || '', li_comment: it.m.li_comment || '', album: it.m.album || '', note: it.m.note || '', src: it.src };
+    const body = { client: it.client, type: it.type, targets: it.m.targets || ['fb', 'ig'], fb: it.m.fb_caption || '', ig: it.m.ig_caption || '', li: it.m.li_caption || '', li_comment: it.m.li_comment || '', album: it.m.album || '', note: it.m.note || '', src: it.src, ...(it.m.sponsor ? { sponsor: it.m.sponsor } : {}) };   /* + sponsor label (31 Dec 2026) */
     if (it.m.date && it.m.time) { body.date = it.m.date; body.time = it.m.time; } else body.unscheduled = true;
     const j = await call('create', body);
     if (j.dup && refresh) {   /* already loaded: put up any picture whose bytes changed (same file name, new card) */
@@ -118,7 +118,7 @@ async function importManifest(file, dry, refresh = false) {
         await upload(j.dup, it.pics[i].path, p.images[i] ? { replace: i } : (it.pics[i].caption ? { caption: it.pics[i].caption } : {})); n++;
       }
       /* the words too, when the manifest's differ (the note is never posted; captions and album name as the manifest has them) */
-      const patch = {}; for (const [k, v] of [['fb', body.fb], ['ig', body.ig], ['li', body.li], ['li_comment', body.li_comment], ['album', body.album], ['note', body.note]]) if ((p[k] || '') !== (v || '')) patch[k] = v;
+      const patch = {}; for (const [k, v] of [['fb', body.fb], ['ig', body.ig], ['li', body.li], ['li_comment', body.li_comment], ['album', body.album], ['note', body.note], ...(body.sponsor ? [['sponsor', body.sponsor]] : [])]) if ((p[k] || '') !== (v || '')) patch[k] = v;
       if (Object.keys(patch).length) { await call('edit', { id: j.dup, ...patch }); n++; }
       if (it.card) {   /* the recipe, when it is missing, its layer changed, or the card itself was just replaced */
         const lay = createHash('md5').update(readFileSync(readRecipe(it.card).overlay)).digest('hex'); const picsNew = n > (Object.keys(patch).length ? 1 : 0);

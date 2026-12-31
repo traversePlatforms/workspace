@@ -156,6 +156,9 @@ function pcNlApprover(string $client = ''): bool {
 }
 $MEVIEW = ['name' => $ME, 'role' => $ROLE, 'nlApprove' => pcNlApprover()] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []) + ($VIEWAS ? ['viewing' => true] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
+/** sponsor posts (31 Dec 2026, Matthew: "Only you" approve them): Matthew's own admin sign-in, never a handoff, view-as or Claude Check */
+function pcSponsorApprover(): bool { global $ADMIN, $ME, $HANDOFF, $VIEWAS; return $ADMIN && !$HANDOFF && empty($VIEWAS) && $ME === 'Matthew Sharpe'; }
+function pcSponsorSetter(): bool { global $ROLE, $SCOPE; return pcSponsorApprover() || ($ROLE === 'editor' && $SCOPE === null); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }
 function inScope(string $cid): bool { global $SCOPE; return pcMine($cid) && ($SCOPE === null || in_array($cid, $SCOPE, true)); }   /* 2026-12-09: never another company's, whoever is signed in */
@@ -452,6 +455,9 @@ function applyFields(array &$p, array $b, array $S, bool $new = false): ?string 
     }
     if (array_key_exists('targets', $b)) { $t = array_values(array_intersect(pcLiAllowed((string) $p['client']) ? ['fb', 'ig', 'li'] : ['fb', 'ig'], (array) $b['targets'])); $p['targets'] = $t; }   /* + LinkedIn for Surge (2026-11-18) */
     foreach (['fb' => 5000, 'ig' => PC_IG_MAX + 200, 'li' => PC_LI_MAX + 500, 'li_comment' => PC_LI_COMMENT_MAX + 250, 'album' => 120, 'note' => 1000] as $k => $max) if (array_key_exists($k, $b)) $p[$k] = $k === 'album' ? pcClean($b[$k], $max) : pcText($b[$k], $max);
+    /* 31 Dec 2026 (Matthew: sponsor posts in Peak's calendar, "Only you" approve them): the sponsor label is set or changed only by Matthew's own
+       sign-in or the editor (the laptop loader), never by a client's approver, so a label can't be taken off to approve the post another way */
+    if (array_key_exists('sponsor', $b)) { $sp = pcClean($b['sponsor'], 80); if ($sp !== (string) ($p['sponsor'] ?? '')) { if (!pcSponsorSetter()) return 'Only Matthew sets or changes a post\'s sponsor label.'; $p['sponsor'] = $sp; } }
     if (array_key_exists('images', $b)) {   /* reorder, remove or caption the pictures already stored; new ones come through upload */
         $byKey = []; foreach ($p['images'] as $im) $byKey[$im['file'] !== '' ? $im['file'] : $im['url']] = $im;
         $new = [];
@@ -702,6 +708,7 @@ switch ($action) {
             $p = needPost($S, $id);
             if (pcIsNl($p) && !pcNlApprover((string) $p['client'])) fail(pcNlSender((string) $p['client'])['approvers'] ?? [] ? 'Only Matthew\'s or ' . implode(', ', pcNlSender((string) $p['client'])['approvers']) . '\'s own sign-in approves a newsletter.' : 'Only Matthew\'s own sign-in approves a newsletter.', 403);
             if (pcIsNl($p) && ($ni = pcNlCall((string) $p['client'], 'info', [], 30)) && isset($ni['ready']) && !$ni['ready']) fail('The newsletter sender is not on yet, so this can\'t be approved: ' . (string) (($ni['blockers'] ?? [])[0] ?? 'not ready') . ' Nothing was sent.', 409);   /* 16 Dec 2026: Peak's sender says whether it could send */   /* 2026-12-12: newsletters were always his approval */
+            if ((string) ($p['sponsor'] ?? '') !== '' && !pcSponsorApprover()) fail('Only Matthew\'s own sign-in approves a sponsor post.', 403);   /* 31 Dec 2026 */
             if ($p['status'] !== 'draft') fail($p['status'] === 'changes' ? 'A change request is still open.' : 'Only a draft can be approved.', 409);
             if (($fp = (string) ($GLOBALS['body']['fingerprint'] ?? '')) !== '' && $fp !== pcFingerprint($p)) fail('This post changed since you opened it. Look at it again before approving.', 409);
             if (pcIsNl($p) && ($fp === '' || ($GLOBALS['body']['seen'] ?? '') !== $fp)) fail('Open the newsletter\'s preview before approving it, so what you approve is what you saw.', 409);

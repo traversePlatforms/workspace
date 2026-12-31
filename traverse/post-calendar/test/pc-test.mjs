@@ -1480,6 +1480,22 @@ console.log('remove, keep on its date, skip this day');
   edit((S) => { S.clients.sixfold.slots = slots0; S.posts[Z].status = 'draft'; S.posts[Z].done = {}; });
 }
 
+console.log('sponsor posts (31 Dec 2026)');
+{
+  const SPJ = (await runPhp(['addaccount', 'Jen Sponsor', 'client', '--clients', 'sixfold', '--code-only'])).out.trim(); const JP = client(); await JP.call('signin', { code: SPJ });
+  const sp = await mk('sixfold', { fb: 'Thanks to [sponsor] for sponsoring!', ig: 'Thanks to [sponsor]!', targets: ['fb', 'ig'], date: '2029-12-20', time: '15:00', sponsor: 'Oak & Loom' });
+  ok(state().posts[sp].sponsor === 'Oak & Loom', 'the editor sets a sponsor label');
+  let x = await A.call('approve', { id: sp }); ok(x._status === 409 && /brackets/.test(x.error), 'a sponsor post with [brackets] cannot be approved');
+  ok((await E.call('edit', { id: sp, fb: 'Thanks to Oak & Loom!', ig: 'Thanks to Oak & Loom!' })).ok, 'brackets filled in');
+  x = await JP.call('approve', { id: sp }); ok(x._status === 403 && /sponsor/i.test(x.error) && state().posts[sp].status === 'draft', 'a client approver cannot approve a sponsor post');
+  x = await JP.call('edit', { id: sp, sponsor: '' }); ok(x._status >= 400 && state().posts[sp].sponsor === 'Oak & Loom', 'a client approver cannot take the label off');
+  x = await A.call('approve', { id: sp }); ok(x.ok && state().posts[sp].status === 'approved', 'Matthew approves a sponsor post');
+  x = await A.call('edit', { id: sp, sponsor: 'Lux & Lav' }); ok(x.ok && state().posts[sp].status === 'draft' && state().posts[sp].sponsor === 'Lux & Lav', 'changing the label drops the approval');
+  const own = await mk('sixfold', { fb: 'Our own post [not a sponsor]', ig: 'Our own post', targets: ['fb', 'ig'], date: '2029-12-21', time: '15:00' });
+  x = await JP.call('approve', { id: own }); ok(x.ok, 'a post without a label: the client approver still approves (brackets rule is for sponsor posts only)');
+  ok((await A.call('remove', { id: sp })).ok && (await A.call('remove', { id: own })).ok, 'test posts removed');
+}
+
 console.log('check (read-only)');
 t1 = await runPhp(['check']);
 ok(/Sixfold 365 \(1418675127985724\) Instagram @365aeration -> sixfold/.test(t1.out) && /Surge Inc \(1323606360836132\) no Instagram -> surge/.test(t1.out) && !/PT-|PIPE-TOKEN/.test(t1.out), 'check lists the Pages, which client holds each, no tokens');

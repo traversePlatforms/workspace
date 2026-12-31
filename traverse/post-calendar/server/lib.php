@@ -129,6 +129,8 @@ function pcFingerprint(array $p): string {
     if (in_array('li', $t, true) || (string) ($p['li'] ?? '') !== '' || (string) ($p['li_comment'] ?? '') !== '') $a[] = ['li', (string) ($p['li'] ?? ''), (string) ($p['li_comment'] ?? '')];
     /* a newsletter (2026-12-12): its subject, preheader, body and list too, added only for newsletters, so every other post keeps its fingerprint */
     if (($p['type'] ?? '') === 'newsletter') { $nl = (array) ($p['nl'] ?? []); $a[] = ['nl', (string) ($nl['subject'] ?? ''), (string) ($nl['pre'] ?? ''), (string) ($nl['body'] ?? ''), (string) ($nl['list'] ?? '')] + (($nl['mode'] ?? '') === 'html' ? [5 => 'html'] : []) + (!empty($p['sendNow']) ? [6 => 'send when approved'] : []); }   /* + Paste HTML (16 Dec 2026): the mode, only when HTML, so older newsletters keep theirs */
+    /* a sponsor post (31 Dec 2026): its sponsor label too, added only when there is one, so every other post keeps its fingerprint */
+    if ((string) ($p['sponsor'] ?? '') !== '') $a[] = ['sponsor', (string) $p['sponsor']];
     return hash('sha256', json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 }
 function pcNewPost(string $client, array $f, string $by): array {
@@ -404,6 +406,8 @@ function pcProblems(array $S, array $p): array {
     if ($c && in_array('fb', $t, true) && ($c['page_id'] ?? '') === '') $why[] = 'No Facebook Page is assigned to ' . $c['name'] . ' yet (Clients).';
     foreach (pcLiProblems($S, $p, $c) as $w) $why[] = $w;
     if (pcOpenRequest($p)) $why[] = 'A change request is still open.';
+    /* 31 Dec 2026: a sponsor post's placeholders ([brackets]) must be filled in before it can be approved */
+    if ((string) ($p['sponsor'] ?? '') !== '' && preg_match('/\[[^\]\n]{1,200}\]/u', (string) $p['fb'] . "\n" . (string) $p['ig'])) $why[] = 'Fill in the [brackets] in the captions first.';
     return $why;
 }
 

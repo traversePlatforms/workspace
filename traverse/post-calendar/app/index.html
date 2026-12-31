@@ -211,11 +211,13 @@ main{padding-bottom:96px}
     document.body.insertBefore(b, document.body.firstChild); document.title = 'Viewing ' + VA + ' · Marketing Calendar';
   })();
   var D = { me: null, clients: [], client: null, posts: [], slots: [], counts: null, pages: null, statuses: {} };
+  var SF = 'all';   /* 31 Dec 2026: which posts the calendar shows: all, sponsor posts (sp) or the client's own (own) */
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function toast(m, stay) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); if (!stay) toast.t = setTimeout(function () { t.hidden = true; }, m.length > 90 ? 7000 : 2600); }   /* stay: until the next one (a video upload) */
   /* who is signed in (2026-11-16): admin = Matthew, every client; client = a client's own approver, only the clients on its account; editor = drafts only */
+  function spOk() { return !!D.me && D.me.role === 'admin' && D.me.name === 'Matthew Sharpe' && !D.me.handoff && !D.me.viewing; }   /* 31 Dec 2026: sponsor posts */
   function approver() { return !!D.me && (D.me.role === 'admin' || D.me.role === 'client'); }
   function scoped() { return !!D.me && !!D.me.clients; }
   function viewer() { return !!D.me && D.me.role === 'viewer'; }   /* 2026-12-05: looks only (the Peak home screen's view-only sign-in) */
@@ -390,7 +392,8 @@ main{padding-bottom:96px}
     var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span>' + (p.type === 'photoset' ? '<span class="pill">Photo set</span>' : '') + p.targets.map(function (t) { return '<span class="pill">' + ({ fb: 'FB', ig: 'IG', li: 'LinkedIn' }[t] || t) + '</span>'; }).join('')
       + (/needs matthew/i.test(p.note || '') && st === 'draft' ? '<span class="pill s-publishing">Needs review</span>' : '')
       + (p.notice && p.notice.text ? '<span class="pill s-publishing">' + (p.notice.kind === 'waiting' ? 'Waiting on Matthew' : p.notice.kind === 'remind' ? 'Reminder' : 'Note') + '</span>' : '')   /* 30 Nov: the notice line */
-      + (p.pinned ? '<span class="pill s-keep" title="Skip this day never moves it">Keeps its date</span>' : '');   /* 12 Dec: Keep on its date */
+      + (p.pinned ? '<span class="pill s-keep" title="Skip this day never moves it">Keeps its date</span>' : '')   /* 12 Dec: Keep on its date */
+      + (p.sponsor ? '<span class="pill s-keep">Sponsor: ' + esc(p.sponsor) + '</span>' : '');   /* 31 Dec 2026: sponsor posts */
     var by = p.approval && p.approval.by && ['approved', 'publishing', 'published', 'failed'].indexOf(st) >= 0 ? '<div class="line">Approved by ' + esc(p.approval.by) + '</div>' : '';   /* who approved (2026-11-16: two approvers now) */
     var nt = p.notice && p.notice.text ? '<div class="line ntc">' + esc(p.notice.text) + '</div>' : '';
     return '<button class="card" data-p="' + esc(p.id) + '">' + th + '<div><div class="when">' + esc(when(p.at)) + '</div><div class="tags">' + tags + '</div>' + nt + '<div class="line">' + esc(line) + '</div>' + by + '</div></button>';
@@ -403,7 +406,12 @@ main{padding-bottom:96px}
       + ((c.ads && window.PCAds) || (c.nl && c.nl.tab) ? '<div class="acts">' + (c.nl && c.nl.tab ? '<button class="btn small" id="nltab">Newsletter</button>' : '') + (c.ads && window.PCAds ? '<button class="btn small ghost" id="adsbtn">Ads</button>' + (writer() && !c.archived && !VA ? '<button class="btn small ghost" id="newad">+ New ad</button>' : '') : '') + '</div>' : '')   /* 16 Dec 2026: the Newsletter tab, Peak only */   /* 14 Dec 2026: ads, Peak only (ads.js) */
       + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button><button class="btn small ghost" id="newnl">+ New newsletter</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + (writer() ? '<button class="btn small ghost" id="skipday">Skip a day</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [], rdy = [];
+    /* 31 Dec 2026: sponsor posts sit in Peak's calendar with a Sponsor label; a filter shows all, sponsor posts only, or Peak's own */
+    var hasSp = D.posts.some(function (p) { return p.sponsor && p.status !== 'removed'; });
+    if (!hasSp) SF = 'all';
+    if (hasSp) h += '<div class="seg" role="group" aria-label="Show" style="margin:4px 0 10px">' + [['all', 'All posts'], ['sp', 'Sponsor posts'], ['own', 'Peak\'s own']].map(function (x) { return '<button data-sf="' + x[0] + '" aria-pressed="' + (SF === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
     D.posts.forEach(function (p) {
+      if (SF === 'sp' && !p.sponsor) return; if (SF === 'own' && p.sponsor) return;
       var st = statusOf(p), nl = p.nl || {};
       /* 16 Dec 2026 (Matthew couldn't find Cammie's newsletter): "send when approved" newsletters, and any written newsletter waiting for
          approval, sit at the top, once */
@@ -417,7 +425,7 @@ main{padding-bottom:96px}
     if (att.length) h += '<h2>Needs attention</h2>' + att.map(card).join('');
     h += '<h2>Coming up</h2>';
     var taken = {}; D.posts.forEach(function (p) { if (p.at) taken[p.at] = 1; });
-    var items = up.map(function (p) { return { at: p.at, p: p }; }).concat(D.slots.filter(function (s) { return !taken[s.at]; }).slice(0, 8).map(function (s) { return { at: s.at, s: s }; }));
+    var items = up.map(function (p) { return { at: p.at, p: p }; }).concat(SF !== 'all' ? [] : D.slots.filter(function (s) { return !taken[s.at]; }).slice(0, 8).map(function (s) { return { at: s.at, s: s }; }));
     items.sort(function (a, b) { return a.at - b.at; });
     var wk = '';
     items.forEach(function (it) {
@@ -465,6 +473,7 @@ main{padding-bottom:96px}
     }; });
     if ($('skipday')) $('skipday').onclick = function () { skipForm(''); };
     m.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { openPost(b.getAttribute('data-p')); }; });
+    m.querySelectorAll('[data-sf]').forEach(function (b) { b.onclick = function () { SF = b.getAttribute('data-sf'); renderClient(cur()); }; });
     m.querySelectorAll('[data-slot]').forEach(function (b) { b.onclick = function () { var at = +b.getAttribute('data-slot'); newPost(b.getAttribute('data-type'), { date: dstr(at), time: tstr(at) }); }; });
     if ($('toall')) $('toall').onclick = function () { showClient(''); };
     if ($('days')) $('days').onclick = function () { daysForm(c); };
@@ -510,6 +519,7 @@ main{padding-bottom:96px}
     var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; ' + (p.type === 'photoset' ? 'Photo set' : 'Post') + '</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
     if (c.rules) h += '<details class="rules" style="margin:0 0 12px"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>';
     if (/needs matthew/i.test(P.note || '') && P.status === 'draft') h += '<div class="req"><b>Needs your review.</b><p>' + esc(P.note) + '</p></div>';
+    if (P.sponsor) h += '<div class="req"><b>Sponsor post: ' + esc(P.sponsor) + '.</b><p>Part of this sponsor\'s package. Only Matthew approves sponsor posts.</p></div>';   /* 31 Dec 2026 */
     if (P.notice && P.notice.text) h += '<div class="req" id="notice"><p>' + esc(P.notice.text) + '</p><small>' + esc(when(P.notice.at)) + '</small></div>';   /* 30 Nov: e.g. "Waiting on Matthew: ..." */
     var orq = P.openRequest;
     if (orq) h += '<div class="req"><b>Change requested</b><p>' + esc(orq.text) + '</p>' + rqThumbs(orq) + '<small>' + esc(orq.by) + ', ' + esc(when(orq.at)) + '</small>' + (admin ? '<div class="acts"><button class="btn small ghost" id="withdraw">Close the request (no new version needed)</button></div>' : '') + '</div>';
@@ -522,6 +532,7 @@ main{padding-bottom:96px}
     if (done.length) h += '<div class="box links"><h3>' + (P.status === 'published' ? 'Published' : 'Already went') + '</h3>' + done.map(function (k) { var d = P.done[k]; return k === 'lic' ? '<p class="empty" style="margin:2px 0">LinkedIn first comment: added</p>' : '<a href="' + esc(d.link || '#') + '" target="_blank" rel="noopener">' + tLabel(k) + ': ' + esc(d.link || d.id) + '</a>'; }).join('') + liStats(P) + '</div>';
     if (P.status === 'draft' && !orq) {
       if (P.problems.length) h += '<div class="bad"><b>Before it can be approved:</b><ul>' + P.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      else if (admin && P.sponsor && !spOk()) h += '<div class="box empty">Waiting for Matthew: only he approves sponsor posts.</div>';
       else if (admin) h += '<div class="box"><button class="btn flag wide" id="approve">Approve for ' + esc(when(P.at)) + '</button><p class="empty" style="margin-top:8px">Goes to ' + P.targets.map(tLabel).join(' and ') + ' as shown in the preview below. Nothing else is approved by this tap.</p></div>';
       else h += '<div class="box empty">' + (viewer() ? 'Waiting for an approver. View only: this sign-in can look, not change.' : 'Ready for an approver to look at. This sign-in cannot approve.') + '</div>';
     }
