@@ -676,6 +676,7 @@ try {
         ok(!no2.length && files() === fz2, 'Tyler: every other change still 403 (view only)' + (no2.length ? ' NOT: ' + no2.join(', ') : '')); }
       const cmpr = (await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 })).j;
       ok(cmpr.ok && /<img src="[^"]*a\.php\?w=peak&amp;f=peak-slogan-black\.png" alt="Learn\. Play\. CONNECT\. Belong\." width="260"/.test(cmpr.new.html) && !/font:600 13px[^>]*>Learn\. Play/.test(cmpr.new.html), 'the email: the tagline image under it, centred, the words as its alt; no tagline text line');
+      ok(/<img src="https?:\/\/[^"]*a\.php\?w=peak&amp;f=peak-slogan-black\.png"/.test(cmpr.new.html), 'the side by side: the tagline image has its full address, so the preview frame shows it (31 Dec: it showed broken)');
       /* the band in an email's own HTML: tagline-image takes it out as a new version (an Approved automation back to waiting) */
       const af = path.join(DATA, 'ws', 'peak', 'automations.json'), AJ = JSON.parse(fs.readFileSync(af, 'utf8')), ba = AJ.automations.find(a => a.id === 'birthday'), st0 = ba.steps[0], cur = st0.versions[st0.versions.length - 1];
       const band = '<tr><td style="background:#231F20;padding:22px 20px;border-radius:0 0 12px 12px;font:800 16px/1.4 Inter;color:#FFFFFF">Learn. Play. CONNECT. <span style="color:#23C5E2">Belong.</span></td></tr>\n';

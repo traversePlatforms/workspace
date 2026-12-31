@@ -1057,6 +1057,9 @@ function oaAskApproval(string $ws, array $ids, string $by, string $note): array 
    every layout (light, full, the plain newsletter); the plain-text copy keeps the words. */
 function oaTaglineFoot(array $W, string $assetBase, string $font): string {
     $B = $W['brand']; $t = trim((string) ($B['tagline'] ?? '')); $f = trim((string) ($B['taglineImg'] ?? ''));
+    /* 31 Dec 2026 (Matthew: the tagline image showed broken in the approval side by side): the previews pass a relative 'a.php?...' base, which a
+       srcdoc preview frame does not resolve; the image always gets the full address, as the sent emails already do */
+    if ($f !== '' && !preg_match('#^https?://#i', $assetBase) && function_exists('oaBase')) $assetBase = oaBase() . '/' . ltrim($assetBase, './');
     if ($f !== '') return '<p style="margin:18px 0 0;text-align:center"><img src="' . oaH($assetBase . rawurlencode($f)) . '" alt="' . oaH($t !== '' ? $t : oaPublicName($W)) . '" width="260" style="display:inline-block;width:260px;max-width:70%;height:auto;border:0"></p>';
     return $t !== '' ? '<p style="margin:16px 0 0;font:600 13px ' . $font . ';color:' . oaH((string) $B['colors']['heading']) . '">' . oaH($t) . '</p>' : '';
 }
