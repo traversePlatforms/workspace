@@ -15,7 +15,8 @@ img.shot { display:block; max-width:100%; border:1px solid #c9d7ea; border-radiu
 ol.plain { margin:4px 0 6px; padding-left:20px; }
 ol.plain li { margin:3px 0; }
 ul.check { list-style:none; padding-left:0; }
-ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#13294b; }
+ul.check li { display:flex; align-items:flex-start; gap:8px; }
+.cb { flex:none; width:11pt; height:11pt; border:1.3px solid #13294b; border-radius:2px; margin-top:1px; font-size:1pt; color:#fff; line-height:1; overflow:hidden; }
 .toc td:first-child { width:7%; font:700 10pt 'Familjen Grotesk'; color:#13294b; }
 .cols { display:flex; gap:16px; }
 .cols > div { flex:1; }
@@ -34,7 +35,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
 
 <h2>What's in this plan</h2>
 <table class="toc">
-  <tr><td>1</td><td><b>Google listing:</b> owner access, website, hours, photos, posts</td></tr>
+  <tr><td>1</td><td><b>Google listing:</b> website, hours, photos, posts</td></tr>
   <tr><td>2</td><td><b>Google reviews:</b> personal replies instead of the same reply every time; answer the 1-star</td></tr>
   <tr><td>3</td><td><b>More reviews:</b> keep new ones coming every week</td></tr>
   <tr><td>4</td><td><b>Facebook page:</b> address, website link, business email, page web address, posting</td></tr>
@@ -45,59 +46,49 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <tr><td>9</td><td><b>Search (SEO) fixes:</b> so Google shows your website</td></tr>
   <tr><td>10</td><td><b>Other listings:</b> Yelp, Apple Maps, Bing</td></tr>
   <tr><td>11</td><td><b>Online ordering</b> for pickup</td></tr>
-  <tr><td>12</td><td><b>Health and money claims</b> on the site and in posts</td></tr>
-  <tr><td>13</td><td><b>Checklist</b></td></tr>
+  <tr><td>12</td><td><b>Checklist</b></td></tr>
 </table>
 
 <h2>Where things stand today</h2>
 <table>
   <tr><th style="width:18%">Where</th><th>What we found (31 Dec 2026)</th></tr>
   <tr><td><b>Google</b></td><td>4.7 stars from 126 reviews. No website on the listing. Recent reviews all get the same reply. The latest 1-star has no reply.</td></tr>
-  <tr><td><b>Facebook</b></td><td>About 1,700 followers; 100% recommend from 20 reviews. Website link goes to herbalife.com. Address reads "Suit 18" and repeats the city. Contact email is a personal AOL address. Page web address is facebook.com/Active107. Last post 18 Dec.</td></tr>
+  <tr><td><b>Facebook</b></td><td>About 1,700 followers; 100% recommend from 20 reviews. Website link goes to herbalife.com. Address reads "Suit 18" and repeats the city. Contact email is a personal AOL address. Page web address is <a href="https://www.facebook.com/Active107">facebook.com/Active107</a>. Last post 18 Dec.</td></tr>
   <tr><td><b>Instagram</b></td><td>@active.nutritionn (double n), about 1,200 followers. Sits inside your daughter's personal account.</td></tr>
   <tr><td><b>Yelp</b></td><td>4.7 stars from 18 reviews.</td></tr>
-  <tr><td><b>Website</b></td><td>activenutritioncos.com: no street address or hours; "Review coming soon" boxes; a "Hello world!" post and a sample page still live; no visitor tracking; no page descriptions; orders by phone only.</td></tr>
+  <tr><td><b>Website</b></td><td><a href="https://activenutritioncos.com">activenutritioncos.com</a>: no street address or hours; "Review coming soon" boxes; a "Hello world!" post and a sample page still live; no visitor tracking; no page descriptions; orders by phone only.</td></tr>
   <tr><td><b>Name</b></td><td>Three versions in use: "Active Nutrition" (website), "Active Nutrition Protein Smoothie Bar" (Google), "Active Nutrition Protein Bar" (Facebook).</td></tr>
 </table>
 
-<div class="tv-foot"><span>Questions or stuck on a step? Text a photo of your screen. Traverse will never ask for your passwords.</span><span>Matthew Sharpe · Traverse · (303) 596-9515</span></div>
+<div class="tv-foot"><span>Questions or stuck on a step? Text a photo of your screen. Traverse will never ask for your passwords.</span><span>Matthew Sharpe · Traverse · <a href="tel:+13035969515">(303) 596-9515</a></span></div>
 
 <!-- 1 -->
 <div class="sec">
 <h1>1. Google listing</h1>
 <div class="issues"><div class="tv-label">The issues</div><ul>
   <li>Your website isn't on the listing, so Google sends people to Facebook and Yelp instead of your site.</li>
-  <li>"Own this business?" shows on the listing, which means the person looking isn't a manager. Someone is replying to reviews, so somebody has access. You need to be the <b>Owner</b>.</li>
-  <li>Add your own photos and keep the listing active with posts.</li>
+  <li>No photos of your own and no posts on the listing.</li>
 </ul></div>
 
 <img class="shot" src="../guide-img/google-own-add-website-crop.png" style="width:38%">
-<p class="cap">The listing today: (1) "Own this business?" (2) "Add website".</p>
+<p class="cap">What customers see today: (2) "Add website" means there's no website on the listing. (1) "Own this business?" shows to anyone who isn't signed in as the listing's owner, so you won't see it when you're signed in.</p>
 
-<h3>A. See who manages the listing</h3>
+<h3>A. Sign in to your listing</h3>
 <ol class="plain">
-  <li>On a computer, sign in to the Google (Gmail) account you use for the shop.</li>
-  <li>Search Google for <b>Active Nutrition Protein Smoothie Bar</b>.</li>
-  <li>If you manage it, editing buttons show above the listing. Click <span class="btn">⋮ More</span>, then <span class="btn">Business Profile settings</span>, then <span class="btn">People and access</span>.</li>
-  <li>Write down every name and email on the list. An app or company you don't recognise is likely what writes the same reply to every review.</li>
+  <li>On a computer, sign in to the Google (Gmail) account you use to reply to your reviews.</li>
+  <li>Search Google for <b>Active Nutrition Protein Smoothie Bar</b>. Your listing shows with editing buttons above it (<span class="btn">Edit profile</span>, <span class="btn">Read reviews</span>, <span class="btn">Add update</span>). That means you're in; go to B.</li>
+  <li><b>Only if you can't get in</b> (forgot which account, or someone else set it up): go to <a href="https://business.google.com/add">business.google.com/add</a>, choose your shop, click <span class="btn">Request access</span> and <span class="btn">Submit</span>. Google walks you through the rest.</li>
 </ol>
 
-<h3>B. If you don't see editing buttons</h3>
+<h3>B. Fix the listing</h3>
 <ol class="plain">
-  <li>Ask anyone who helped set up the shop's accounts (your daughter, your web designer) to add you: <span class="btn">People and access</span>, the add button, your email, role <b>Owner</b>, <span class="btn">Invite</span>.</li>
-  <li>If nobody knows, go to <b>business.google.com/add</b>, type the shop's name and address and choose your shop.</li>
-  <li>Click <span class="btn">Request access</span>, fill in the form and <span class="btn">Submit</span>. The current manager has <b>3 days</b> to answer. If they don't, Google's email lets you verify it yourself (<span class="btn">View request</span>, then <span class="btn">Verify</span>). Google picks the method: phone, text, email, video or postcard.</li>
-</ol>
-
-<h3>C. Once you're the Owner</h3>
-<ol class="plain">
-  <li>Search for your shop while signed in and click <span class="btn">Edit profile</span>. Remove anyone from <span class="btn">People and access</span> who no longer helps you.</li>
-  <li><b>Website:</b> type <b>https://activenutritioncos.com</b> and <span class="btn">Save</span>.</li>
+  <li>Click <span class="btn">Edit profile</span>.</li>
+  <li><b>Website:</b> type <b><a href="https://activenutritioncos.com">https://activenutritioncos.com</a></b> and <span class="btn">Save</span>.</li>
   <li><b>Hours:</b> check every day. Add <b>special hours</b> for holidays.</li>
   <li><b>Address and phone:</b> 3609 Austin Bluffs Pkwy #18, Colorado Springs, CO 80918 · (719) 645-8079. Type them the same way everywhere else.</li>
-  <li><b>Category and menu:</b> check the main category fits (for example a smoothie or juice bar) and add the menu link: activenutritioncos.com's menu page.</li>
+  <li><b>Category and menu:</b> check the main category fits (for example a smoothie or juice bar) and add your menu page as the menu link.</li>
   <li><b>Photos:</b> <span class="btn">Add photo</span>. Upload your own: the storefront from the street, the counter, 6 to 10 drinks, a logo and a cover photo. Clear, well-lit, no filters.</li>
-  <li><b>Posts:</b> on your listing, <span class="btn">Add update</span> (or <span class="btn">Posts</span>, <span class="btn">Add post</span>). Post once a week: a new flavor, a special, holiday hours. Posts can be scheduled ahead.</li>
+  <li><b>Posts:</b> <span class="btn">Add update</span>. Post once a week: a new flavor, a special, holiday hours. Posts can be scheduled ahead.</li>
 </ol>
 </div>
 
@@ -133,8 +124,6 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <tr><td>"Thank you for your support."</td><td>"Welcome to the shop, Kim! Glad the loaded tea hit the spot. Come try a protein shake next time."</td></tr>
 </table>
 
-<h3>Turn off the automatic replies</h3>
-<p>If <span class="btn">People and access</span> (Section 1) shows an app or company writing the replies, remove it or ask whoever set it up to switch the automatic replies off. Then reply yourself, or have someone who knows the shop do it.</p>
 </div>
 
 <!-- 3 -->
@@ -151,7 +140,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
 </ol>
 
 <h3>Ways to ask</h3>
-<ul class="check">
+<ul>
   <li>A small sign at the register with the QR code: <i>"Loved your shake? A quick Google review helps our small shop a lot."</i></li>
   <li>The QR code on a sticker for cups or bags, or on printed receipts.</li>
   <li>Staff ask in person, once, friendly: <i>"If you have a second, a Google review really helps us."</i></li>
@@ -178,7 +167,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <li><b>Website link</b> goes to herbalife.com, a different site, not yours.</li>
   <li><b>Address</b> is badly written: "Suit 18" instead of Suite 18, and the city is repeated.</li>
   <li><b>Email</b> is a personal AOL address instead of a professional business email.</li>
-  <li><b>Page web address</b> is facebook.com/<b>Active107</b>, which doesn't say who you are.</li>
+  <li><b>Page web address</b> is <a href="https://www.facebook.com/Active107">facebook.com/<b>Active107</b></a>, which doesn't say who you are.</li>
   <li><b>Name</b> says "Active Nutrition Protein Bar", which doesn't match Google or the website (see Section 6).</li>
   <li><b>Posting:</b> the last post was 18 Dec, and only 2 people were "talking about" the page out of about 1,700 followers.</li>
 </ul></div>
@@ -191,7 +180,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <li>Switch to the page: tap your profile picture and choose the shop's page.</li>
   <li>Tap <span class="btn">Edit</span> on the page (on a computer: <span class="btn">About</span>, then the section). Tap the pencil next to each item:
     <ul>
-      <li><b>Website:</b> replace herbalife.com with <b>https://activenutritioncos.com</b>.</li>
+      <li><b>Website:</b> replace herbalife.com with <b><a href="https://activenutritioncos.com">https://activenutritioncos.com</a></b>.</li>
       <li><b>Address:</b> <b>3609 Austin Bluffs Pkwy #18, Colorado Springs, CO 80918</b>, exactly as on Google. On a computer, drag the map pin to your door. <span class="btn">Save</span>.</li>
       <li><b>Email:</b> use a business email. Best is one on your website's address, such as info@activenutritioncos.com (whoever runs your website or its hosting can set it up). Use the same email on Google and Instagram.</li>
     </ul>
@@ -207,7 +196,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
 <p class="small">Only page admins can change it. Changing the page's display name doesn't change the web address; they are separate.</p>
 
 <h3>C. Use the full page link, not a share link</h3>
-<p>Your website links to a phone share link (facebook.com/share/1EWNGcgfph/). Swap it for the page's real address (after step B, the new one).</p>
+<p>Your website links to a phone share link (<a href="https://www.facebook.com/share/1EWNGcgfph/">facebook.com/share/1EWNGcgfph/</a>). Swap it for the page's real address (after step B, the new one).</p>
 </div>
 
 <!-- 5 -->
@@ -289,20 +278,20 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <li>Behind the counter: opening up, fresh stock</li>
   <li>Local: your Peak Pickleball sponsorship, nearby events</li>
 </ul>
-<p class="small">Post about the drinks, the shop and the people. See Section 12 before posting about weight loss or health results.</p>
+
 </div></div>
 </div>
 
 <!-- 8 -->
 <div class="sec">
 <h1>8. Website fixes</h1>
-<p class="small">activenutritioncos.com runs on WordPress with Elementor. These are changes inside the website's editor.</p>
+<p class="small"><a href="https://activenutritioncos.com">activenutritioncos.com</a> runs on WordPress with Elementor. These are changes inside the website's editor.</p>
 <div class="issues"><div class="tv-label">The issues</div><ul>
   <li>No street address or hours anywhere on the site. The Contact page says only "Colorado Springs, CO".</li>
   <li>The Contact page shows three <b>"Review coming soon"</b> boxes while you have 126 real reviews.</li>
   <li>Leftover setup pages are live and public:<br>
-    activenutritioncos.com/2026/09/22/hello-world/ (a "Hello world!" post with an open comment box)<br>
-    activenutritioncos.com/sample-page/</li>
+    <a href="https://activenutritioncos.com/2026/09/22/hello-world/">activenutritioncos.com/2026/09/22/hello-world/</a> (a "Hello world!" post with an open comment box)<br>
+    <a href="https://activenutritioncos.com/sample-page/">activenutritioncos.com/sample-page/</a></li>
   <li>The site's Facebook link is a phone share link, not the page address.</li>
   <li>Menu: the Large combo line is garbled; bowls and waffles have no prices.</li>
   <li>The menu page is about 6.4 MB, mostly oversized photos, so it loads slowly on phones.</li>
@@ -356,7 +345,7 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <li><b>One H1 per page:</b> keep one main heading; change the second to H2.</li>
   <li><b>Business details (schema):</b> in Yoast, set the business as an organisation with the logo; add the street address, phone and hours (Yoast's Local SEO add-on, or by your web person).</li>
   <li><b>Share previews:</b> in Yoast's <b>Social</b> tab on each page, set an image and title so links show a picture.</li>
-  <li><b>Search Console:</b> through Site Kit, verify the site and submit the sitemap (activenutritioncos.com/wp-sitemap.xml, or Yoast's sitemap_index.xml once Yoast is on).</li>
+  <li><b>Search Console:</b> through Site Kit, verify the site and submit the sitemap (<a href="https://activenutritioncos.com/wp-sitemap.xml">activenutritioncos.com/wp-sitemap.xml</a>, or Yoast's sitemap_index.xml once Yoast is on).</li>
   <li><b>Image names and alt text:</b> name photos by what they show ("strawberry-protein-shake.webp") and fill in the alt text.</li>
   <li><b>Same name, address and phone</b> on every listing (Sections 6 and 10). Google uses these to trust that the site and the listings are the same shop.</li>
 </ol>
@@ -370,9 +359,9 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
 </ul></div>
 <table>
   <tr><th style="width:22%">Listing</th><th style="width:30%">Where to claim it</th><th>Check</th></tr>
-  <tr><td>Yelp</td><td>biz.yelp.com</td><td>Name, address, phone, hours, website, photos. Reply to Yelp reviews too.</td></tr>
-  <tr><td>Apple Maps</td><td>businessconnect.apple.com</td><td>Name, address, phone, hours, website.</td></tr>
-  <tr><td>Bing</td><td>bingplaces.com</td><td>Bing can import straight from your Google listing once you own it.</td></tr>
+  <tr><td>Yelp</td><td><a href="https://biz.yelp.com">biz.yelp.com</a></td><td>Name, address, phone, hours, website, photos. Reply to Yelp reviews too.</td></tr>
+  <tr><td>Apple Maps</td><td><a href="https://businessconnect.apple.com">businessconnect.apple.com</a></td><td>Name, address, phone, hours, website.</td></tr>
+  <tr><td>Bing</td><td><a href="https://www.bingplaces.com">bingplaces.com</a></td><td>Bing can import straight from your Google listing once you own it.</td></tr>
 </table>
 
 <h1 style="margin-top:20px">11. Online ordering for pickup</h1>
@@ -386,66 +375,54 @@ ul.check li::before { content:"\2610"; margin-right:7px; font-size:12pt; color:#
   <li>Delivery apps (DoorDash, Uber Eats) are optional; check their fees first.</li>
 </ol>
 
-<h1 style="margin-top:20px">12. Health and money claims</h1>
-<div class="issues"><div class="tv-label">The issue</div><ul>
-  <li>The site sells "Fat Burner", "Metabolism Booster" and "Allergy Aid" add-ons and runs a weight-loss challenge with cash prizes. Health claims and results are regulated (the FTC, and Herbalife's own distributor rules), and Facebook and Instagram limit weight-loss ads.</li>
-</ul></div>
-<ol class="plain">
-  <li>Check the wording on the site and in posts against your Herbalife distributor rules.</li>
-  <li>Avoid promising results ("lose 10 lbs", "burns fat"). Describe the drink and its ingredients instead.</li>
-  <li>Challenge posts and testimonials: say what's typical, and say if someone won a prize.</li>
-  <li>Check Meta's ad rules before boosting any weight-loss post.</li>
-</ol>
 </div>
 
-<!-- 13 -->
+<!-- 12 -->
 <div class="sec">
-<h1>13. Checklist</h1>
+<h1>12. Checklist</h1>
 <h3>Google</h3>
 <ul class="check">
-  <li>I'm an Owner on my Google listing</li>
-  <li>Website, hours, holiday hours, category and menu link are on the listing</li>
-  <li>My own photos are uploaded</li>
-  <li>I post on the listing once a week</li>
-  <li>The 1-star review has a reply</li>
-  <li>Automatic "Thank you for your support" replies are off; new replies are personal</li>
-  <li>Review sign and QR code are at the counter</li>
+  <li><span class="cb">cbx</span><span>Website, hours, holiday hours, category and menu link are on the listing</span></li>
+  <li><span class="cb">cbx</span><span>My own photos are uploaded</span></li>
+  <li><span class="cb">cbx</span><span>I post on the listing once a week</span></li>
+  <li><span class="cb">cbx</span><span>The 1-star review has a reply</span></li>
+  <li><span class="cb">cbx</span><span>New review replies are personal, not "Thank you for your support"</span></li>
+  <li><span class="cb">cbx</span><span>Review sign and QR code are at the counter</span></li>
 </ul>
 <h3>Facebook and Instagram</h3>
 <ul class="check">
-  <li>Facebook website link goes to activenutritioncos.com</li>
-  <li>Facebook address reads 3609 Austin Bluffs Pkwy #18, Colorado Springs, CO 80918</li>
-  <li>Facebook email is the business email, not AOL</li>
-  <li>Facebook web address changed from /Active107</li>
-  <li>Instagram email, phone and password changed, and it logs in on my phone</li>
-  <li>Instagram removed from my daughter's Accounts Center and added to mine</li>
-  <li>Instagram connected to the Facebook page, as a Business account</li>
-  <li>Posting about 3 times a week; comments and messages answered</li>
+  <li><span class="cb">cbx</span><span>Facebook website link goes to activenutritioncos.com</span></li>
+  <li><span class="cb">cbx</span><span>Facebook address reads 3609 Austin Bluffs Pkwy #18, Colorado Springs, CO 80918</span></li>
+  <li><span class="cb">cbx</span><span>Facebook email is the business email, not AOL</span></li>
+  <li><span class="cb">cbx</span><span>Facebook web address changed from /Active107</span></li>
+  <li><span class="cb">cbx</span><span>Instagram email, phone and password changed, and it logs in on my phone</span></li>
+  <li><span class="cb">cbx</span><span>Instagram removed from my daughter's Accounts Center and added to mine</span></li>
+  <li><span class="cb">cbx</span><span>Instagram connected to the Facebook page, as a Business account</span></li>
+  <li><span class="cb">cbx</span><span>Posting about 3 times a week; comments and messages answered</span></li>
 </ul>
 <h3>Name and listings</h3>
 <ul class="check">
-  <li>One business name chosen and used everywhere</li>
-  <li>Yelp, Apple Maps and Bing claimed and matching</li>
+  <li><span class="cb">cbx</span><span>One business name chosen and used everywhere</span></li>
+  <li><span class="cb">cbx</span><span>Yelp, Apple Maps and Bing claimed and matching</span></li>
 </ul>
 <h3>Website and search</h3>
 <ul class="check">
-  <li>Address and hours on every page and the Contact page</li>
-  <li>"Review coming soon" boxes replaced with real reviews</li>
-  <li>Hello world post and sample page deleted</li>
-  <li>Facebook link on the site fixed; menu fixed; photos shrunk</li>
-  <li>User list hidden and readme.html removed</li>
-  <li>Site Kit and Search Console connected; sitemap submitted</li>
-  <li>Yoast titles, descriptions and share images set on every page</li>
-  <li>One H1 per page; "loaded tea" and "Colorado Springs" in the text</li>
-  <li>Business details include street address and hours</li>
+  <li><span class="cb">cbx</span><span>Address and hours on every page and the Contact page</span></li>
+  <li><span class="cb">cbx</span><span>"Review coming soon" boxes replaced with real reviews</span></li>
+  <li><span class="cb">cbx</span><span>Hello world post and sample page deleted</span></li>
+  <li><span class="cb">cbx</span><span>Facebook link on the site fixed; menu fixed; photos shrunk</span></li>
+  <li><span class="cb">cbx</span><span>User list hidden and readme.html removed</span></li>
+  <li><span class="cb">cbx</span><span>Site Kit and Search Console connected; sitemap submitted</span></li>
+  <li><span class="cb">cbx</span><span>Yoast titles, descriptions and share images set on every page</span></li>
+  <li><span class="cb">cbx</span><span>One H1 per page; "loaded tea" and "Colorado Springs" in the text</span></li>
+  <li><span class="cb">cbx</span><span>Business details include street address and hours</span></li>
 </ul>
-<h3>Ordering and claims</h3>
+<h3>Ordering</h3>
 <ul class="check">
-  <li>Order-ahead for pickup set up and linked from the site and Google</li>
-  <li>Health and weight-loss wording checked against Herbalife's rules</li>
+  <li><span class="cb">cbx</span><span>Order-ahead for pickup set up and linked from the site and Google</span></li>
 </ul>
 
-<div class="tv-foot"><span>Matthew Sharpe · Traverse · M.Sharpe@TraversePlatforms.com · (303) 596-9515</span><span>Prepared 31 Dec 2026</span></div>
+<div class="tv-foot"><span>Matthew Sharpe · Traverse · <a href="mailto:M.Sharpe@TraversePlatforms.com">M.Sharpe@TraversePlatforms.com</a> · <a href="tel:+13035969515">(303) 596-9515</a></span><span>Prepared 31 Dec 2026</span></div>
 </div>
 
 </body>
