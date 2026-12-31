@@ -19,8 +19,8 @@ I'd like to show you what I found, what I'd fix first, and how I can help. Then 
 
 Start with the good news.
 
-- "Your website looks good and works on phones. The menu is all there with prices."
-- "You've got real reviews on Google already, and they're strong. That's the hardest part, and you've done it."
+- "Your website looks good and works on phones. The full menu is on there, with prices for nearly everything."
+- [CHECK: open her Google listing before the meeting and use the real numbers.] "You've already got over 100 reviews on Google, and they're good. That's the hardest part, and you've done it."
 - "About 1,675 people follow you on Facebook, and 463 have checked in there. People like the place."
 
 ## 3. What's holding you back (5 min)
@@ -29,16 +29,16 @@ Keep it to the three that matter most. Don't read her the whole list.
 
 1. **"Google can't connect your website to your shop."**
    - "Your site has your phone number but no street address and no hours anywhere."
-   - "When I searched Google, your site didn't come up, not even for your own name."
+   - "When I searched on the 30th, your website didn't come up in any of my searches, not even for your own name."
 2. **"You go by three names."**
-   - "Active Nutrition", "Active Nutrition Protein Smoothie Bar" and "Active Nutrition Protein Bar" are all in use.
-   - "Google treats those as different things, so your reviews and your site don't help each other."
+   - "Your website says Active Nutrition, your Google listing says Active Nutrition Protein Smoothie Bar, and your Facebook says Active Nutrition Protein Bar."
+   - "When the name changes from place to place, it's harder for Google and for customers to tell it's all the same shop."
 3. **"Nobody can tell what's working."**
    - "There's no tracking on the site, so right now there's no way to know how many people visit or where they come from."
 
 **Lighter extras, if she asks:**
-- The menu page is slow on phones: the photos are big files.
-- A few leftover pages from the website setup are still live, and the "Review coming soon" boxes are still empty.
+- The menu page has two very large photos (about 2.6 MB and 1.9 MB) that slow it down on phones.
+- A few leftover pages from the website setup are still live (a sample page and a "Hello world" post), and the Contact page still has "Review coming soon" boxes.
 - The Facebook link on the site goes to a share link, not your page.
 
 ## 4. What I'd do first (5 min)
@@ -51,7 +51,7 @@ Keep it to the three that matter most. Don't read her the whole list.
 4. "Swap the 'Review coming soon' boxes for a few of your real Google reviews."
 5. "Turn on Google Analytics so we can see what's working from here on."
 
-"Most of these are an hour or two each. After that comes getting more reviews coming in, ordering ahead online, and a simple posting rhythm on social."
+"None of these is a big job. After that comes getting more reviews coming in, ordering ahead online, and a simple posting rhythm on social."
 
 ## 5. How I'd work with you (3 min)
 
@@ -78,7 +78,7 @@ Information only, no logins. Tick them off on the page as you get them.
 
 ## 7. Be careful with (say it gently, if it comes up)
 
-"Before we push anything with ads, let's check the health wording: Fat Burner, Metabolism Booster, the weight-loss challenge with cash prizes. Herbalife has rules on that, so does the FTC, and Facebook limits weight-loss ads. Until we've checked, I'd keep posts about the drinks, the shop and the people, not results."
+"Before we push anything with ads, let's check the health wording: Fat Burner, Metabolism Booster, the weight-loss challenge where people can win money. Herbalife may have rules on that for its distributors, the FTC has rules on health claims, and Facebook has extra rules for weight-loss ads. Until we've checked, I'd keep posts about the drinks, the shop and the people, not results."
 
 ## 8. Close (2 min)
 
@@ -101,15 +101,18 @@ Anything you'd want me to look at that I haven't mentioned?"
 
 ## Fact-check log
 
-**Verified:**
-- No street address and no hours on the site, no analytics, phone only, three names, "Review coming soon" boxes, leftover pages, big menu photos, the Facebook share link, the claims wording: the 30 Dec audit, from public pages.
-- Facebook 1,675 followers and 463 "were here": the numbers page's public reading, 31 Dec 2026.
-- The site did not come up in any search tried, including its own name: the 30 Dec audit.
+**Re-checked live on 31 Dec 2026, about 12:30 pm (Matthew: "make sure all the stuff is accurate and factual"):**
+- Website, all 6 pages fetched: phone (719) 645-8079 on every page; no street address and no hours on any page; no meta descriptions; no analytics or ad tags; the Facebook link is a share link (facebook.com/share/...); /sample-page/ and /hello-world/ still live; "Review coming soon" on the Contact page; the site calls itself "Active Nutrition"; the menu page has Fat Burner, Metabolism Booster, Allergy Aid, the Weight Loss Challenge and "win money"; the Large combo line still garbled; bowls and waffles listed without prices; the two big photos are waffle-takeout.png (2.65 MB) and protein-bowl-berry.png (1.86 MB).
+- Facebook 1,675 followers and 463 "were here": the numbers page's public reading, 31 Dec 9:19 am. (Facebook refused a direct read at 12:30 pm.)
+
+**From the 30 Dec audit (not re-checkable today):**
+- The site did not come up in any search tried, including its own name (30 Dec).
+- The Google listing name "Active Nutrition Protein Smoothie Bar" and over 100 reviews at 4.7 or higher: from third-party pages on 30 Dec, because Google refuses automated reads. The two sources disagree on the exact figures (4.7/109 and 4.9/104), so the script says only "over 100" and "good", with a [CHECK] to confirm on her listing.
+- The Facebook page name "Active Nutrition Protein Bar": the 30 Dec audit and Matthew's own note of her pages.
 
 **Left out on purpose:**
-- **Her exact Google rating and review count.** The sources disagree (about 4.7–4.9, about 105–109), so the script only says the reviews are strong. Check her listing before the meeting if you want to quote a number.
 - **Website speed score.** It moves between runs, so it isn't a talking point.
 
 **Unresolved:**
 - The price (Matthew).
-- Whether "an hour or two each" holds for her site; it depends on who edits it.
+- Whether Herbalife's distributor rules cover her advertising: only she can pull them, so the script says "may".
