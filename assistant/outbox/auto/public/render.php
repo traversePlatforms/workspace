@@ -46,6 +46,19 @@ function oaUnsubRead(string $tok): ?array {
 /** the name customers see (a workspace can be called one thing inside Outbox and trade as another, e.g. Sixfold 365 trades as 365 Aeration & Seeding) */
 function oaPublicName(array $W): string { return trim((string) ($W['publicName'] ?? '')) !== '' ? trim((string) $W['publicName']) : (string) $W['name']; }
 function oaBase(): string { return OB_ORIGIN . OA_PATH; }
+/** 31 Dec 2026 (Matthew: the tagline image showed broken in the approval side by side): the previews pass a relative 'a.php?...' base, which a
+    srcdoc preview frame does not resolve. A relative base becomes a full address on the server that answered this request (so a test copy points
+    at itself), or the live address from the command line. */
+function oaAbsBase(string $b): string {
+    if (preg_match('#^https?://#i', $b)) return $b;
+    $h = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if ($h !== '' && preg_match('/^[A-Za-z0-9.:\[\]-]+$/', $h)) {
+        $https = (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || ($_SERVER['SERVER_PORT'] ?? '') === '443' || !preg_match('/^(localhost|127\.|\[::1\])/', $h);   /* a real site is always https (a proxy may hide it) */
+        $dir = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+        return ($https ? 'https://' : 'http://') . $h . $dir . '/' . ltrim($b, './');
+    }
+    return oaBase() . '/' . ltrim($b, './');
+}
 
 /**
  * One email for one person. $v = a version {subject, pre, blocks}; $person = {id, email, first_name, ...}; $ctx = trigger facts (class_time, plan_name).
@@ -60,6 +73,7 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
     $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
     $unsub = oaBase() . '/u.php?t=' . oaUnsubToken($W, $pid, $email);
     $assetBase ??= oaBase() . '/a.php?w=' . rawurlencode((string) $W['id']) . '&f=';
+    $assetBase = oaAbsBase($assetBase);
     $fontB = oaH($B['fontBody']) . ', Arial, Helvetica, sans-serif'; $fontH = oaH($B['fontHeading']) . ', Arial, Helvetica, sans-serif';
     $html = ''; $text = [];
     $full = ($v['design'] ?? '') === 'full';   /* 7 Dec 2026: a full-design email is built by oaFullDoc below; the light layout is unchanged */
