@@ -149,8 +149,8 @@ function fxPeakSponsors(): array {
     foreach ($deals as $D) {
         if (!is_array($D) || !empty($D['off']) || fxIsTest((string) ($D['company'] ?? ''))) continue;
         $pays = (array) ($D['pays'] ?? []);
-        if (empty($D['signed']) && !$pays) continue;
         $id = (string) ($D['id'] ?? ''); if (!preg_match('/^[a-z0-9]{4,40}$/', $id)) continue;
+        if (empty($D['signed']) && !$pays && !isset(FX_PENDING[$id])) continue;
         $x = $S[$id] ?? ['id' => $id, 'company' => '', 'deals' => [], 'signed' => 0, 'signer' => '', 'months' => 0, 'start' => '', 'perMonth' => 0, 'cust' => [], 'desk' => []];
         $x['company'] = (string) ($D['company'] ?? ''); $x['deals'][] = (string) ($D['did'] ?? '');
         if (!empty($D['signed'])) { $at = (int) ($D['signed']['at'] ?? 0); if ($at > $x['signed']) { $x['signed'] = $at; $x['signer'] = fxClean($D['signed']['name'] ?? '', 80); } }
@@ -175,6 +175,9 @@ function fxPeakSponsors(): array {
 /* 28 Dec 2026 (Matthew: "fix the traveling toms count to $1,250"): QuickBooks entries that are not money Peak has. Traveling Tom's QuickBooks
    Payment 10462 (1 Dec, $1,250, never applied to an invoice) is the payment that bounced; they paid again 7 Dec (sales receipt), which is the
    one that counts. Keyed type:id. */
+/* 31 Dec 2026 (Matthew: "Lets build out what we have, and build out placeholders"): sponsors shown here before the desk has a signature or a
+   payment. Card id => why. Read only, like every desk read; nothing is written to the desk. Remove a line once the desk has the signed deal. */
+const FX_PENDING = ['9947c719c7' => 'Oak & Loom: agreement printed for signing on 31 Dec; the desk has no signature yet and the $2,500 deposit isn’t recorded on the desk yet. The desk’s deal is still the 30 Dec placeholder (Tier 4, $2,000 x 24); the agreement is $130,000 to 31 May 2029.'];
 const FX_NOT_MONEY = ['Payment:10462' => 'Traveling Tom’s 1 Dec payment that bounced (paid again 7 Dec)'];
 /** the money each sponsor has paid: the QuickBooks copy (read only) matched by the desk's customer, else one unique name match; else the desk's records */
 function fxPeakMoney(array $S): array {
@@ -225,7 +228,7 @@ function fxEnsure(array &$C, array $S, bool $rebuild = false): array {
     $id = $S['id']; $x = is_array($C['sponsors'][$id] ?? null) ? $C['sponsors'][$id] : [];
     if (!isset($C['tiers'][(int) ($x['tier'] ?? 0)])) { [$t, $how] = fxGuessTier($C['tiers'], (int) $S['perMonth']); $x['tier'] = $t; $x['tierHow'] = $how; }
     $base = $S['signed'] ?: fxNow();
-    if (!is_array($x['items'] ?? null) || $rebuild) {
+    if (!is_array($x['items'] ?? null) || ($rebuild && empty($x['custom']))) {
         $keep = []; foreach ((array) ($x['items'] ?? []) as $it) if (in_array($it['status'] ?? '', ['done', 'sent'], true)) $keep[] = $it;
         $have = array_map(fn($i) => $i['key'] . '|' . $i['name'], $keep);
         $items = $keep;
@@ -257,6 +260,8 @@ function fxLate(array $it, int $now): bool { return fxGroup($it) === 'waiting' &
 /** the sponsor's money, signing and renewal, with the warnings */
 function fxStatus(array $S, array $x): array {
     $money = fxPeakMoney($S); $w = []; $now = fxNow();
+    if (isset(FX_PENDING[$S['id']])) $w[] = ['k' => 'pending', 't' => 'Pending: ' . FX_PENDING[$S['id']]];
+    if (!empty($x['custom'])) $w[] = ['k' => 'custom', 't' => 'Custom package (its own checklist, not a tier). Rebuild won’t replace it; edit items one by one.'];
     if (!$S['signed'] && $money['total'] > 0) $w[] = ['k' => 'unsigned', 't' => 'Paid but not signed: ' . fxUsd($money['total']) . ' in, no signed agreement on the desk.'];
     $term = (int) ($x['term'] ?? 0) ?: 24;
     $renew = $S['signed'] ? fxAddMonths($S['signed'], $term) : 0;

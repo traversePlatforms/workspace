@@ -87,6 +87,7 @@
       if (it.task && it.task.sent) meta.push((it.task.dry ? 'Dry run: logged, not emailed ' : 'Emailed ') + esc(when(it.task.sent)) + (it.task.reminded ? ' · reminded ' + esc(when(it.task.reminded)) : '') + (it.task.flagged ? ' · flagged to you' : ''));
       else if (it.group === 'waiting') meta.push('Not handed off yet');
     } else if (it.group !== 'done') meta.push(esc(it.autoNote));
+    if (it.note) meta.push('<span class="inote">' + esc(it.note) + '</span>');
     var proof = '';
     if (it.proof) proof = '<div class="proof">Done ' + esc(when(it.proof.at)) + (it.proof.by ? ' by ' + esc(it.proof.by) : '') + ' (' + esc(it.proof.how || '') + ')' + (it.proof.note ? ': ' + esc(it.proof.note) : '')
       + (it.proof.photo ? '<a href="api.php?a=photo&f=' + encodeURIComponent(it.proof.photo) + '" target="_blank"><img src="api.php?a=photo&f=' + encodeURIComponent(it.proof.photo) + '" alt="Proof photo"></a>' : '') + '</div>';
