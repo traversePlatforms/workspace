@@ -156,7 +156,7 @@
       ]
     },
     "plan": {
-      "_src": "traverse/clients/active-nutrition/game-plan-2026-12-31.md (consulting version, c0e5d701). Each item is a recommendation she carries out; dfy = Matthew could do it as a separate, separately priced job",
+      "_src": "traverse/clients/active-nutrition/game-plan-2026-12-31.md (consulting version, updated 31 Dec pm). Each item is a recommendation she carries out; dfy = Matthew could do it as a separate, separately priced job",
       "phases": [
         {
           "k": "p1",
@@ -174,9 +174,9 @@
             {
               "id": "p1_2",
               "ref": "P1-2",
-              "l": "Check the Google listing",
-              "why": "It's the first thing searchers see",
-              "how": "In Google Business Profile: confirm name, address, hours, phone, website link, categories and menu link; add 10+ real photos",
+              "l": "Claim the Google listing and add the website",
+              "why": "The listing shows \"Own this business?\" (normally unclaimed) and \"Add website\": Google sends searchers to Facebook, Yelp and Instagram, never to her site",
+              "how": "Claim it at business.google.com (Google verifies by phone, video or postcard); add activenutritioncos.com; check name, hours, categories, menu link; add 10+ real photos; reply to recent reviews",
               "dfy": true
             },
             {
@@ -223,8 +223,8 @@
               "id": "p1_8",
               "ref": "P1-8",
               "l": "Page titles and descriptions",
-              "why": "Google shows them in results",
-              "how": "Titles that say what and where, e.g. \"Protein shakes, loaded teas and smoothies in Colorado Springs\"",
+              "why": "No page has a description, and the inner pages are titled just \"About Us\", \"Contact\" and \"Services & Menu\"",
+              "how": "Titles that say what and where, e.g. \"Protein shakes, loaded teas and smoothies in Colorado Springs\"; a one-line description per page; share previews (Open Graph) so links show a picture",
               "dfy": true
             },
             {
@@ -233,6 +233,38 @@
               "l": "Fix the Facebook link on the site",
               "why": "It points to a share link, not her page",
               "how": "Change the link to her Facebook page",
+              "dfy": true
+            },
+            {
+              "id": "p1_10",
+              "ref": "P1-10",
+              "l": "Search wording and headings",
+              "why": "Nobody searches \"lit teas\"; each page has two main headings",
+              "how": "Use \"loaded tea\" and \"Colorado Springs\" in the menu page's title and text; one main heading per page",
+              "dfy": true
+            },
+            {
+              "id": "p1_11",
+              "ref": "P1-11",
+              "l": "Business details Google reads from the site",
+              "why": "The site's hidden business info has only name, phone and city",
+              "how": "Add street address, hours and a map link to it (her web person, or an SEO plugin)",
+              "dfy": true
+            },
+            {
+              "id": "p1_12",
+              "ref": "P1-12",
+              "l": "Fix the Facebook page details",
+              "why": "Its website link goes to herbalife.com; the address reads \"Suit 18\" and repeats the city; the contact email is a personal AOL address",
+              "how": "Point the link to her own site, fix the address, and use a business email if she wants one",
+              "dfy": true
+            },
+            {
+              "id": "p1_13",
+              "ref": "P1-13",
+              "l": "Close the website's back doors",
+              "why": "The setup file (readme.html) and the list of site logins are public",
+              "how": "Her web person hides the user list and removes readme.html",
               "dfy": true
             }
           ],

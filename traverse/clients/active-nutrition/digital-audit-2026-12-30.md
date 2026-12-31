@@ -91,6 +91,10 @@ The strongest thing they have is a Google listing with about 105–109 ratings, 
 - **"Own this business?" is shown**, which normally means the listing is unclaimed.
 - Results under it: Facebook 1.7K+ followers (5.0 from 23), Yelp 4.7 from 18, Instagram active.nutritionn 1.2K+ followers. The website wasn't on the screen.
 
+**Update 31 Dec (her Facebook page, Matthew's screenshot):** 100% recommend from 20 reviews (the page's own figure, which replaces Google's 5.0/23 snippet); website link herbalife.com, not her site; address "Suit 18" with the city repeated; contact email a personal AOL address; latest post 18 Dec.
+
+**Update 31 Dec (live re-check):** findings above all still true; also the inner pages are titled only "About Us", "Contact", "Services & Menu", and every page has two H1s.
+
 ## Social
 
 - **Instagram @active.nutritionn:** blocked, so nothing was seen. The doubled "n" is easy to miss.
