@@ -20,16 +20,18 @@ I'd like to show you what I found, what I'd fix first, and how I can help. Then 
 Start with the good news.
 
 - "Your website looks good and works on phones. The full menu is on there, with prices for nearly everything."
-- [CHECK: open her Google listing before the meeting and use the real numbers.] "You've already got over 100 reviews on Google, and they're good. That's the hardest part, and you've done it."
-- "About 1,675 people follow you on Facebook, and 463 have checked in there. People like the place."
+- "You've got 126 reviews on Google at 4.7 stars. That's the hardest part, and you've done it."
+- "Your Google listing already has your address, hours, phone and photos."
+- "About 1,700 people follow you on Facebook, where 23 people rate you 5 stars, and about 1,200 follow you on Instagram. People like the place."
 
 ## 3. What's holding you back (5 min)
 
 Keep it to the three that matter most. Don't read her the whole list.
 
-1. **"Google can't connect your website to your shop."**
-   - "Your Google listing has your address and hours, which is good. But your website only has your phone number: no street address and no hours on any page, so Google can't match the two."
-   - [CHECK: Google "Active Nutrition Protein Smoothie Bar" yourself before the meeting. Your Google listing shows up; see whether activenutritioncos.com shows up in the regular results under it.] "When people search your name, your Google listing comes up, and that's great. But your own website doesn't come up with it, so the site isn't doing any work for you yet."
+1. **"Your Google listing and your website aren't connected."**
+   - "Your Google listing has no website on it. Google is literally showing 'Add website'. So when someone searches you, they get your listing, then Facebook, Yelp and Instagram, but never your new website."
+   - "Your listing also shows 'Own this business?', which usually means nobody has claimed it. If you claim it, you control the hours, photos and replies to reviews, and nobody else can change them."
+   - "And your website has no street address or hours on any page, so Google can't match it to the shop either."
 2. **"You go by three names."**
    - "Your website says Active Nutrition, your Google listing says Active Nutrition Protein Smoothie Bar, and your Facebook says Active Nutrition Protein Bar."
    - "When the name changes from place to place, it's harder for Google and for customers to tell it's all the same shop."
@@ -47,7 +49,7 @@ Keep it to the three that matter most. Don't read her the whole list.
 
 1. "Pick one name and use it everywhere: the website, Google and Facebook."
 2. "Put your address, hours and a map on the website, matching Google exactly."
-3. "Check your Google listing: hours, menu link, website link and some fresh photos."
+3. "Claim your Google listing, add your website to it, and reply to a few reviews."
 4. "Swap the 'Review coming soon' boxes for a few of your real Google reviews."
 5. "Turn on Google Analytics so we can see what's working from here on."
 
@@ -105,9 +107,14 @@ Anything you'd want me to look at that I haven't mentioned?"
 - Website, all 6 pages fetched: phone (719) 645-8079 on every page; no street address and no hours on any page; no meta descriptions; no analytics or ad tags; the Facebook link is a share link (facebook.com/share/...); /sample-page/ and /hello-world/ still live; "Review coming soon" on the Contact page; the site calls itself "Active Nutrition"; the menu page has Fat Burner, Metabolism Booster, Allergy Aid, the Weight Loss Challenge and "win money"; the Large combo line still garbled; bowls and waffles listed without prices; the two big photos are waffle-takeout.png (2.65 MB) and protein-bowl-berry.png (1.86 MB).
 - Facebook 1,675 followers and 463 "were here": the numbers page's public reading, 31 Dec 9:19 am. (Facebook refused a direct read at 12:30 pm.)
 
+**From Matthew's own Google search, 31 Dec (his screenshots):**
+- Google listing "Active Nutrition Protein Smoothie Bar": 4.7 stars, 126 Google reviews, Juice shop, $10–20, 3609 Austin Bluffs Pkwy #18, 80918, (719) 645-8079, hours M–F 7–4, Sat 8–12, Sun 9–1.
+- The listing shows "Add missing information: Add website" (no website on the listing) and "Own this business?" (normally an unclaimed listing; confirm with her).
+- Results under the listing: Facebook "Active Nutrition Protein Bar" 1.7K+ followers, 5.0 from 23; Yelp 4.7 from 18; Instagram active.nutritionn 1.2K+ followers. Her website did not appear on the screen he captured.
+
 **From the 30 Dec audit (not re-checkable today):**
-- The site did not come up in any search tried, including its own name (30 Dec), on a search engine that is not Google. 31 Dec: Matthew sees her Google listing (with hours) when he Googles the full name; the script now credits the listing and has a [CHECK] for whether the website shows under it. robots.txt, the robots meta and the sitemap were checked 31 Dec: nothing blocks search engines.
-- The Google listing name "Active Nutrition Protein Smoothie Bar" and over 100 reviews at 4.7 or higher: from third-party pages on 30 Dec, because Google refuses automated reads. The two sources disagree on the exact figures (4.7/109 and 4.9/104), so the script says only "over 100" and "good", with a [CHECK] to confirm on her listing.
+- The site did not come up in any search tried, including its own name (30 Dec), on a search engine that is not Google. 31 Dec: Matthew sees her Google listing (with hours) when he Googles the full name; his screenshots show the listing has no website on it, and the site is not among the results he captured. robots.txt, the robots meta and the sitemap were checked 31 Dec: nothing blocks search engines.
+- The Google listing name "Active Nutrition Protein Smoothie Bar" and over 100 reviews at 4.7 or higher: from third-party pages on 30 Dec, because Google refuses automated reads. The two sources disagree on the exact figures (4.7/109 and 4.9/104), Resolved 31 Dec from Matthew's screenshot of the listing itself: 4.7 from 126.
 - The Facebook page name "Active Nutrition Protein Bar": the 30 Dec audit and Matthew's own note of her pages.
 
 **Left out on purpose:**

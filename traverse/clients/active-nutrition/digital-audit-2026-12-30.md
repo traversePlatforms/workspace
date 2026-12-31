@@ -85,6 +85,12 @@ The strongest thing they have is a Google listing with about 105–109 ratings, 
 - Apple Maps (not tried).
 - Uber Eats and Grubhub (none found).
 
+**Update 31 Dec (Matthew's own Google search, screenshots):**
+- 4.7 stars from 126 Google reviews; category "Juice shop"; $10–20; hours as Restaurantji lists them.
+- **No website on the listing** ("Add missing information: Add website").
+- **"Own this business?" is shown**, which normally means the listing is unclaimed.
+- Results under it: Facebook 1.7K+ followers (5.0 from 23), Yelp 4.7 from 18, Instagram active.nutritionn 1.2K+ followers. The website wasn't on the screen.
+
 ## Social
 
 - **Instagram @active.nutritionn:** blocked, so nothing was seen. The doubled "n" is easy to miss.
