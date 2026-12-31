@@ -1638,6 +1638,8 @@ Goal (Matthew): finish everything by the end of the year so Peak runs on its own
 - [ ] **Lance: add to the hiring desk (ADA replacement) and Surge's post calendar, HIDDEN until Matthew says (31 Dec).** Waiting on: which roles.
 - [ ] **Peak: next week, visit to look at gift cards, phones and QR scanners in one trip** (Matthew 31 Dec; Tyler is asked for a day in the reply draft).
 - [x] **Commission change (Matthew 31 Dec): 5% month to month on all sponsors obtained since he started at Peak, going forward.** **Starts January 2027 (Matthew 31 Dec).** Wildcraft stays 10% but is on hold until Scott and Brandon settle the expo question. **LIVE 31 Dec (commit 29bedf24, md5 match):** commissions page counts 5% on sponsor payments from January 2027; Lux & Lav's moved $1,000 = $50 (Matthew: 5%). December stays 2%.
+- [ ] **Active Nutrition (Peak sponsor): Angelica asks to move her 6 Jan payment to 16 Jan (Matthew 31 Dec, after the meeting). Matthew talks to Brandon, then gets back to her. Nothing changed.** Today: $1,500 due Wed 6 Jan 2027 by the repeating QuickBooks invoice (10603; 17 payments every 28 days, last 29 Mar 2028); first $1,500 paid 9 + 11 Dec. If yes: the QuickBooks repeating invoice's start date moves, and her signed agreement says "every 28 days ... starting January 6, 2027", so the change should be confirmed to her in writing (decide whether later dates shift 10 days too).
+- [ ] **Active Nutrition: her how-to PDF (Google, Facebook, Instagram transfer from her daughter, reviews) being built 31 Dec.**
 - [x] **Tyler has Cammie's access (30 Dec):** Emails and Posts approvals, newsletters, J.A.R.V.I.S. Automation sending stays OFF (Matthew only).
 
 ## ⏰ Dated reminders — check these at the top of a session
