@@ -28,8 +28,8 @@ Start with the good news.
 Keep it to the three that matter most. Don't read her the whole list.
 
 1. **"Google can't connect your website to your shop."**
-   - "Your site has your phone number but no street address and no hours anywhere."
-   - "When I searched on the 30th, your website didn't come up in any of my searches, not even for your own name."
+   - "Your Google listing has your address and hours, which is good. But your website only has your phone number: no street address and no hours on any page, so Google can't match the two."
+   - [CHECK: Google "Active Nutrition Protein Smoothie Bar" yourself before the meeting. Your Google listing shows up; see whether activenutritioncos.com shows up in the regular results under it.] "When people search your name, your Google listing comes up, and that's great. But your own website doesn't come up with it, so the site isn't doing any work for you yet."
 2. **"You go by three names."**
    - "Your website says Active Nutrition, your Google listing says Active Nutrition Protein Smoothie Bar, and your Facebook says Active Nutrition Protein Bar."
    - "When the name changes from place to place, it's harder for Google and for customers to tell it's all the same shop."
@@ -62,7 +62,7 @@ Keep it to the three that matter most. Don't read her the whole list.
 
 **The done-for-you option:** "If there's anything you'd rather I just do for you, like the website changes or a month of posts, I'll quote that separately before I touch anything. You'd add me to just that one account, and take me off when it's done. I'll never ask for your passwords."
 
-**Price:** [PRICE: Matthew to set the monthly consulting fee before the meeting, or say "I'll send you a proposal with pricing this week."]
+**Price:** "I'll send you a proposal with pricing this week." *(No price in the room.)*
 
 ## 6. What I need from you (5 min)
 
@@ -85,7 +85,7 @@ Information only, no logins. Tick them off on the page as you get them.
 "So, next steps:
 - You'll get me [the answers from section 6].
 - I'll send you the first list of fixes with step-by-step instructions by [DATE].
-- [If price agreed: we start on ___. If not: I'll send a proposal with pricing by ___.]
+- I'll send you a proposal with pricing this week.
 - We check in again in about two weeks.
 
 Anything you'd want me to look at that I haven't mentioned?"
@@ -106,7 +106,7 @@ Anything you'd want me to look at that I haven't mentioned?"
 - Facebook 1,675 followers and 463 "were here": the numbers page's public reading, 31 Dec 9:19 am. (Facebook refused a direct read at 12:30 pm.)
 
 **From the 30 Dec audit (not re-checkable today):**
-- The site did not come up in any search tried, including its own name (30 Dec).
+- The site did not come up in any search tried, including its own name (30 Dec), on a search engine that is not Google. 31 Dec: Matthew sees her Google listing (with hours) when he Googles the full name; the script now credits the listing and has a [CHECK] for whether the website shows under it. robots.txt, the robots meta and the sitemap were checked 31 Dec: nothing blocks search engines.
 - The Google listing name "Active Nutrition Protein Smoothie Bar" and over 100 reviews at 4.7 or higher: from third-party pages on 30 Dec, because Google refuses automated reads. The two sources disagree on the exact figures (4.7/109 and 4.9/104), so the script says only "over 100" and "good", with a [CHECK] to confirm on her listing.
 - The Facebook page name "Active Nutrition Protein Bar": the 30 Dec audit and Matthew's own note of her pages.
 
@@ -114,5 +114,5 @@ Anything you'd want me to look at that I haven't mentioned?"
 - **Website speed score.** It moves between runs, so it isn't a talking point.
 
 **Unresolved:**
-- The price (Matthew).
+- The price: none in the room; a proposal follows this week (Matthew, 31 Dec).
 - Whether Herbalife's distributor rules cover her advertising: only she can pull them, so the script says "may".
