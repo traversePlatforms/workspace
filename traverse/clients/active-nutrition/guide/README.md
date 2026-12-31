@@ -1,7 +1,9 @@
-# Active Nutrition: online checklist for Angelica (31 Dec 2026)
+# Active Nutrition: Online Presence Fix Plan for Angelica (31 Dec 2026)
 
 **For:** Angelica Camuñez (client-facing; Traverse). Built after Matthew's meeting with her on 31 Dec (Matthew: "she isn't very tech savvy"; her daughter's personal account holds the shop's Instagram; Matthew's notes on generic auto-replies and the unanswered latest 1-star; tips to keep reviews coming).
-**Files:** `active-nutrition-online-checklist.html` (source) → `Active-Nutrition-Online-Checklist.pdf` (9 pages, headless Chrome print). Pictures in `../guide-img/`: Matthew's Google and Facebook screenshots (31 Dec) with red marks, and a screenshot of her Contact page (31 Dec).
+**Files:** `active-nutrition-online-presence-fixes.html` (source) → `Active-Nutrition-Online-Presence-Fixes.pdf` (11 pages, printed with `node shared/tools/traverse-pdf.mjs`, the Traverse PDF kit).
+
+**Rebuild 31 Dec (Matthew: "This pdf check lacks so much of what weve discuss"):** renamed from "online checklist"; Traverse branding; smaller date; intro, why-boxes and who/time tags removed; each section is "The issues" then the fixes. Sections: Google listing, review replies (same "Thank you for your support" reply on most of the last 10-20, per Matthew; the 1-star unanswered), more reviews, Facebook (herbalife.com link, "Suit 18" address, AOL email, /Active107 web address, name, posting, share link), Instagram move + double-n handle, one name, posting plan, website fixes (Hello world and sample page URLs, no address/hours, Review coming soon), SEO fixes (titles/descriptions table, H1, loaded tea, schema, share previews, Search Console, alt text, NAP), other listings, online ordering, health and money claims, checklist. Pictures in `../guide-img/`: Matthew's Google and Facebook screenshots (31 Dec) with red marks, and a screenshot of her Contact page (31 Dec).
 **Status:** made, not sent. Matthew hands it over.
 
 ## Fact-check log
@@ -19,7 +21,16 @@
 
 **Corrected:** "Own this business?" does not mean unclaimed. Her reviews have owner replies (Matthew, 31 Dec), so someone manages it; Google shows the link to anyone who isn't a manager (an inference; Google's pages don't say it in those words). The guide sends her to People and access, then Request access.
 
+**Added 31 Dec (rebuild):**
+- Facebook Page username: facebook.com/help/203523569682738 (Settings & privacy, Page setup, Name, Edit next to username; admins only; letters/numbers/periods, 5+ characters; Page name change doesn't change the username). Suggested names not checked for availability.
+- Google posts: support.google.com/business/answer/7342169 (Posts, Add post; can schedule). Button wording on the listing may differ ("Add update").
+- Hello world and sample page re-checked live 31 Dec: both 200; readme.html and /wp-json/wp/v2/users both 200.
+- SEO titles and descriptions in the table are suggestions, not facts. "Open 7 days" matches the Google hours.
+
 **Unresolved / worded softly:**
+- Yoast Local SEO is a paid add-on; the guide offers it or the web person.
+- Instagram old-handle behaviour after a username change is worded as advice (update links the same day), not a stated rule.
+- "Short videos tend to reach the most people" is general advice, not a cited figure.
 - Instagram password change: the official step list wasn't found; the guide says to open "Password and security" in Accounts Center.
 - Removing an account from Accounts Center in the Instagram app: official steps found only for Facebook's settings; the guide gives the common path.
 - Facebook "Edit" screen: Meta says the feature isn't available to everyone yet; the computer About route is given too.
