@@ -30,7 +30,7 @@ if (strlen($hash) !== 64) { http_response_code(503); exit('Not set up.'); }
 $D = "$P/data"; if (!is_dir($D)) { @mkdir($D, 0700, true); @chmod($D, 0700); }
 $base = '/' . trim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/';
 $ck = 'dc_s';
-const DOCS_HOMES = ['peak' => '/peak-desk-28d38d/home/', 'traverse' => '/home-bb5624/traverse/', 'sixfold' => '/home-bb5624/sixfold/', 'surge' => '/home-bb5624/surge/', 'personal' => '/home-bb5624/'];
+const DOCS_HOMES = ['peak' => '/peak-desk-28d38d/home/', 'traverse' => '/home-bb5624/traverse/', 'sixfold' => '/home-bb5624/sixfold/', 'surge' => '/home-bb5624/surge/', 'personal' => '/home-bb5624/', 'activenutrition' => '/home-bb5624/traverse/'];   /* 31 Dec 2026: Traverse consulting client */
 
 function dcPut(string $f, string $s): void { $t = $f . '.tmp' . bin2hex(random_bytes(3)); file_put_contents($t, $s); @chmod($t, 0600); rename($t, $f); }
 function dcJson(string $f): array { $j = json_decode((string) @file_get_contents($f), true); return is_array($j) ? $j : []; }

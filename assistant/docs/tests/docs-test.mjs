@@ -42,8 +42,8 @@ try {
   const walk = (d, acc = []) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p, acc); else acc.push(p.slice(join(P, 'files').length + 1)); } return acc; };
   const onDisk = walk(join(P, 'files'));
   ok(!onDisk.some((p) => banned.some((re) => re.test(p.replace(/\.md\.html$/, '.md')))), 'and none of them is in the private copy either');
-  ok(IX.companies.map((c) => c.k).join() === 'peak,traverse,sixfold,surge,personal', 'five sections: Peak, Traverse, Sixfold, Surge, Personal');
-  for (const c of ['peak', 'traverse', 'sixfold', 'surge', 'personal']) ok(IX.items.some((i) => i.c === c), c + ' has documents');
+  ok(IX.companies.map((c) => c.k).join() === 'peak,traverse,activenutrition,sixfold,surge,personal', 'six sections: Peak, Traverse, Active Nutrition, Sixfold, Surge, Personal');
+  for (const c of ['peak', 'traverse', 'activenutrition', 'sixfold', 'surge', 'personal']) ok(IX.items.some((i) => i.c === c), c + ' has documents');
   ok(IX.items.every((i) => i.title && i.folder && /^(|\d{4}-\d{2}(-\d{2})?)$/.test(i.date) && ['', 'Draft', 'Sent', 'Current', 'Superseded'].includes(i.status) && i.files.length), 'every item has a title, a folder, a date and a known status (or none)');
   ok(IX.items.filter((i) => i.folder === 'Superseded').every((i) => i.status === 'Superseded') && IX.items.filter((i) => i.files.some((f) => /\/_superseded\//.test(f.p))).every((i) => i.folder === 'Superseded'), 'anything in a _superseded folder is in Superseded, marked so');
   { let sorted = true; const by = {}; for (const i of IX.items) (by[i.c + '|' + i.folder] ||= []).push(i.date); for (const L of Object.values(by)) for (let k = 1; k < L.length; k++) if (L[k] > L[k - 1]) sorted = false; ok(sorted, 'newest first in each folder'); }

@@ -40,7 +40,9 @@ const COMPANIES = [
   /* 12 Dec 2026: the apps' How to use guides that live outside a company's folder (Peak's Emails; the chat, Documents and home guides are Traverse's;
      the Sixfold 365 guides sit in traverse/app/howto/ but are Sixfold's) */
   { k: 'peak', name: 'Peak Pickleball', roots: ['matthew/clients/peak-pickleball/', 'matthew/peak-pickleball-sponsorship/', 'surge/clients/peak-pickleball/', 'assistant/outbox/howto/'] },
-  { k: 'traverse', name: 'Traverse', roots: ['traverse/', 'matthew/hiring-system/', 'shared/jv-chat/howto/', 'assistant/docs/howto/', 'assistant/home/howto/'], not: ['traverse/app/howto/sixfold-'] },
+  { k: 'traverse', name: 'Traverse', roots: ['traverse/', 'matthew/hiring-system/', 'shared/jv-chat/howto/', 'assistant/docs/howto/', 'assistant/home/howto/'], not: ['traverse/app/howto/sixfold-', 'traverse/clients/active-nutrition/'] },
+  /* 31 Dec 2026 (Matthew: "Active nutrition in terms of consultation will run under traverse. Make a new consultation bubble in traverse home page, then make a active nutrition bubble. In there include the documents we have + their socials"): a Traverse consulting client gets its own section, opened from Consulting on the Traverse home */
+  { k: 'activenutrition', name: 'Active Nutrition', roots: ['traverse/clients/active-nutrition/'] },
   { k: 'sixfold', name: 'Sixfold', roots: ['sixfold/', 'traverse/app/howto/sixfold-'] },
   { k: 'surge', name: 'Surge', roots: ['surge/'], not: ['surge/clients/peak-pickleball/'] },
   { k: 'personal', name: 'Personal', roots: ['personal/'] }
