@@ -1651,7 +1651,8 @@ Goal (Matthew): finish everything by the end of the year so Peak runs on its own
 - [x] **1 Jan, sent on Matthew's go:** Nathan (cc Scott): Oak & Loom deposit check is with Scott, Nathan records it; the two repeating invoices; Active Nutrition moved to the 16th. Scott: what "participation in Peak-hosted expos" includes for Oak & Loom.
 - [ ] **Sponsor fulfillment questions SENT to Scott 1 Jan (Matthew's go; no cc).** 15 questions across the five sponsors (matthew/clients/peak-pickleball/sponsor-fulfillment-questions-DRAFT-2027-01-01.md). Waiting on Scott; answers go into the Sponsor Fulfillment app brackets.
 - [x] **Oak & Loom card: Bria's lead (Matthew 1 Jan); her 4 Jan follow-up cleared; commission stays 5% ("It is not our lead").**
-- [ ] **Peak email title for Matthew's signature (matthewsharpe@peakpickleball.us):** he's choosing; then add it to every Peak signature (Outlook, server sends, templates).
+- [ ] **Peak title "Director of Technology" (Matthew 1 Jan):** added to the server signature (emails sent as him), the welcome template and his Outlook signature file. **Matthew: add it to his Outlook signature himself (computer + phone).**
+- [x] **Oak & Loom welcome SENT 1 Jan 12:27 pm** (his words, his go; signed PDF attached; signature with the new title); desk welcome marked sent outside.
 - [ ] **$300 from ST4C (Peak):** QuickBooks notice 31 Dec 8:20 pm says paid 4 Jan; Matthew got $300 in his bank 31 Dec 10 pm. Same payment or a second one? Bank feed is down (P-24), so check the bank entry's description.
 - [x] **Sixfold: ALL on hold (Matthew 1 Jan) until he reopens it.** The January newsletter, monthly post drafting and the SX-33 parcel re-pull wait.
 
