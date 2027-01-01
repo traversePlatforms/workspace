@@ -67,6 +67,7 @@ function dashboard(int $locId, string $range, ?int $now = null): array {
             $tile('booked', $first ? 'Booked' : 'Invited back (booked)', $iv("booked_at >= ? AND booked_at < ? AND status <> 'rescheduled'", [$a, $z]), null, 'Bookings made in the range' . ($first ? '' : ', for this round')),
             $tile('sched', 'On the calendar', $iv("start >= ? AND start < ? AND status IN ('booked','showed','noshow')", [$a, $z]), null, 'Interviews in the range'),
             $tile('confirmed', 'Confirmed', $iv("start >= ? AND start < ? AND confirmed = 1 AND status IN ('booked','showed','noshow')", [$a, $z])),
+            $tile('arrived', 'Checked in', $iv('arrived_at >= ? AND arrived_at < ?', [$a, $z]), null, 'Checked in with the QR code at the office (1 Jan 2027)'),
             $tile('showed', 'Showed', $iv("start >= ? AND start < ? AND status = 'showed'", [$a, $z])),
             $tile('noshow', 'No-show', $iv("start >= ? AND start < ? AND status = 'noshow'", [$a, $z])),
         ]];

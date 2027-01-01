@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-28.1';
+const HIRE_BUILD = '2027-01-01.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -200,8 +200,11 @@ SQL);
    Version 8 (17 Dec 2026, Cai): applicants.tags (the tags a person came with, e.g. from the ADA export: kept as they were, shown and
    searched); interviews.format (the interview's format picked with its confirmation email: '' = in person, 'virtual', 'phone').
    Version 9 (28 Dec 2026, Cai round 10): the inbox table (schema(): emails and texts FROM an applicant, for their Conversation thread).
-   Nothing writes it in the real desk yet (no mailbox is connected and texting is phase 2); the demo seed fills it with made-up replies. */
-const SCHEMA_V = 9;
+   Nothing writes it in the real desk yet (no mailbox is connected and texting is phase 2); the demo seed fills it with made-up replies.
+   Version 10 (1 Jan 2027, Cai: the QR check-in; checkin-lib.php): interviews.arrived_at / arrived_via (when and how the candidate checked
+   in; staff still mark showed themselves), alerts.iv_id (the interview an alert is about, for its one-tap "Mark showed") and alerts.ref
+   (a walk-in alert's typed phone or email, for staff to find them). */
+const SCHEMA_V = 10;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -222,6 +225,8 @@ function migrate(PDO $p): void {
         $add('applicants', ['hold_note' => "TEXT NOT NULL DEFAULT ''", 'hold_note_at' => 'INTEGER', 'hold_note_by' => "TEXT NOT NULL DEFAULT ''"]);
         $add('applicants', ['tags' => "TEXT NOT NULL DEFAULT ''"]);
         $add('interviews', ['format' => "TEXT NOT NULL DEFAULT ''"]);
+        $add('interviews', ['arrived_at' => 'INTEGER', 'arrived_via' => "TEXT NOT NULL DEFAULT ''"]);
+        $add('alerts', ['iv_id' => 'INTEGER', 'ref' => "TEXT NOT NULL DEFAULT ''"]);
         $p->exec("CREATE TABLE IF NOT EXISTS booklinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, tok_hash TEXT NOT NULL UNIQUE,
             by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
         $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
@@ -880,3 +885,5 @@ require_once __DIR__ . '/resume.php';
 require_once __DIR__ . '/rqueue.php';
 /* ---- the round questionnaire and alerts (9 Dec 2026) ---- */
 require_once __DIR__ . '/questionnaire.php';
+/* ---- the QR check-in (1 Jan 2027) ---- */
+require_once __DIR__ . '/checkin-lib.php';

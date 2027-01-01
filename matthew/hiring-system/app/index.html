@@ -320,9 +320,12 @@ let alertTimer = 0;
 async function alertsPoll() { clearTimeout(alertTimer); const r = await api('alerts', {}).catch(() => null); if (r && $('#alertn')) { $('#alertn').textContent = r.unseen ? '(' + r.unseen + ')' : ''; $('#alertbtn').style.fontWeight = r.unseen ? '700' : ''; } alertTimer = setTimeout(alertsPoll, 60000); }
 async function alertsModal() {
   const r = await tryDo(() => api('alerts', {})); if (!r) return; const m = document.createElement('div'); m.className = 'modal'; document.body.append(m);
-  m.innerHTML = `<div class="card"><button class="x s" id="alx">Close</button><h2>Alerts</h2>${r.alerts.length ? r.alerts.map((x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="small mute">${fmtT(x.at)}</span><span style="${x.seen ? '' : 'font-weight:700'}">${h(x.text)}</span><button class="s" data-al="${x.id}" data-app="${x.app_id}">Open</button></div>`).join('') : '<p class="mute">Nothing yet.</p>'}${r.unseen ? '<div class="row" style="margin-top:8px"><button class="s" id="alall">Mark all seen</button></div>' : ''}</div>`;
+  m.innerHTML = `<div class="card"><button class="x s" id="alx">Close</button><h2>Alerts</h2>${r.alerts.length ? r.alerts.map((x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="small mute">${fmtT(x.at)}</span><span style="${x.seen ? '' : 'font-weight:700'}">${h(x.text)}</span>${x.kind === 'checkin' && x.iv && x.ivStatus === 'booked' ? `<button class="s p" data-alshow="${x.iv}" data-al2="${x.id}">Mark showed</button>` : ''}${x.app_id ? `<button class="s" data-al="${x.id}" data-app="${x.app_id}">Open</button>` : x.ref ? `<button class="s" data-alfind="${h(x.ref)}" data-al2="${x.id}">Find</button>` : ''}</div>`).join('') : '<p class="mute">Nothing yet.</p>'}${r.unseen ? '<div class="row" style="margin-top:8px"><button class="s" id="alall">Mark all seen</button></div>' : ''}</div>`;
   $('#alx').onclick = () => m.remove();
   $$('[data-al]', m).forEach((b) => (b.onclick = async () => { await post('alertseen', { id: +b.dataset.al }).catch(() => 0); m.remove(); alertsPoll(); openApp(+b.dataset.app); }));
+  /* 1 Jan 2027 (the QR check-in): Mark showed from a check-in alert; a walk-in's Find searches the Call Hub list for what they typed */
+  $$('[data-alshow]', m).forEach((b) => (b.onclick = async () => { await post('alertseen', { id: +b.dataset.al2 }).catch(() => 0); m.remove(); markShowed(+b.dataset.alshow, () => { alertsPoll(); if ($('#arrbox')) arrivalsLoad(); }); }));
+  $$('[data-alfind]', m).forEach((b) => (b.onclick = async () => { await post('alertseen', { id: +b.dataset.al2 }).catch(() => 0); m.remove(); alertsPoll(); S.hubQ = b.dataset.alfind.replace(/^\+1/, ''); S.view = 'hub'; S.hubStart = ''; shell(); }));
   if ($('#alall')) $('#alall').onclick = async () => { await post('alertseen', { id: 0 }); m.remove(); alertsPoll(); };
 }
 function histHtml(a) {
@@ -568,13 +571,13 @@ const workAny = () => S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.i
 async function viewHub() {
   const work = workAny();
   main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div class="htiles">${work ? '<div class="stats" id="ntile"></div>' : ''}<div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
-  <div class="row small" style="margin-top:4px"><button class="s" data-cl="due">Follow-up due</button><button class="s" data-cl="">Everyone</button></div></div>
+  <div class="row small" style="margin-top:4px"><button class="s" data-cl="due">Follow-up due</button><button class="s" data-cl="">Everyone</button></div><div id="arrbox"></div></div>
   ${work ? '<div class="card hmid" id="nextc">Loading…</div>' : ''}<div class="card hlist"><div id="lst"></div></div></div>`;
   $$('[data-cl]').forEach((b) => (b.onclick = () => { S.ctile = ''; hubTab(b.dataset.cl, b.textContent); callTilesMark(); }));
   S.ctile = ''; S.hub = { mode: 'next', cur: 0, order: [], first: false, advance: null, title: '', back: null };
   const proc = work && S.hubStart === 'new'; S.hubStart = '';
   if (!proc && location.hash === '#process') history.replaceState(null, '', '#hub');
-  callTilesLoad(); if (proc) { hubProc(); hubList({ status: 'new', title: 'New to process' }); } else { if (work) hubNext(); hubList({ status: work ? 'due' : '' }); }
+  arrivalsLoad(); callTilesLoad(); if (proc) { hubProc(); hubList({ status: 'new', title: 'New to process' }); } else { if (work) hubNext(); hubList({ status: work ? 'due' : '' }); }
 }
 /* 14 Dec 2026 (Cai: Process merged in): the "New to process" tile, above the call list tiles */
 function hubNewTile() { S.ctile = 'new'; hubProc(); hubList({ status: 'new', title: 'New to process' }); }
@@ -638,7 +641,7 @@ async function hubCard(a, nx) {
   const top = nx ? `Next to call · ${h(nx.why)} · ${nx.waiting} waiting` : `${h(H.title || 'Call list')}${pos >= 0 ? ` · ${pos + 1} of ${H.order.length}` : ''}`;
   c.innerHTML = `<div class="row" style="justify-content:space-between"><span class="small mute">${top}</span><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
   <div class="row" style="margin:2px 0 4px"><h2 style="margin:0">${h(a.name || '(no name)')}</h2>${chip(a.status)}<span class="small mute">tries ${a.tries}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.next_at ? ' · next ' + fmtT(a.next_at) : ''}</span></div>
-  ${seqChip(a.seq)}${holdNoteBox(a)}
+  ${seqChip(a.seq)}${a.interviews.filter((i) => i.arrived_at && i.status === 'booked').map((i) => `<div class="small">${arrChip(i)} for ${h(i.round_name)} at ${fmtHM(i.start)} <button class="s" data-ivshow="${i.id}">Mark showed</button></div>`).join('')}${holdNoteBox(a)}
   <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'}${a.offHold ? '' : `<a href="#" class="small" data-vnotes="${a.id}">View notes</a>`}${hubResumeLink(a)}</div>
   ${live && a.status !== 'hold' ? `<label>Note on this call (optional)</label><input id="cnote">
   <div class="outs">${['noanswer', 'lm1', 'lm2', 'lm3', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}${a.opted_out ? '' : '<button id="clink">Send booking link</button>'}<button class="p" id="cbook">Booked…</button></div>
@@ -662,6 +665,7 @@ async function hubCard(a, nx) {
   /* 14 Dec 2026 (Cai: "instead of it opening up separately, can we make it open up in the middle?"): their full page opens here, with Back */
   H.back = () => (H.mode === 'list' ? hubOpen(a.id) : hubNext());
   $('#copen').onclick = () => openApp(a.id);
+  $$('[data-ivshow]', c).forEach((b) => (b.onclick = () => markShowed(+b.dataset.ivshow, stay)));
   wireRate(c); wireViewNotes(c); wirePick(c, a, stay);
 }
 async function callTilesLoad() {
@@ -670,6 +674,17 @@ async function callTilesLoad() {
   $('#ctiles').innerHTML = CTILES.map(([k, n, t]) => `<button class="stat ctile" data-c="${k}" title="${h(t)}"><span>${n}</span><b>${r.tiles[k]}</b></button>`).join('');
   $$('#ctiles .stat').forEach((b) => (b.onclick = () => { S.ctile = b.dataset.c; hubTab('c:' + b.dataset.c, b.querySelector('span').textContent); callTilesMark(); }));
   callTilesMark();
+}
+/* 1 Jan 2027 (the QR check-in): who checked in today, on the Call Hub's left; "Mark showed" for the ones still booked */
+async function arrivalsLoad() {
+  const r = await api('arrivals', { loc: locParam() }).catch(() => null), b = $('#arrbox'); if (!r || !b) return;
+  b.innerHTML = r.arrivals.length ? `<div class="row small" style="margin:12px 0 4px"><b>Checked in today</b></div>${r.arrivals.map((x) => `<div class="slot small arrrow"><a href="#" data-aopen="${x.app_id}">${h(x.name || '(no name)')}</a><div class="mute">${h(x.round)} at ${fmtHM(x.start)} · arrived ${fmtHM(x.arrived_at)}</div>${x.status === 'booked' ? `<button class="s" data-ivshow="${x.iv}">Mark showed</button>` : `<span class="chip">${h(x.status)}</span>`}</div>`).join('')}` : '';
+  $$('[data-aopen]', b).forEach((x) => (x.onclick = (e) => { e.preventDefault(); openApp(+x.dataset.aopen); }));
+  $$('[data-ivshow]', b).forEach((x) => (x.onclick = () => markShowed(+x.dataset.ivshow, arrivalsLoad)));
+}
+/* one tap: Showed (asks who ran it, as the other Showed buttons do) */
+async function markShowed(iv, after) {
+  await tryDo(async () => { const extra = await doneByAsk({ done_by: '' }); if (extra === null) return; await post('mark', { iv, status: 'showed', ...extra }); toast('Marked showed.'); after && after(); });
 }
 const callTilesMark = () => $$('#ctiles .stat, #ntile .stat').forEach((b) => b.classList.toggle('on', b.dataset.c === S.ctile));
 async function hubStatsLoad() {
@@ -700,13 +715,16 @@ async function listPanel(el, init = {}) {
   ['lst_q', 'lst_own'].forEach((i) => ($('#' + i, el).oninput = () => { clearTimeout(tmo); el.dataset.free = '1'; tmo = setTimeout(load, 250); }));
   if ($('#lclear', el)) $('#lclear', el).onclick = () => init.onClear ? init.onClear() : listPanel(el, { status: 'due', onPick: init.onPick, onRows: init.onRows });
   $('#lst_s', el).addEventListener('change', () => { if (el.id === 'lst') { S.ctile = $('#lst_s', el).value.startsWith('c:') ? $('#lst_s', el).value.slice(2) : ''; callTilesMark(); } });
-  delete el.dataset.free; load();
+  delete el.dataset.free; if (S.hubQ && $('#lst_q', el)) { $('#lst_q', el).value = S.hubQ; el.dataset.free = '1'; S.hubQ = ''; } load();   /* 1 Jan 2027: a walk-in alert's Find */
 }
 
 /* ---- the applicant (drawer) ---- */
 /* 17 Dec 2026: where the ADA export's tags placed people (stores.php ADA_PLACED), the formats, the tags and the ADA line on a profile */
 const ADA_PLACED = { rejected: 'Removed: Not a fit', declined: 'Removed: Not interested', noavail: 'Removed: No availability', duplicate: 'Removed: Duplicate', hold: 'On hold (no date)', resched: 'Call list, New / Open (needs a new interview time)', noshow2: 'No-show (twice)', noshow: 'No-show', confirmed: 'Booked, date unknown (confirmed in ADA)', unconfirmed: 'Booked, date unknown (unconfirmed in ADA)', responded: 'Call list, New / Open (replied in ADA)', react: 'Call list, Reactivation', noresponse: 'Removed: No response', day4: 'Call list, LM3 (ADA Day 4, the last day step)', day2: 'Call list, LM2 (Day 2)', day1: 'Call list, LM1 (Day 1)', new: 'New to process (no state tag)' };
 const FMT = { '': 'In person', virtual: 'Virtual', phone: 'Phone' };
+/* 1 Jan 2027 (the QR check-in): "Arrived 9:52" on an interview the candidate checked in for */
+const fmtHM = (t) => new Date(t * 1000).toLocaleTimeString('en-US', { timeZone: S.tz, hour: 'numeric', minute: '2-digit' });
+const arrChip = (i) => i && i.arrived_at ? ` <span class="chip st-showed arrchip" title="Checked in${i.arrived_via === 'qr' ? ' with the QR code' : ''} at ${fmtHM(i.arrived_at)}">Arrived ${fmtHM(i.arrived_at)}</span>` : '';
 const fmtChip = (f) => f ? ` <span class="chip fmtchip">${h(FMT[f] || f)}</span>` : '';
 const tagChips = (t) => t && t.length ? `<div class="tagchips" title="Tags (from ADA)">${t.map((x) => `<span class="chip">${h(x)}</span>`).join('')}</div>` : '';
 const adaLine = (a) => a.ada ? `<div class="small mute">From the ADA export (${h(a.ada.file || '')}): ${h(a.ada.placed || '')}${a.ada.by ? ' (tag: ' + h(a.ada.by) + ')' : ''}${a.ada.last ? ' · last ADA activity ' + fmtD(a.ada.last) : ''}</div>${a.ada.booked && a.status === 'booked' && !a.interviews.some((i) => i.status === 'booked') ? `<div class="warn small">Interview booked in ADA, date unknown (${h(a.ada.booked)}). Book it here to give it a time.</div>` : ''}` : '';
@@ -729,7 +747,7 @@ async function openApp(id) {
     close = () => d.remove(); again = () => { close(); openApp(id); };
   }
   const xBtn = mid ? `<div class="row hback"><button class="s" id="dx">&larr; Back to ${S.hub.mode === 'proc' ? 'New to process' : 'the call card'}</button><span class="small mute">Their full page</span></div>` : '<button class="x s" id="dx">Close</button>';
-  const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}${fmtChip(i.format)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
+  const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}${fmtChip(i.format)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}${arrChip(i)}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
   d.innerHTML = `${xBtn}<h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}${tagChips(a.tags)}${adaLine(a)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtHold(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
   ${holdNoteBox(a)}
   ${a.opted_out ? '<div class="warn small">They asked not to be contacted: nothing is written to the outbox for them, and reactivation never picks them.' + (a.may.admin ? ' <button class="s" id="doptin">Clear the opt-out</button>' : '') + '</div>' : ''}
@@ -848,7 +866,7 @@ async function viewCalendar() {
   <p class="mute small">${d0.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${C.mode === 'week' ? ' (week)' : ''}</p>
   ${rounds.length ? `<div class="slot small"><b>Resend confirmations</b> <span class="mute">to everyone booked in a round on a day (written to the outbox, not sent; nobody gets it twice in one day)</span><div class="row" style="margin-top:6px"><select id="rsr" style="width:auto">${rounds.map((x) => `<option value="${x.id}" ${String(x.id) === String(C.round) ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select><input type="date" id="rsd" value="${new Date(Date.now() + 86400000).toLocaleString('sv-SE', { timeZone: tz }).slice(0, 10)}" style="width:auto"><button class="s" id="rsp">Resend…</button><span id="rsout"></span></div></div>` : ''}
   ${Object.keys(byDay).length ? Object.entries(byDay).map(([dl, gs]) => `<h3>${h(dl)}</h3>${gs.map((g) => `<div class="slot ${g.cap && g.left < 1 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b>${new Date(g.start * 1000).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })} · ${h(g.round_name)}</b><span class="small mute">${g.cap ? `${g.used} of ${g.cap} seats used, ${g.left} left` : 'not a current slot'}</span></div>
-  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(fmtPh(p.phone))} · ${h(p.status)}${fmtChip(p.format)}${p.confirmed ? ' · confirmed' : ''}${+p.self ? ' · booked by the applicant' : ''}${p.done_by ? ' · ' + h(p.done_by) : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
+  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(fmtPh(p.phone))} · ${h(p.status)}${fmtChip(p.format)}${arrChip(p)}${p.confirmed ? ' · confirmed' : ''}${+p.self ? ' · booked by the applicant' : ''}${p.done_by ? ' · ' + h(p.done_by) : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
   $('#cr').onchange = (e) => { C.round = e.target.value; viewCalendar(); };
   $('#cm').onclick = () => { C.mode = C.mode === 'week' ? 'day' : 'week'; viewCalendar(); };
   const step = (n) => { const x = new Date(C.day); x.setDate(x.getDate() + n * (C.mode === 'week' ? 7 : 1)); C.day = x; viewCalendar(); };
@@ -930,6 +948,47 @@ function addModal() {
    Pick the message, the time, the days, Emails (SMS stays off: texting is off) and who it goes to. Until Matthew turns scheduler email on,
    every run is a dry run: the list of who would get it goes in the run log, nothing is written or sent. */
 const DOWS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/* ---- the QR check-in (1 Jan 2027; Cai: "Can we have a qr code linked to the calendar for candidates to check in with like we do for ada?"):
+   Admin, Location, "Check-in QR". The code is drawn here with qrcode.js (Kazuhiko Arase, MIT; served beside this page, nothing from outside):
+   SVG on screen and on the poster, PNG to download. The link is made the first time an admin opens this; Reset makes a new one, and every
+   poster printed before stops working. */
+let qrLib = null;
+const qrLoad = () => (qrLib ??= new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode); const sc = document.createElement('script'); sc.src = 'qrcode.js?v=20270101'; sc.onload = () => (window.qrcode ? res(window.qrcode) : rej(new Error('The QR maker did not load.'))); sc.onerror = () => { qrLib = null; rej(new Error('The QR maker did not load. Try again.')); }; document.head.append(sc); }));
+const qrMake = (lib, text) => { const q = lib(0, 'M'); q.addData(text); q.make(); return q; };
+function qrSvg(q, size) {
+  const n = q.getModuleCount(), m = 4, t = n + 2 * m; let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+function qrPng(q, px) {
+  const n = q.getModuleCount(), m = 4, t = n + 2 * m, sc = Math.max(4, Math.floor(px / t)), cv = document.createElement('canvas'); cv.width = cv.height = t * sc;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + m) * sc, (r + m) * sc, sc, sc);
+  return cv.toDataURL('image/png');
+}
+function ciPoster(ci, q) {
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups for this page to open the poster.');
+  w.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Check-in poster: ${h(ci.name)}</title><style>@page{size:letter;margin:0.55in}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#16202b;text-align:center}
+  .pg{max-width:7.4in;margin:0 auto;padding:.2in 0}h1{font-size:50px;line-height:1.1;margin:.25in 0 .12in}.s{font-size:34px;margin:0 0 .3in;color:#173a5e;font-weight:650}.qr svg{width:5.2in;height:5.2in;display:block;margin:0 auto}
+  .url{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin:.18in auto 0;max-width:6.6in;color:#333}.loc{font-size:26px;font-weight:700;margin-top:.3in}.bar{padding:12px;background:#f4f6f8;border-bottom:1px solid #d9e0e7}.bar button{font:inherit;font-size:16px;padding:10px 18px;border-radius:8px;border:1px solid #173a5e;background:#173a5e;color:#fff;cursor:pointer}
+  @media print{.bar{display:none}.pg{padding:0}}</style></head><body><div class="bar"><button id="pp">Print / Save as PDF</button> <span style="font-size:14px;color:#5b6875">Letter size. Pick "Save as PDF" as the printer for a PDF.</span></div>
+  <div class="pg"><h1>Here for an interview?</h1><div class="s">Scan to check in</div><div class="qr">${qrSvg(q, 500)}</div><div class="url">${h(ci.url)}</div><div class="loc">${h(ci.name)}</div></div></body></html>`);
+  w.document.close(); w.document.getElementById('pp').onclick = () => w.print();
+}
+async function ciUI(el, fresh) {
+  const r = fresh || await api('checkin', { loc: S.L }).catch((e) => ({ err: e.message })); if (!el.isConnected) return;
+  if (!r || r.err) { el.innerHTML = `<h3>Check-in QR</h3><p class="warn small">${h(r?.err || 'Could not load the check-in link.')}</p>`; return; }
+  const ci = r.checkin; let lib; try { lib = await qrLoad(); } catch (e) { el.innerHTML = `<h3>Check-in QR</h3><p class="warn small">${h(e.message)}</p>`; return; }
+  const q = qrMake(lib, ci.url);
+  el.innerHTML = `<h3>Check-in QR</h3><div class="row" style="align-items:flex-start;gap:16px"><div class="ciqr" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px">${qrSvg(q, 180)}</div>
+    <div style="flex:1;min-width:240px"><p class="small" style="margin-top:0">Candidates scan this at the office and type the phone number (or email) they applied with. If they have an interview here today (from ${ci.window.before / 60} hours before its start to ${ci.window.after / 60} hour after), it is marked <b>Arrived</b> on the calendar, the Call Hub and their page, and the interviewer gets an alert (else this location's admins). No match: admins and interviewers get a walk-in alert with what they typed. Staff still mark Showed themselves. Nothing is sent to anyone.</p>
+    <div class="small mute" style="word-break:break-all">${h(ci.url)}</div><div class="small mute">Link made ${fmtT(ci.at)}${ci.by ? ' by ' + h(ci.by) : ''}</div>
+    <div class="row" style="margin-top:8px"><button class="s p" id="cipost">Print poster…</button><a class="s" id="cipng" download="check-in-qr-${h(ci.slug)}.png" href="#" style="display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 9px;min-height:30px;text-decoration:none">Download PNG</a><button class="s" id="cicopy">Copy link</button><button class="s d" id="cireset">Reset link…</button></div></div></div>`;
+  $('#cipng', el).href = qrPng(q, 1200);
+  $('#cipost', el).onclick = () => ciPoster(ci, q);
+  $('#cicopy', el).onclick = () => navigator.clipboard?.writeText(ci.url).then(() => toast('Link copied.'), () => toast('Copy did not work; select the link and copy it.'));
+  $('#cireset', el).onclick = () => { if (confirm('Reset the check-in link? Every poster printed so far stops working, and you print the new one.')) tryDo(async () => { const x = await post('checkinreset', { loc: S.L }); toast('New check-in link made. Print the new poster.'); ciUI(el, x); }); };
+}
 async function schedUI(el) {
   const [r, t] = await Promise.all([tryDo(() => api('schedules', { loc: S.L })), tryDo(() => api('templates', { loc: S.L }))]); if (!r || !el.isConnected) return;
   const tks = (t?.templates || []).filter((x) => x.body), rs = S.loc.rounds.filter((x) => x.active);
@@ -1011,7 +1070,8 @@ async function viewAdmin() {
     <div><h3>Interviews for a while (confirmation email)</h3><label>The booking panel starts on</label><select id="lfmt">${Object.entries(FMT).map(([k, n]) => `<option value="${k}" ${k === (s.formatFor?.format || '') ? 'selected' : ''}>${h(n)}${k ? '' : ' (as usual)'}</option>`).join('')}</select><label>Until (the last day, then back to in person)</label><input id="lfmtu" type="date" value="${h(s.formatFor?.until || '')}" style="width:auto">
     <p class="small mute">For a week of virtual interviews: pick Virtual and the last day. Only rounds that have a virtual (or phone) confirmation use it (Admin, Templates); anyone booking can still pick another one.</p></div>
     <div><h3>Missed-call text back (phase 2)</h3><label class="row"><input type="checkbox" id="lmc" ${s.missedCall.on ? 'checked' : ''}> On (writes the "Missed call" text to the outbox, held; no phone line is connected)</label>
-    <div class="row" style="margin-top:6px"><input id="lmcn" placeholder="Caller's number" style="width:170px" inputmode="tel"><button class="s" id="lmcgo">Try it</button></div><div id="lmcout" class="small"></div></div></div>
+    <div class="row" style="margin-top:6px"><input id="lmcn" placeholder="Caller's number" style="width:170px" inputmode="tel"><button class="s" id="lmcgo">Try it</button></div><div id="lmcout" class="small"></div></div>
+    <div style="grid-column:1/-1;min-width:0" id="cibox"><h3>Check-in QR</h3><p class="mute small">Loading…</p></div></div>
     <p class="small mute">Email sending is off for every location in phase 1; messages are written to the outbox only.</p><button class="p" id="lsave">Save</button>`;
     $('#lsave').onclick = () => saveLoc({ tz: $('#ltz').value, address: $('#laddr').value, zip: $('#lzip').value, phone: $('#lph').value, intakeAddress: $('#lin').value, jobs: unlines($('#ljobs').value), sources: unlines($('#lsrc').value), removal: unlines($('#lrm').value),
       followup: { noanswer: $('#fna').value, lm1: $('#fl1').value, lm2: $('#fl2').value, maxTries: $('#fmax').value, link: $('#flink').value }, dup: { phone: $('#dph').checked, email: $('#dem').checked, namejob: $('#dnj').checked, days: $('#ddays').value }, reminders: { dayBefore: $('#rdb').value, hoursBefore: $('#rhb').value },
@@ -1025,7 +1085,7 @@ async function viewAdmin() {
       <td>${i === 0 ? '<span class="small mute">When they come in</span>' : `<select data-cq="outcome" style="width:auto">${OC.map((o) => `<option value="${o}" ${o === x.outcome ? 'selected' : ''}>${h(S.me.outcomes[o])}</option>`).join('')}</select>`}</td><td>${tsel(x.email, 'email')}</td><td>${tsel(x.text, 'text')}</td><td>${i ? `<button class="s d" data-cqx="${i}">Remove</button>` : ''}</td></tr>`).join('');
       $$('[data-cqx]').forEach((b2) => (b2.onclick = () => { cqSync(); cq.splice(+b2.dataset.cqx, 1); cqDraw(); })); };
     cqRead = () => { cqSync(); return cq; };
-    schedUI($('#schedbox'));
+    schedUI($('#schedbox')); ciUI($('#cibox'));
     cqDraw(); $('#cqadd').onclick = () => { cqSync(); cq.push({ label: 'Day ' + cq.length, day: cq.length, outcome: 'noanswer', email: '', text: '' }); cqDraw(); };
     $('#lmcgo').onclick = () => tryDo(async () => { const x = await post('missedcall', { loc: S.L, number: $('#lmcn').value }); $('#lmcout').textContent = !x.on ? 'It is off (tick the box and Save first).' : !x.found ? 'No applicant here has that number; nothing written.' : x.queued ? 'Written to the outbox for applicant #' + x.id + ' (held, not sent).' : 'Found #' + x.id + ', but nothing was written (no phone, or they opted out).'; });
   }

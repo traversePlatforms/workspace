@@ -1665,6 +1665,102 @@ section('Cai, 28 Dec (round 10): the Preliminary self-booking window, one-off ho
     await vB.post('store', { store: 'real' }); }
 }
 
+section('QR check-in (1 Jan 2027, Cai): the check-in page, its window, alerts, the poster link, isolation');
+{
+  const ow = client(); await ow.post('signin', { email: OWNER.email, code: OWNER.code });
+  const sqlQ = (store, s, ...a) => JSON.parse(php(['-r', `require 'lib.php'; setMode($argv[3]); $r = q($argv[1], json_decode($argv[2], true)); echo json_encode(stripos(trim($argv[1]), 'select') === 0 ? $r->fetchAll() : ['n' => $r->rowCount()]);`, s, JSON.stringify(a), store]));
+  const clearT = () => sql("DELETE FROM tries WHERE k LIKE 'checkin%'");
+  const page = async (url, opt) => { const r = await fetch(url, opt); return { status: r.status, text: await r.text() }; };
+  const ckPost = (url, who, now, hdr = {}) => page(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(now ? { 'X-Hire-Test-Now': String(now) } : {}), ...hdr }, body: new URLSearchParams({ who }) });
+  const ci = (await ow.get('checkin', { loc: L1 })).checkin, KEY = /k=([a-f0-9]{24})$/.exec(ci?.url || '')?.[1] || '';
+  ok(ci && /\/checkin\/\?l=surge-englewood&k=[a-f0-9]{24}$/.test(ci.url) && ci.window.before === 120 && ci.window.after === 60, 'an admin gets the location\'s check-in link (made the first time); window 2 hours before to 1 hour after', ci?.url);
+  ok((await ow.get('checkin', { loc: L1 })).checkin.url === ci.url, 'the same link each time it is opened (the poster can be printed again)');
+  ok((await cl.get('checkin', { loc: L1 })).status === 403 && (await iv.get('checkin', { loc: L1 })).status === 403 && (await cl.post('checkinreset', { loc: L1 })).status === 403, 'callers and interviewers cannot see or reset it (admins only)');
+  { const kv = JSON.stringify(sql("SELECT v FROM kv WHERE k = ?", 'checkin.' + L1)); ok(kv.includes(createHash('sha256').update(KEY).digest('hex')) && !kv.includes(KEY), 'only the key\'s hash is in the database'); }
+  const g = await page(ci.url); ok(g.status === 200 && /Here for an interview\?/.test(g.text) && /Surge – Englewood/.test(g.text) && /name="who"/.test(g.text), 'the page loads: big check-in form with the location name');
+  const bad1 = await page(ci.url.replace(/k=[a-f0-9]{4}/, 'k=0000')), bad2 = await page(ci.url.replace('l=surge-englewood', 'l=test-location-two')), bad3 = await page(BASE + 'checkin/');
+  ok([bad1, bad2, bad3].every((x) => x.status === 404 && /isn't working/.test(x.text) && !/name="who"/.test(x.text)), 'a wrong key, a key for another location, or none: 404 and no form');
+  ok((await page(ci.url.replace('k=', 'k=demo-'))).status === 404, 'the real key with a demo- prefix opens nothing (the demo store has its own key)');
+  /* a fixed clock (the test server only): today's noon at the office */
+  const nd = new Date(); nd.setHours(12, 0, 0, 0); const NOON = Math.floor(nd.getTime() / 1000);
+  const mkIv = (app, start, loc = L1, round = R[0].id, who = 'Test Interviewer') => { sql('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at, done_by) VALUES (?,?,?,?,?,?,?,?,?)', app, loc, round, start, 60, 'booked', 'Test Caller', NOON - 86400, who); return Number(sql('SELECT MAX(id) AS id FROM interviews')[0].id); };
+  const ivRow = (id) => sql('SELECT arrived_at, arrived_via, status FROM interviews WHERE id = ?', id)[0];
+  const C1 = await newApp('Test Applicant Checkin', '719-555-0181', 'test.checkin1@example.com'), C2 = await newApp('Test Applicant Checktwo', '719-555-0182', 'test.checkin2@example.com'), C3 = await newApp('Test Applicant Checkthree', '719-555-0183', 'test.checkin3@example.com');
+  const I1 = mkIv(C1, NOON + 1800), I2 = mkIv(C2, NOON - 1800), I3 = mkIv(C3, NOON);
+  clearT();
+  const al0 = Number(sql("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'checkin'")[0].n);
+  let r = await ckPost(ci.url, '(719) 555-0181', NOON + 1800 - 7200 - 60);
+  ok(/couldn't find an interview for you today/.test(r.text) && ivRow(I1).arrived_at === null, 'window edge: 2 hours and a minute before the start is too early (no match)');
+  r = await ckPost(ci.url, '719-555-0182', NOON - 1800 + 3600 + 60);
+  ok(/couldn't find an interview/.test(r.text) && ivRow(I2).arrived_at === null, 'window edge: a minute past 1 hour after the start is too late');
+  r = await ckPost(ci.url, '719.555.0181', NOON + 1800 - 7200 + 60);
+  ok(r.status === 200 && /You're checked in/.test(r.text) && /12:30 pm interview/.test(r.text) && /Have a seat, we'll be right with you/.test(r.text), 'a match 2 hours before (just inside): "You\'re checked in for your 12:30 pm interview"', r.text.slice(-400));
+  ok(ivRow(I1).arrived_at === NOON + 1800 - 7200 + 60 && ivRow(I1).arrived_via === 'qr' && ivRow(I1).status === 'booked', 'arrived_at and arrived_via = qr are set; the status stays booked (staff mark showed)');
+  r = await ckPost(ci.url, '7195550182', NOON - 1800 + 3600 - 60); ok(/You're checked in/.test(r.text) && /11:30 am/.test(r.text) && ivRow(I2).arrived_at !== null, 'a match 59 minutes after the start (just inside)');
+  r = await ckPost(ci.url, 'TEST.Checkin3@Example.com', NOON - 300); ok(/You're checked in/.test(r.text) && /12:00 pm/.test(r.text), 'an email works too (any case)');
+  for (const t of [r.text, g.text]) ok(!/Test Applicant|Checkin|Checktwo|Checkthree|example\.com|555-01/.test(t.replace(/value="[^"]*"/, '')), 'no data leak: the page never shows a name, email or number from the desk');
+  const again = await ckPost(ci.url, '719-555-0181', NOON + 1800 - 3000);
+  ok(/already checked in/.test(again.text) && /12:30 pm/.test(again.text) && ivRow(I1).arrived_at === NOON + 1800 - 7200 + 60, 'idempotent: a second scan says "already checked in" and keeps the first time');
+  ok(Number(sql("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'checkin'")[0].n) === al0 + 3, 'one alert per check-in (none for the second scan)');
+  const ia = (await iv.get('alerts')).alerts.find((x) => x.kind === 'checkin' && x.iv === I1);
+  ok(ia && ia.text === 'Test C. checked in for 12:30 pm 1st interview.' && ia.ivStatus === 'booked' && ia.app_id === C1, 'the interviewer (done by) gets the alert "Test C. checked in for 12:30 pm 1st interview."', JSON.stringify(ia));
+  ok(!(await cl.get('alerts')).alerts.some((x) => x.kind === 'checkin'), 'nobody else gets it (the caller does not)');
+  { const d = (await cl.get('applicant', { id: C1 })).a; ok(d.interviews.find((i) => i.id === I1)?.arrived_at > 0 && d.history.some((h) => h.kind === 'checked in' && h.by === 'Applicant (check-in)'), 'their page: the interview carries arrived_at, the history says "checked in"'); }
+  { const cal = await ow.get('calendar', { loc: L1, from: NOON - 43200, to: NOON + 43200 }); ok(cal.interviews.some((i) => i.id === I1 && i.arrived_at > 0), 'the calendar has the arrival (for its badge)'); }
+  { const ar = await cl.get('arrivals', { loc: L1 }); ok(ar.ok && [I1, I2, I3].every((x) => ar.arrivals.some((y) => y.iv === x && y.status === 'booked')), 'the Call Hub\'s "Checked in today" list', JSON.stringify(ar).slice(0, 300)); }
+  { const dsh = (await ow.get('dash', { loc: L1, range: 'today' })).dash; const t = dsh.sections.find((x) => x.round === R[0].id)?.tiles.find((x) => x.k === 'arrived'); ok(t && t.n >= 3, 'the Dashboard counts check-ins per round'); }
+  { const far = mkIv(C3, NOON + 3 * 86400, L1, R[1].id); ok((await iv.post('mark', { iv: far, status: 'showed' })).status === 400, 'an interview not checked in still cannot be marked before its time');
+    sql('UPDATE interviews SET start = ? WHERE id = ?', Math.floor(Date.now() / 1000) + 5 * 3600, I1);
+    ok((await iv.post('mark', { iv: I1, status: 'showed', done_by: 'Test Interviewer' })).ok && ivRow(I1).status === 'showed', 'Mark showed works once they have checked in, even hours early (the alert\'s one tap)');
+    ok((await iv.get('alerts')).alerts.find((x) => x.iv === I1).ivStatus === 'showed', 'the alert then no longer offers Mark showed'); sql("UPDATE interviews SET status = 'cancelled' WHERE id = ?", far); }
+  /* no match: a walk-in alert with what was typed */
+  const w0 = Number(sql("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'walkin'")[0].n);
+  r = await ckPost(ci.url, '720 555 0199', NOON);
+  ok(/We couldn't find an interview for you today\. *<br><br>Please let the front desk know\./.test(r.text.replace(/<\/b>/, '')), 'no match: "We couldn\'t find an interview for you today. Please let the front desk know."');
+  const wa = (await iv.get('alerts')).alerts.find((x) => x.kind === 'walkin');
+  ok(wa && /\(720\) 555-0199/.test(wa.text) && wa.ref === '+17205550199' && wa.app_id === 0, 'a walk-in alert to the location\'s interviewers and admins with what they typed', JSON.stringify(wa));
+  await ckPost(ci.url, '(720) 555-0199', NOON + 60); ok(Number(sql("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'walkin'")[0].n) === Number(sql("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'walkin' AND ref = '+17205550199'")[0].n) + w0 && Number(sql("SELECT COUNT(DISTINCT at) AS n FROM alerts WHERE kind = 'walkin' AND ref = '+17205550199'")[0].n) === 1, 'the same walk-in twice in half an hour: one alert');
+  r = await ckPost(ci.url, 'hello there', NOON); ok(/Please type the phone number \(or email\) you applied with/.test(r.text), 'something that is not a phone or email: asked again, no alert');
+  /* another location: its own link, its own interviews */
+  const ci2 = (await ow.get('checkin', { loc: L2 })).checkin; const O1 = (await add(own, { loc: L2, name: 'Test Applicant Otherloc', phone: '719-555-0184' })).id; mkIv(O1, NOON, L2, (await ow.get('loc', { loc: L2 })).loc.rounds[0].id, '');
+  ok(ci2.url !== ci.url && /l=test-location-two/.test(ci2.url), 'each location has its own link');
+  r = await ckPost(ci.url, '719-555-0184', NOON); ok(/couldn't find/.test(r.text), 'another location\'s candidate is not found on this location\'s link');
+  r = await ckPost(ci2.url, '719-555-0183', NOON); ok(/couldn't find/.test(r.text), 'and this location\'s candidate not on the other\'s');
+  r = await ckPost(ci2.url, '719-555-0184', NOON); ok(/You're checked in/.test(r.text) && /1:00 pm|12:00 pm/.test(r.text), 'the other location checks in its own');
+  ok((await a2.get('alerts')).alerts.some((x) => x.kind === 'checkin' && /Test O\./.test(x.text)), 'no interviewer named there: the location\'s admin gets the alert');
+  /* from another site */
+  r = await ckPost(ci.url, '719-555-0183', NOON, { Origin: 'https://evil.example.com' }); ok(r.status === 403, 'a form on another site cannot check anyone in (Origin)');
+  /* limits */
+  clearT(); let codes = []; for (let i = 0; i < 16; i++) codes.push((await ckPost(ci.url, 'x', NOON)).status);
+  ok(codes.slice(0, 15).every((c) => c === 200) && codes[15] === 429, 'rate limit: 15 check-ins per address in 10 minutes, then "please wait"', codes.join());
+  clearT(); for (let i = 0; i < 60; i++) sql('INSERT INTO tries (k, at) VALUES (?, ?)', 'checkinloc:real:' + L1, Math.floor(Date.now() / 1000));
+  ok((await ckPost(ci.url, 'x', NOON)).status === 429 && (await ckPost(ci2.url, 'x', NOON)).status === 200, 'rate limit per location: 60 in 10 minutes (the other location is unaffected)');
+  clearT(); for (let i = 0; i < 20; i++) await page(ci.url.replace(/k=[a-f0-9]{3}/, 'k=fff'));
+  ok((await page(ci.url)).status === 429, 'rate limit: after 20 bad keys in an hour even the right one waits'); clearT();
+  ok((await own.post('signin', { email: 'nobody@example.com', code: '12345678' })).status === 401, 'check-in tries never count toward the sign-in pause');
+  /* reset */
+  const rs = (await ow.post('checkinreset', { loc: L1 })).checkin;
+  ok(rs && rs.url !== ci.url && (await page(ci.url)).status === 404 && (await page(rs.url)).status === 200, 'Reset: a new link; the old poster\'s link stops working');
+  ok(!(await ckPost(rs.url, '719-555-0181', NOON)).text.includes('Test'), 'the new link works');
+  /* demo, blank: their own store and key */
+  const dq = client(); await dq.post('signin', { email: OWNER.email, code: OWNER.code }); await dq.post('demo', { on: true });
+  const dm = await dq.get('me'), DL = dm.locations[0].id, dci = (await dq.get('checkin', { loc: DL })).checkin;
+  ok(dci && /k=demo-[a-f0-9]{24}$/.test(dci.url) && dci.url.replace(/k=.*/, '') === rs.url.replace(/k=.*/, ''), 'Demo: its own link (demo- key) for the same location slug');
+  ok((await page(dci.url)).text.includes('Demo: made-up data'), 'Demo: the page carries the demo band');
+  ok((await page(dci.url.replace('k=demo-', 'k='))).status === 404, 'the demo key without its prefix does not open the real store');
+  const realArr = Number(sql('SELECT COUNT(*) AS n FROM interviews WHERE arrived_at IS NOT NULL')[0].n);
+  r = await ckPost(dci.url, '719-555-0183', NOON); ok(/couldn't find/.test(r.text) && Number(sql('SELECT COUNT(*) AS n FROM interviews WHERE arrived_at IS NOT NULL')[0].n) === realArr, 'Demo: a real candidate\'s number is not found there, and the real desk is untouched');
+  ok(Number(sqlQ('demo', 'SELECT COUNT(*) AS n FROM interviews WHERE arrived_at IS NOT NULL')[0].n) >= 1 && Number(sqlQ('demo', "SELECT COUNT(*) AS n FROM alerts WHERE kind = 'checkin'")[0].n) >= 1 && Number(sqlQ('demo', "SELECT COUNT(*) AS n FROM alerts WHERE kind = 'walkin'")[0].n) >= 1, 'Demo seed: made-up check-ins today, their alerts and a walk-in alert');
+  { const dv = sqlQ('demo', "SELECT i.id, a.phone FROM interviews i JOIN applicants a ON a.id = i.app_id WHERE i.loc_id = ? AND i.status = 'booked' AND i.arrived_at IS NULL AND i.start > ? AND a.phone <> '' ORDER BY i.start LIMIT 1", DL, Math.floor(Date.now() / 1000) + 86400)[0];
+    if (dv) { const st = Number(sqlQ('demo', 'SELECT start FROM interviews WHERE id = ?', dv.id)[0].start); r = await ckPost(dci.url, dv.phone, st - 600); ok(/You're checked in/.test(r.text) && Number(sqlQ('demo', 'SELECT arrived_at FROM interviews WHERE id = ?', dv.id)[0].arrived_at) === st - 600, 'Demo: a made-up candidate checks in on the demo link, in the demo store'); } }
+  await dq.post('demo', { on: false });
+  const bq = client(); await bq.post('signin', { email: OWNER.email, code: OWNER.code });
+  if ((await bq.post('store', { store: 'blank' })).ok) { const BL = (await bq.get('me')).locations[0].id, bci = (await bq.get('checkin', { loc: BL })).checkin;
+    ok(bci && /k=blank-[a-f0-9]{24}$/.test(bci.url) && (await page(bci.url)).status === 200 && /couldn't find/.test((await ckPost(bci.url, '719-555-0181', NOON)).text), 'Blank: its own link; nobody there, so nobody found');
+    await bq.post('store', { store: 'real' }); }
+  clearT();
+}
+
 section('nothing is ever sent');
 const ob = sql('SELECT status, channel FROM outbox');
 ok(ob.length > 10 && ob.every((m) => /^held|^cancelled/.test(m.status)), 'every outbox row is held or cancelled', String(ob.length));
@@ -1723,7 +1819,7 @@ q("INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?, ?, ?, 'Te
   ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
   ok(nr.lm2 && nr.lm2.text === '' && nr.lm2.text_on === 0 && nr.lm2.name === 'Text: Day 2, left message 2' && nr.tson > 5, 'version 6 (11 Dec): the Day 2 placeholder text is gone and its text is off; the others stay on', JSON.stringify(nr.lm2));
   ok(nr.app.hold_note === 'Old hold note' && nr.app.hold_note_by === 'Test Caller' && nr.app.hold_note_at > 0, 'version 7 (11 Dec): the hold note columns, filled from their latest "on hold" entry', JSON.stringify(nr.app));
-  ok(nr.v === 9 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 9, 28 Dec: the inbox table; 8, 17 Dec: tags and interview format) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.v === 10 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 10, 1 Jan 2027: arrived_at and alert columns; 9, 28 Dec: the inbox table; 8, 17 Dec: tags and interview format) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

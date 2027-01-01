@@ -107,6 +107,7 @@ final class DemoSeed {
         q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
         surgeTemplatesAdd8($this->L[0]['id'], 'demo seed');   /* 17 Dec 2026: Cai's virtual 1st-round confirmation and referral outreach */
         $this->questionnaire(); $this->schedules(); $this->formatsAndTags(); $this->replies();
+        $this->checkins();   /* 1 Jan 2027: the QR check-in */
         q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
@@ -128,6 +129,29 @@ final class DemoSeed {
         }
         $tags = ['job fair', 'referral', 'spanish speaker', 'evenings only', 'returning applicant', 'day 1', 'responded'];
         foreach (all('SELECT id FROM applicants ORDER BY id') as $a) if ($this->ch(0.15)) { $n = $this->r(1, 2); $pick = []; for ($j = 0; $j < $n; $j++) $pick[$this->pick($tags)] = 1; q('UPDATE applicants SET tags = ? WHERE id = ?', [implode(', ', array_keys($pick)), $a['id']]); }
+    }
+    /* 1 Jan 2027 (the QR check-in, Cai): the demo Englewood's check-in link (its own demo- key), two made-up candidates checked in for
+       today's interviews (moved to today, around now, when the seed has none in the window), their alerts for the interviewer, and one
+       walk-in alert with a made-up number */
+    private function checkins(): void {
+        $L = $this->L[0]; $lid = (int) $L['id']; $loc = loc($lid); $tz = tzOf($loc); $now = $this->now; ciGet($loc, 'demo seed');
+        $day = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone($tz)->format('Y-m-d'); $today = $day($now);
+        $ivs = array_values(array_filter(all("SELECT * FROM interviews WHERE loc_id = ? AND status = 'booked' AND start >= ? AND start <= ? ORDER BY start", [$lid, $now - CHECKIN_AFTER + 600, $now + CHECKIN_BEFORE - 600]), fn($i) => $day((int) $i['start']) === $today));
+        $base = intdiv($now, 900) * 900;
+        foreach ([$base - 900, $base + 1800] as $k => $st) {
+            if (count($ivs) >= 2) break;
+            if ($day($st) !== $today) continue;
+            $mv = one("SELECT * FROM interviews WHERE loc_id = ? AND status = 'booked' AND start > ? AND id NOT IN (" . inList(array_column($ivs, 'id')) . ") ORDER BY start LIMIT 1", [$lid, $now + CHECKIN_BEFORE]); if (!$mv) break;
+            q('UPDATE interviews SET start = ? WHERE id = ?', [$st, $mv['id']]); $mv['start'] = $st; $ivs[] = $mv;
+        }
+        foreach (array_slice($ivs, 0, 2) as $iv) {
+            $at = min($now - 300, (int) $iv['start'] - 600); $a = app((int) $iv['app_id']); $rn = (string) val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]);
+            q("UPDATE interviews SET arrived_at = ?, arrived_via = 'qr' WHERE id = ?", [$at, $iv['id']]);
+            q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$a['id'], $lid, $at, CHECKIN_BY, 'checked in', jenc(['round' => $rn, 'start' => (int) $iv['start'], 'via' => 'the QR code'])]);
+            $text = shortName((string) $a['name']) . ' checked in for ' . (new DateTimeImmutable('@' . $iv['start']))->setTimezone($tz)->format('g:i a') . ' ' . $rn . '.';
+            foreach (ciWho($iv) as $p) q('INSERT INTO alerts (person_id, loc_id, app_id, at, kind, text, iv_id) VALUES (?,?,?,?,?,?,?)', [$p['id'], $lid, $a['id'], $at, 'checkin', $text, $iv['id']]);
+        }
+        ciWalkin($loc, 'phone', '+15550100199', showPhone('+15550100199'), $now - 600);
     }
     /* 28 Dec 2026 (Cai, round 10): the Conversation thread in demo. Made-up replies from made-up applicants (the inbox table, which
        nothing writes in the real desk until a mailbox and texting are connected): an email reply to a booking confirmation, a text asking

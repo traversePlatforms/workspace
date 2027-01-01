@@ -165,7 +165,7 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!$isPost) fail('POST required', 405);
         q('DELETE FROM tries WHERE at < ?', [$now - 86400]);
         if ((int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', [$ip, $now - 900]) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
-        if ((int) val("SELECT COUNT(*) FROM tries WHERE k NOT LIKE 'apply:%' AND k NOT LIKE 'book:%' AND k NOT LIKE 'bookbad:%' AND k NOT LIKE 'feedbad:%'") >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
+        if ((int) val("SELECT COUNT(*) FROM tries WHERE k NOT LIKE 'apply:%' AND k NOT LIKE 'book:%' AND k NOT LIKE 'bookbad:%' AND k NOT LIKE 'feedbad:%' AND k NOT LIKE 'checkin%'") >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
         $email = normEmail((string) ($b['email'] ?? '')); $code = preg_replace('/\D/', '', (string) ($b['code'] ?? '')) ?? '';
         $p = $email !== '' ? one('SELECT * FROM people WHERE email = ? AND active = 1', [$email]) : null;
         if (!$p || strlen($code) !== 8 || $p['code_hash'] === '' || !password_verify($code, $p['code_hash'])) { q('INSERT INTO tries (k, at) VALUES (?, ?)', [$ip, $now]); fail('That email and code did not work.', 401); }
@@ -441,6 +441,10 @@ function handle(string $action, bool $isPost, array $b): array {
         if (in_array($r['readst'], ['wait', 'reading'], true)) { rqReadOne((int) $r['id']); $r = rqItem((int) $r['id']); }   /* not read yet: read it now */
         return ['item' => rqOut($r, true)];
     }
+    /* 1 Jan 2027 (Cai: "a qr code linked to the calendar for candidates to check in with like we do for ada"): the check-in link and
+       poster (admins; made the first time an admin looks), its reset, and today's arrivals (the Call Hub) */
+    if ($action === 'checkin') { $lid = (int) $L; need($me, $lid, 'admin'); return ['checkin' => tx(fn() => ciGet(loc($lid), $ME))]; }
+    if ($action === 'arrivals') { $ids = scope($me, $L, 'view'); return ['arrivals' => ciArrivals($ids, $now)]; }
     /* addition 8: my private calendar feed (only whether it is on; the address is shown once, when made) */
     if ($action === 'alerts') return alertsFor($me);
     if ($action === 'feed') { $p = one('SELECT feed_hash, feed_at FROM people WHERE id = ?', [$me['id']]); return ['on' => $p['feed_hash'] !== '', 'at' => $p['feed_at'] === null ? null : (int) $p['feed_at']]; }
@@ -878,6 +882,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $lid = (int) $L; need($me, $lid, 'admin'); $rows = csvRows((string) ($b['csv'] ?? '')); if (count($rows) < 2) fail('The file needs a header row and at least one row.');
         return tx(fn() => qImport($lid, $rows, !empty($b['go']), $ME));
     }
+    if ($action === 'checkinreset') { $lid = (int) $L; need($me, $lid, 'admin'); return ['checkin' => tx(function () use ($lid, $ME) { ciMake($lid, $ME, 'reset (old posters stop working)'); return ciGet(loc($lid), $ME); })]; }
     if ($action === 'alertseen') { q('UPDATE alerts SET seen = 1 WHERE (person_id = ? OR ?) AND (id = ? OR ? = 0)', [$me['id'], (isDemo() && $me['owner']) ? 1 : 0, (int) ($b['id'] ?? 0), (int) ($b['id'] ?? 0)]); return alertsFor($me); }
     if ($action === 'resend') { [$r, $day] = resendArgs($me, $b); return tx(fn() => resendRun($r, $day, $ME, true)); }
     if ($action === 'missedcall') { $lid = (int) $L; need($me, $lid, 'work'); return missedCall($lid, (string) ($b['number'] ?? ''), $ME); }
@@ -933,7 +938,7 @@ function detail(array $a, array $me): array {
         'files' => array_map(fn($f) => ['id' => (int) $f['id'], 'name' => $f['name'], 'size' => (int) $f['size'], 'mime' => $f['mime'], 'text' => mb_substr($f['text'], 0, 20000)], all('SELECT * FROM files WHERE app_id = ? ORDER BY id', [$a['id']])),
         'history' => array_map(fn($h) => ['at' => (int) $h['at'], 'by' => $h['by'], 'kind' => $h['kind'], 'data' => json_decode($h['data'], true)], all('SELECT * FROM history WHERE app_id = ? ORDER BY id DESC', [$a['id']])),
         'calls' => all('SELECT at, by, outcome, note FROM calls WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
-        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self, i.format FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
+        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self, i.format, i.arrived_at, i.arrived_via FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
         'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
         'conversation' => convoFor($a),
         'questionnaire' => qDetail($a), 'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
@@ -1088,7 +1093,7 @@ function markIv(array $iv, string $st, string $note, string $by, int $now, ?stri
     $a = app((int) $iv['app_id']); $rn = (string) val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]);
     if ($st === 'confirmed') { q('UPDATE interviews SET confirmed = 1 WHERE id = ?', [$iv['id']]); hist($a, $by, 'confirmed', ['round' => $rn]); return; }
     if (!in_array($iv['status'], ['booked', 'showed', 'noshow'], true)) fail('That booking was ' . $iv['status'] . '.');
-    if ($st !== 'cancelled' && (int) $iv['start'] > $now + 3600) fail('Mark it once the time comes.');
+    if ($st !== 'cancelled' && (int) $iv['start'] > $now + 3600 && ($iv['arrived_at'] ?? null) === null) fail('Mark it once the time comes.');   /* 1 Jan 2027: or once they have checked in */
     q('UPDATE interviews SET status = ?, marked_by = ?, marked_at = ?, note = ?, done_by = ?, seq = seq + ? WHERE id = ?', [$st, $by, $now, $note, $doneBy !== null && $st === 'showed' ? $doneBy : (string) $iv['done_by'], $st === 'cancelled' ? 1 : 0, $iv['id']]);
     $set = []; if (!in_array($a['status'], ['hired', 'left', 'removed'], true)) {
         if ($st === 'showed') $set = ['status' => 'showed', 'next_at' => null];

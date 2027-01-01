@@ -146,8 +146,10 @@ function qDetail(array $a): array {
 function alertsFor(array $me): array {
     /* in demo the owner sees every made-up alert (the owner is not one of the made-up staff) */
     $w = isDemo() && !empty($me['owner']) ? ['1 = 1', []] : ['person_id = ?', [$me['id']]];
-    $rows = all("SELECT id, loc_id, app_id, at, kind, text, seen FROM alerts WHERE $w[0] ORDER BY id DESC LIMIT 30", $w[1]);
-    return ['unseen' => (int) val("SELECT COUNT(*) FROM alerts WHERE $w[0] AND seen = 0", $w[1]), 'alerts' => array_map(fn($r) => ['id' => (int) $r['id'], 'app_id' => (int) $r['app_id'], 'at' => (int) $r['at'], 'kind' => $r['kind'], 'text' => $r['text'], 'seen' => (int) $r['seen']], $rows)];
+    /* 1 Jan 2027 (the QR check-in): a check-in alert carries its interview (for "Mark showed" while it is still booked); a walk-in its typed phone or email */
+    $rows = all("SELECT l.id, l.loc_id, l.app_id, l.at, l.kind, l.text, l.seen, l.iv_id, l.ref, i.status AS iv_status FROM alerts l LEFT JOIN interviews i ON i.id = l.iv_id WHERE " . str_replace('person_id', 'l.person_id', $w[0]) . " ORDER BY l.id DESC LIMIT 30", $w[1]);
+    return ['unseen' => (int) val("SELECT COUNT(*) FROM alerts WHERE $w[0] AND seen = 0", $w[1]), 'alerts' => array_map(fn($r) => ['id' => (int) $r['id'], 'app_id' => (int) $r['app_id'], 'loc_id' => (int) $r['loc_id'], 'at' => (int) $r['at'], 'kind' => $r['kind'], 'text' => $r['text'], 'seen' => (int) $r['seen'],
+        'iv' => $r['iv_id'] === null ? null : (int) $r['iv_id'], 'ivStatus' => $r['iv_status'], 'ref' => $r['kind'] === 'walkin' ? (string) $r['ref'] : ''], $rows)];
 }
 
 /* ---- the fallback: the Google Form's CSV export (Admin, Questionnaire). Columns are matched to the questions by their words; people by email, then phone ---- */

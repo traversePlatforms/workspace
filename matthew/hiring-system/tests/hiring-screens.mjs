@@ -151,6 +151,31 @@ for (const [w, hgt, tag] of [[1366, 900, 'versions-desktop'], [390, 844, 'versio
   const page = await browser.newPage(); await page.setViewport({ width: 390, height: 844, isMobile: true }); page.on('pageerror', (e) => errors.push('book: ' + e.message));
   const r = await page.goto(BASE + 'book/?t=' + tok); if (r.status() !== 200) errors.push('book page ' + r.status()); if (SHOTS) { await page.screenshot({ path: join(SHOTS, 'phone-selfbook.png') }); shots++; }
   await page.close(); }
+/* 1 Jan 2027: the QR check-in: the page at phone size (form, a match, no match), the Admin "Check-in QR" box and its poster, the Call Hub's
+   "Checked in today" box, the badge and the alert */
+{ const sq = (s) => execFileSync('php', ['-r', `require 'lib.php'; echo json_encode(q($argv[1])->fetchAll());`, s], { env, cwd: join(APP, 'api') }).toString();
+  const ci = (await api('checkin', { loc: 1 })).checkin; if (!ci?.url) errors.push('check-in: no link');
+  sq(`UPDATE interviews SET start = ${Math.floor(Date.now() / 1000) + 1800}, done_by = 'Test Owner' WHERE app_id = ${ids[1]} AND status = 'booked'`);
+  const page = await browser.newPage(); await page.setViewport({ width: 390, height: 844, isMobile: true }); page.on('pageerror', (e) => errors.push('checkin: ' + e.message));
+  const snapP = async (n) => { if (SHOTS) { await page.screenshot({ path: join(SHOTS, 'phone-checkin-' + n + '.png') }); shots++; } };
+  let r = await page.goto(ci.url); if (r.status() !== 200 || !(await page.$('#who'))) errors.push('checkin page ' + r.status()); await snapP('form');
+  await page.type('#who', '(303) 555-0162'); await Promise.all([page.waitForNavigation(), page.click('button')]); if (!/checked in/.test(await page.content())) errors.push('checkin: no match for the booked person'); await snapP('done');
+  await page.goto(ci.url); await page.type('#who', '303-555-0199'); await Promise.all([page.waitForNavigation(), page.click('button')]); if (!/couldn't find/.test(await page.content())) errors.push('checkin: the no-match answer'); await snapP('nomatch');
+  if ((await page.goto(ci.url.replace(/k=[a-f0-9]{4}/, 'k=0000'))).status() !== 404) errors.push('checkin: a wrong key is not 404'); await page.close();
+  for (const [w, hgt, tag] of [[1366, 900, 'desktop'], [390, 844, 'phone']]) {
+    const p = await browser.newPage(); await p.setViewport({ width: w, height: hgt, isMobile: w < 500 }); p.on('pageerror', (e) => errors.push(`checkin ${tag}: ${e.message}`)); p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Test Owner' : undefined));
+    const wait = (ms = 900) => new Promise((r) => setTimeout(r, ms)); const snap = async (n) => { if (SHOTS) { await p.screenshot({ path: join(SHOTS, `${tag}-checkin-${n}.png`) }); shots++; } };
+    await p.goto(BASE, { waitUntil: 'networkidle0' });
+    if (await p.$('#storesel')) { await p.select('#storesel', 'real'); await wait(1200); }
+    await p.evaluate(() => document.querySelector('nav button[data-v="admin"]').click()); await wait(1500);
+    await p.evaluate(() => document.querySelector('#cibox')?.scrollIntoView({ block: 'start' })); await wait(800); if (!(await p.$('#cibox svg'))) errors.push(`checkin ${tag}: no QR in Admin`); await snap('admin-qr');
+    if (tag === 'desktop') { const tp = new Promise((res) => browser.once('targetcreated', (t) => res(t))); await p.click('#cipost'); const pp = await (await tp).page(); await new Promise((r) => setTimeout(r, 800));
+      if (pp) { await pp.setViewport({ width: 900, height: 1164 }); if (!/Scan to check in/.test(await pp.content())) errors.push('checkin: the poster'); if (SHOTS) { await pp.screenshot({ path: join(SHOTS, 'desktop-checkin-poster.png'), fullPage: true }); shots++; } await pp.close(); } else errors.push('checkin: no poster window'); }
+    await p.evaluate(() => document.querySelector('nav button[data-v="hub"]').click()); await wait(1500); if (!(await p.$('#arrbox [data-ivshow]'))) errors.push(`checkin ${tag}: no Checked in today box`);
+    await p.evaluate(() => document.querySelector('#arrbox')?.scrollIntoView({ block: 'center' })); await snap('hub-arrived');
+    await p.evaluate(() => document.querySelector('nav button[data-v="calendar"]').click()); await wait(1200); if (!(await p.$('.arrchip'))) errors.push(`checkin ${tag}: no Arrived badge on the calendar`); await p.evaluate(() => document.querySelector('.arrchip')?.scrollIntoView({ block: 'center' })); await snap('calendar-badge');
+    await p.evaluate(() => document.querySelector('#alertbtn')?.click()); await wait(900); if (!(await p.$('[data-alshow]'))) errors.push(`checkin ${tag}: no Mark showed on the alert`); await snap('alert'); await p.evaluate(() => document.querySelector('#alx')?.click());
+    await p.close(); } }
 await browser.close(); srv.kill(); rmSync(D, { recursive: true, force: true });
 console.log(errors.length ? 'SCREEN ERRORS:\n' + errors.join('\n') : `screens: no script errors at desktop and phone width${SHOTS ? ` (${shots} screenshots)` : ''}`);
 process.exit(errors.length ? 1 : 0);

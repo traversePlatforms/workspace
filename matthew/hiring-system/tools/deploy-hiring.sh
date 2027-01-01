@@ -3,7 +3,7 @@
 #   bash matthew/hiring-system/tools/deploy-hiring.sh <label> [--check] [--base <git rev>]
 # What goes: the page (index.html, minified with shared/tools/minify-public.cjs so "view source" has no notes), every api/*.php, the ZIP
 # table (api/zips-co.txt), the apply page (apply/index.php) and the self-booking page (book/index.php, 7 Dec additions; api/feed.php
-# is the calendar feed). Live at public_html/hire-d219d7/ (a private path, linked nowhere).
+# is the calendar feed), the QR check-in page (checkin/index.php, 1 Jan 2027) and qrcode.js (its poster's QR maker). Live at public_html/hire-d219d7/ (a private path, linked nowhere).
 # Only files that differ from the live copy are sent. Before anything is sent, each live file must still be what git <base> (default HEAD)
 # would have uploaded, or what an earlier commit of that file would have: if someone changed it by hand since, it stops and sends nothing.
 # Then each file is backed up (cp -p to ~/upload-backups/<name>.before-<label>), sent as X.new, checked (php -l), given the old file's
@@ -27,6 +27,7 @@ L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min" "$REPO/sha
 L+=("$P/app/apply/index.php|$SRC/apply/index.php|$PUB/apply/index.php|copy")
 L+=("$P/app/book/index.php|$SRC/book/index.php|$PUB/book/index.php|copy")
 L+=("$P/app/q/index.php|$SRC/q/index.php|$PUB/q/index.php|copy")   # the round questionnaire page (9 Dec)
+L+=("$P/app/checkin/index.php|$SRC/checkin/index.php|$PUB/checkin/index.php|copy" "$P/app/qrcode.js|$SRC/qrcode.js|$PUB/qrcode.js|copy")   # the QR check-in page and the QR maker for its poster (1 Jan 2027)
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')
   if git cat-file -e "$BASE:$src" 2>/dev/null; then
