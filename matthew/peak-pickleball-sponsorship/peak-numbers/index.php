@@ -316,6 +316,9 @@ foreach ($deals as $D) {
     } elseif ($peakSigned && $firstIn) {
         $label = 'Live'; $kind = 'live'; $waiting = $achWait ? $company . ' (autopay)' : 'Nobody';
         $next = $plan === 'full' ? 'Nothing waiting. Paid in full.' : ($auto ? 'Nothing waiting. Monthly payments run on autopay.' : 'Waiting on ACH autopay: ' . $who . ' connects their bank from the autopay link sent with the signed copy.');
+        /* 1 Jan 2027 (Oak & Loom, signed on paper): no signed-copy email went, so no autopay link; QuickBooks' repeating invoices (bank only) are set up */
+        $rr = is_array($D['pay']['rest'] ?? null) ? $D['pay']['rest'] : [];
+        if (!empty($D['signed']['paper']) && !$auto && ($rr['kind'] ?? '') === 'recurring' && !empty($rr['ok'])) { $achWait = false; $waiting = 'Nobody'; $next = 'Signed on paper. QuickBooks emails each invoice (bank payment only) from ' . pnDayS((string) ($rr['from'] ?? '')) . '.'; }
     } elseif ($peakSigned) {
         $label = 'Signed, first payment not in'; $due = max(0, $first - $paid);
         if ($restInvoiced) { $waiting = $company; $next = 'Invoiced: ' . $who . ' pays the rest of the first payment (' . pnUsd($due) . ').'; }
