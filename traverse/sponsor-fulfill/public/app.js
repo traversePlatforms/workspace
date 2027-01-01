@@ -59,7 +59,7 @@
       if (!j.sponsors.length) h += '<div class="card mut">No sponsors on the desk yet.</div>';
       j.sponsors.forEach(function (s) {
         var st = s.status, n = s.counts;
-        h += '<a class="card" href="#/' + esc(co) + '/' + esc(s.id) + '"><div class="row"><b class="grow">' + esc(s.company) + '</b><span class="chip">Tier ' + s.tier + (s.tierHow === 'set' ? '' : ' (guess)') + '</span>'
+        h += '<a class="card" href="#/' + esc(co) + '/' + esc(s.id) + '"><div class="row"><b class="grow">' + esc(s.company) + '</b><span class="chip">' + (s.tierHow === 'custom' ? 'Custom package' : 'Tier ' + s.tier + (s.tierHow === 'set' ? '' : ' (guess)')) + '</span>'
           + (st.signed ? '<span class="chip on">Signed ' + esc(day(st.signed)) + '</span>' : '<span class="chip bad">Not signed</span>') + '<span class="chip">Paid ' + usd(st.money.total) + '</span></div>'
           + '<div class="counts"><span class="chip">Automated ' + n.auto + '</span><span class="chip warn">Waiting ' + n.waiting + '</span><span class="chip on">Done ' + n.done + '</span>' + (n.late ? '<span class="chip bad">' + n.late + ' late</span>' : '') + (st.renew ? '<span class="chip">Renews ' + esc(day(st.renew)) + '</span>' : '') + '</div>'
           + warnsHtml(st.warn.filter(function (w) { return w.k !== 'term'; })) + '</a>';
@@ -107,7 +107,7 @@
     var g = { auto: [], waiting: [], done: [] }; s.items.forEach(function (it) { g[it.group].push(it); });
     var pays = st.money.lines.length ? '<table><tr><th>Day</th><th>Amount</th><th>From</th></tr>' + st.money.lines.map(function (p) { return '<tr><td>' + esc(day(p.day)) + '</td><td>' + usd(p.amount) + '</td><td>' + esc(p.src) + '</td></tr>'; }).join('') + '</table>' : '<p class="mut">No payments found.</p>';
     var h = '<div class="row"><h2 class="grow">' + esc(s.company) + '</h2><label class="small mut">Package <select id="tier">' + tiers + '</select></label></div>'
-      + (s.tierHow !== 'set' ? '<p class="small mut">Tier ' + s.tier + ' is a ' + (s.tierHow === 'price' ? 'guess from the monthly price on the desk' : 'guess (no monthly price on the desk)') + '. Pick the right one above.</p>' : '')
+      + (s.tierHow !== 'set' && s.tierHow !== 'custom' ? '<p class="small mut">Tier ' + s.tier + ' is a ' + (s.tierHow === 'price' ? 'guess from the monthly price on the desk' : 'guess (no monthly price on the desk)') + '. Pick the right one above.</p>' : '')
       + warnsHtml(st.warn)
       + '<div class="grid">'
       + '<div class="card stat"><b>' + (st.signed ? esc(day(st.signed)) : 'Not signed') + '</b><span>Signed' + (st.signer ? ' by ' + esc(st.signer) : '') + '</span></div>'
