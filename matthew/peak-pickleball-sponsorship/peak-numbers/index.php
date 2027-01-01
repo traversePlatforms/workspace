@@ -340,6 +340,7 @@ foreach ($deals as $D) {
     if ($peak && !$held) $kind = 'peak';
 
     $term = $plan === 'full' ? 'paid in full' : ($each ? pnUsd($each) . ($plan === 'quarterly' ? ' a quarter' : ' a month') : '');
+    if (trim((string) ($v['termLine'] ?? '')) !== '') $term = trim((string) $v['termLine']);   /* 1 Jan 2027: payments that change over the term (Oak & Loom), in words */
     $what = 'Sponsorship' . ($months ? ', ' . $months . ' months' : '') . (!empty($v['start']) ? ' from ' . pnDayS((string) $v['start']) : '');
     if ($cu) { $what = (string) ($cu['title'] ?? 'Agreement') . ($cuM ? ', ' . ($months ?: 12) . ' months from the Operational Start Date' : '');
         $term = ''; if ($cuM) { $total = $first + (int) $cuM['amount'] * (int) $cuM['n']; $term = pnUsd($first) . ' up front, then ' . pnUsd((int) $cuM['amount']) . ' a month for months ' . (int) ($cuM['from'] ?? 4) . ' to ' . ((int) ($cuM['from'] ?? 4) + (int) $cuM['n'] - 1); } }

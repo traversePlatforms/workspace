@@ -723,6 +723,7 @@ function ctCard(array $c): array {
     if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')] + (!empty($s['method']) ? ['method' => (string) $s['method']] : []); }
     if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])] + (!empty($c['counter']['method']) ? ['method' => (string) $c['counter']['method']] : []);
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
+    if (!empty($c['paper'])) $o['paper'] = array_intersect_key((array) $c['paper'], ['sponsor' => 1, 'peak' => 1, 'note' => 1]) + ['on' => 1];   /* 1 Jan 2027: signed on paper (Oak & Loom) */
     if ($cu = ctCu($c)) $o['custom'] = ['kind' => (string) $cu['kind'], 'title' => (string) $cu['title']];   /* 11 Dec 2026 */
     /* 10 Dec 2026 (Matthew: see whether Tyler opened his countersign link): the countersign link's own opens, apart from the sponsor's views */
     if (!empty($c['csWho']) || !empty($c['csViews']) || !empty($c['csMail'])) {
@@ -1051,6 +1052,9 @@ function ctPost(array $b, string $by): array {
     $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
     if ($c['state'] !== 'signed') return ['error' => $c['state'] === 'countersign' ? 'Peak has not countersigned yet.' : 'It is not signed yet.', 'code' => 409];
     if ($what === 'welcome' && ctCu($c)) return ['error' => 'This agreement has no welcome email.', 'code' => 409];   /* 11 Dec 2026 */
+    /* 1 Jan 2027 (Oak & Loom, signed on paper): a paper agreement's signed copy is never emailed from the desk (both sides hold the paper; the
+       PDF is the scan). Preview only; no QuickBooks invoice is made for it. */
+    if ($what === 'copy' && !empty($c['paper']) && !$prev) return ['error' => 'Signed on paper: the signed copy is not emailed from the desk.', 'code' => 409];
     $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? null; if (!$D || !$R) return ['error' => 'No such proposal.', 'code' => 404];
     $conf = ctConf($A); $done = $c['post'][$what] ?? null;
     if ($what === 'welcome' && !$done && (($D['post']['welcome']['state'] ?? '') === 'sent')) $done = $D['post']['welcome'] + ['from' => 'proposal'];   /* sent with the payment (1 Dec): never twice */

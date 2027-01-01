@@ -53,9 +53,12 @@ const CM_LANDED = [
      'note' => 'Your lead: they replied to your venue email on 8 Dec and you set up their tour for 12 Dec. Nneka signed the agreement and took the deposit (QuickBooks invoice 1237, 21 Dec: Multicourt Rental, January deposit, under Sari Kimbell). Matthew (28 Dec, confirmed 30 Dec): 10% of the whole rental, taken as the money comes in. The rental (Tyler, 29 Dec): every Saturday 9 Jan to 24 Apr 2027, 5 courts; January $3,000, February $3,200, March $3,600, April $4,000; $13,800 in all, so 10% is $1,380. The $1,875 deposit counts toward April (April balance $2,125), and its $187.50 was paid in December, so nothing more is claimed on it.'],
 ];
 /* 30 Dec 2026 (Matthew: "add it to my commissions for next month. I already sent lance out the email for this months comissions"): a payment whose
-   commission goes on a later month than the rule gives: [company match (lower case, part of the name), the day it came in, the month it is paid in, why] */
+   commission goes on a later month than the rule gives: [company match (lower case, part of the name), the day it came in (or a month, Y-m: any
+   day in it), the month it is paid in, why] */
 const CM_MOVE = [
     ['lux', '2026-12-30', '2027-01', 'Moved to January: December’s commissions were already sent to Lance (Matthew, 30 Dec)'],
+    /* 1 Jan 2027: Oak & Loom's $2,500 deposit, taken by Scott in December, is the January 2027 payment under the signed agreement (section 2) */
+    ['oakandloom', '2026-12', '2027-01', 'Counted in January: the deposit is the January 2027 payment under the agreement (section 2), and December’s commissions were already sent to Lance'],
 ];
 const CM_STATEMENT = 'https://claude.ai/artifact/EkkBAo1b6b1DjRdDAhZPi9';
 const CM_LEADS = ['matthew' => 'Matthew’s lead', 'claire' => 'Claire’s lead', 'other' => 'Not our lead (2%, 5% from Jan 2027)'];
@@ -191,7 +194,7 @@ function cmBuild(array $raw): array {
         $leadWhy = is_array($set) && isset(CM_LEADS[$set['v'] ?? '']) ? 'You set this' : ($seed ? 'You decided 17 Dec: not your or Claire’s lead' : $autoWhy);
         $lines = []; $firstDone = false; $lastRate = $lead === 'other' ? CM_SYS : CM_FIRST;
         foreach ($pays as $p) {
-            $mv = null; foreach (CM_MOVE as $x) if ($p['day'] === $x[1] && str_contains(cmNorm((string) $S['company']), $x[0])) $mv = $x;
+            $mv = null; foreach (CM_MOVE as $x) if (($p['day'] === $x[1] || (strlen($x[1]) === 7 && str_starts_with((string) $p['day'], $x[1] . '-'))) && str_contains(cmNorm((string) $S['company']), $x[0])) $mv = $x;
             $sys = ($mv ? $mv[2] : substr($p['day'], 0, 7)) >= CM_SYS_FROM ? CM_SYS_NEW : CM_SYS;
             if ($lead === 'other') $rate = $sys;
             elseif ($p['amount'] < 0) $rate = $lastRate;

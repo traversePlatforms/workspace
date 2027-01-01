@@ -507,7 +507,7 @@ function dlSignedCard(array $D, string $me): void {
     withLock(function () use ($D, $ver, $id, $me, $S) {
         $R = recs('sponsor')[$id] ?? null; if (!$R) return; $now = time();
         $sg = ['lines' => dlLegacyLines($ver), 'total' => (int) round($ver['totals']['perYear'] / 100), 'start' => $ver['start'], 'months' => $ver['months'], 'who' => $S['name'] . ', ' . $S['title'],
-            'note' => (!empty($S['online']) ? 'Signed online (contract ' . $S['cid'] . ', ' : 'Signed on the desk (') . 'deal version ' . $ver['v'] . ', ' . DL_PLANS[$ver['plan']] . ').', 'did' => $D['did']];
+            'note' => (!empty($S['paper']) ? 'Signed on paper (contract ' . $S['cid'] . ', ' : (!empty($S['online']) ? 'Signed online (contract ' . $S['cid'] . ', ' : 'Signed on the desk (')) . 'deal version ' . $ver['v'] . ', ' . DL_PLANS[$ver['plan']] . ').', 'did' => $D['did']];
         $rows = [['t' => 'signed', 'id' => $id, 'signed' => $sg, 'by' => $me, 'at' => $now]];
         if ($R['stage'] !== 'signed') $rows[] = rowStage('sponsor', $id, 'signed', $me, $now);
         if (in_array($me, owners('sponsor'), true) && ownerOpen((string) $R['owner'])) $rows[] = rowOwner('sponsor', $id, $me, $me, $now);

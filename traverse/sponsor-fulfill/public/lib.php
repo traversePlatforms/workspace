@@ -177,7 +177,8 @@ function fxPeakSponsors(): array {
    one that counts. Keyed type:id. */
 /* 31 Dec 2026 (Matthew: "Lets build out what we have, and build out placeholders"): sponsors shown here before the desk has a signature or a
    payment. Card id => why. Read only, like every desk read; nothing is written to the desk. Remove a line once the desk has the signed deal. */
-const FX_PENDING = ['9947c719c7' => 'Oak & Loom: agreement printed for signing on 31 Dec; the desk has no signature yet and the $2,500 deposit isn’t recorded on the desk yet. The desk’s deal is still the 30 Dec placeholder (Tier 4, $2,000 x 24); the agreement is $130,000 to 31 May 2029.'];
+/* 1 Jan 2027: Oak & Loom's line is gone: the desk has its signed agreement (paper, 31 Dec 2026) and the deposit, so it comes from the desk. */
+const FX_PENDING = [];
 const FX_NOT_MONEY = ['Payment:10462' => 'Traveling Tom’s 1 Dec payment that bounced (paid again 7 Dec)'];
 /** the money each sponsor has paid: the QuickBooks copy (read only) matched by the desk's customer, else one unique name match; else the desk's records */
 function fxPeakMoney(array $S): array {
