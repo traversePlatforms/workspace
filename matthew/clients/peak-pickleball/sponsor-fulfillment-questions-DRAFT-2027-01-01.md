@@ -1,4 +1,4 @@
-# Sponsor fulfillment questions (DRAFT, 1 Jan 2027, nothing sent)
+# Sponsor fulfillment questions (SENT to Scott 1 Jan 2027, no cc; the Tyler line became "feel free to loop him in")
 
 Suggested: to Scott, cc Tyler (Scott made most of these deals; Tyler runs the building side). From Matthew's Peak mailbox. If it goes out as a draft for Matthew to send from Outlook, no signature block (Outlook adds his).
 
