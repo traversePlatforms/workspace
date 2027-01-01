@@ -1648,6 +1648,9 @@ Goal (Matthew): finish everything by the end of the year so Peak runs on its own
 - [ ] **Sponsor fulfillment: the other 4 rebuilt from their own agreements (1 Jan, commit 67a210b3).** Open brackets: Lux & Lav has no benefits written anywhere (ask Scott/Tyler); Castle Rock not signed (Brandon meets Blake 4 Jan); Zenith start date; Active Nutrition's category, court, employee-membership rate; keep or drop sponsor posts + monthly report where no agreement promises them.
 - [ ] **U-Haul: Matthew calls today if open. Twilio: Matthew sets it up (trial ends ~3 Jan).**
 - [ ] **Cammie's Honcho email answer: wait for her reply** (Matthew told her he emailed).
+- [x] **1 Jan, sent on Matthew's go:** Nathan (cc Scott): Oak & Loom deposit check is with Scott, Nathan records it; the two repeating invoices; Active Nutrition moved to the 16th. Scott: what "participation in Peak-hosted expos" includes for Oak & Loom.
+- [ ] **Sponsor fulfillment questions DRAFT** (to Scott, cc Tyler; 15 questions across all five sponsors): matthew/clients/peak-pickleball/sponsor-fulfillment-questions-DRAFT-2027-01-01.md. Matthew reviews, then it goes.
+- [ ] **$300 from ST4C (Peak):** QuickBooks notice 31 Dec 8:20 pm says paid 4 Jan; Matthew got $300 in his bank 31 Dec 10 pm. Same payment or a second one? Bank feed is down (P-24), so check the bank entry's description.
 - [x] **Sixfold: ALL on hold (Matthew 1 Jan) until he reopens it.** The January newsletter, monthly post drafting and the SX-33 parcel re-pull wait.
 
 ## ⏰ Dated reminders — check these at the top of a session
