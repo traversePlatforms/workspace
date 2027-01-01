@@ -1761,6 +1761,24 @@ section('QR check-in (1 Jan 2027, Cai): the check-in page, its window, alerts, t
   clearT();
 }
 
+section('a new location set up like another (1 Jan 2027: loccopy, for Surge – Colorado Springs)');
+{
+  sql("UPDATE templates SET body = body || ? WHERE loc_id = ? AND tkey = 'outreach'", '\nOur Englewood office is on Test Street.', L1);
+  const before = sql('SELECT COUNT(*) AS n FROM templates WHERE loc_id = ?', L1)[0].n, srcRounds = sql('SELECT name, active FROM rounds WHERE loc_id = ? ORDER BY pos, id', L1);
+  const dry = JSON.parse(php(['hire.php', 'loccopy', '--from', 'surge-englewood', '--name', 'Test Copy Office', '--replace', 'Englewood office=>Copy office', '--watch', 'Englewood', '--dry']));
+  ok(dry.dry && dry.templates === Number(before) && dry.replacedIn.outreach && !sql("SELECT 1 FROM locations WHERE slug = 'test-copy-office'").length, 'loccopy --dry: says what it would copy and changes nothing');
+  const r = JSON.parse(php(['hire.php', 'loccopy', '--from', 'surge-englewood', '--name', 'Test Copy Office', '--address', '1 Copy Road, Test City', '--zip', '80919', '--phone', '303-555-0100', '--replace', 'Englewood office=>Copy office', '--team', 'interviewer@example.com=interviewer']));
+  const NL = r.id, nr = sql('SELECT name, active, cfg FROM rounds WHERE loc_id = ? ORDER BY pos, id', NL), nl = (await own.get('loc', { loc: NL })).loc;
+  ok(r.ok && r.slug === 'test-copy-office' && JSON.stringify(nr.filter((x) => x.active).map((x) => x.name)) === JSON.stringify(srcRounds.filter((x) => x.active).map((x) => x.name)), 'the new location has the same rounds', JSON.stringify(r['rounds now']));
+  ok(nr.every((x) => JSON.parse(x.cfg).slots.length === 0), 'no weekly slot times copied');
+  ok(Number(sql('SELECT COUNT(*) AS n FROM templates WHERE loc_id = ?', NL)[0].n) >= Number(before) && /Copy office is on Test Street/.test(sql("SELECT body FROM templates WHERE loc_id = ? AND tkey = 'outreach'", NL)[0].body) && /Englewood office/.test(sql("SELECT body FROM templates WHERE loc_id = ? AND tkey = 'outreach'", L1)[0].body), 'the templates are copied with the words replaced; the source keeps its own');
+  ok(sql("SELECT COUNT(*) AS n FROM templates WHERE loc_id = ? AND tkey LIKE 'booked:%'", NL)[0].n > 0 && !sql("SELECT tkey FROM templates WHERE loc_id = ? AND tkey LIKE 'booked:%'", NL).some((t) => !nr.length || !sql('SELECT 1 FROM rounds WHERE loc_id = ? AND id = ?', NL, Number(t.tkey.split(':')[1])).length), 'its booked / reminder templates point at its own rounds');
+  ok(nl.settings.address === '1 Copy Road, Test City' && nl.settings.zip === '80919' && nl.settings.directions === '' && nl.settings.apply.open === false && JSON.stringify(nl.settings.selfBook) === JSON.stringify((await own.get('loc', { loc: L1 })).loc.settings.selfBook) && nl.settings.cadence.on === (await own.get('loc', { loc: L1 })).loc.settings.cadence.on, 'its own address; no directions; apply page closed; the booking window and call-list sequence copied');
+  ok(Number(sql('SELECT COUNT(*) AS n FROM applicants WHERE loc_id = ?', NL)[0].n) === 0 && sql('SELECT role FROM roles WHERE loc_id = ?', NL).map((x) => x.role).join() === 'interviewer', 'no applicants; only the named team');
+  const cci = (await own.get('checkin', { loc: NL })).checkin; ok(/l=test-copy-office&k=[a-f0-9]{24}$/.test(cci.url) && (await fetch(cci.url)).status === 200, 'its own check-in link');
+  { let refused = false; try { php(['hire.php', 'loccopy', '--from', 'surge-englewood', '--name', 'Test Copy Office']); } catch { refused = true; } ok(refused, 'a second copy with the same name is refused'); }
+}
+
 section('nothing is ever sent');
 const ob = sql('SELECT status, channel FROM outbox');
 ok(ob.length > 10 && ob.every((m) => /^held|^cancelled/.test(m.status)), 'every outbox row is held or cancelled', String(ob.length));

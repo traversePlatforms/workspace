@@ -377,6 +377,56 @@ function locCreate(string $name, array $settings, string $by): int {
     });
 }
 
+/* 1 Jan 2027 (Matthew via Cai: Colorado Springs is a second Surge office): a new location set up like an existing one. Made through
+   locCreate() (slug, default rounds, default templates), then given the source's current setup: its rounds (names, order, on/off; the
+   weekly slot times, one-off hours and closed days are NOT copied: each office sets its own), its templates as they stand now (round keys
+   mapped to the new rounds; $replace applied to subject, body and text, e.g. the office's own address), its settings (jobs, sources,
+   follow-up rules, reminders, quick notes, the call-list sequence, the self-booking window, the questionnaire with its round mapped), but
+   never its address, ZIP, directions, intake or calendar address, CSV mapping or "interviews for a while"; the apply page stays closed.
+   No applicants, no schedules, no people: $team names who gets roles there. Its own check-in link is made. Returns what was done. */
+function locCopy(int $fromId, string $name, array $over, array $replace, array $team, string $by, bool $dry = false): array {
+    $src = loc($fromId); $S = json_decode((string) $src['settings'], true) ?: [];
+    $rep = fn(string $t) => $replace ? strtr($t, $replace) : $t;
+    $tpls = all('SELECT * FROM templates WHERE loc_id = ? ORDER BY tkey', [$fromId]); $hits = [];
+    foreach ($tpls as $t) foreach ($replace as $a => $b2) if (str_contains($t['subject'] . $t['body'] . $t['text'], (string) $a)) $hits[$t['tkey']][] = $a;
+    $left = [];   /* words of the old office still in a template after the replacing (for a person to look at) */
+    foreach ($tpls as $t) foreach ((array) ($over['_watch'] ?? []) as $w) if (stripos($rep($t['subject'] . "\n" . $t['body'] . "\n" . $t['text']), (string) $w) !== false) $left[$t['tkey']][] = $w;
+    $qs = (array) ($S['questionnaire']['questions'] ?? []); $qHits = 0; foreach ($qs as $q) foreach ($replace as $a => $b2) if (str_contains((string) ($q['text'] ?? ''), (string) $a)) $qHits++;
+    $plan = ['from' => $src['slug'], 'rounds' => array_map(fn($r) => $r['name'] . ((int) $r['active'] ? '' : ' (off)'), rounds($fromId, true)), 'templates' => count($tpls), 'replacedIn' => $hits, 'stillMentions' => $left, 'questions' => count($qs), 'questionsReplaced' => $qHits];
+    if ($dry) return $plan + ['dry' => true];
+    return tx(function () use ($fromId, $name, $over, $replace, $team, $by, $S, $tpls, $rep, $plan) {
+        $tz = (string) ($over['tz'] ?? $S['tz'] ?? 'America/Denver');
+        $id = locCreate($name, ['tz' => $tz], $by);
+        $mine = rounds($id, true); $theirs = rounds($fromId, true); $map = [];
+        foreach ($theirs as $i => $r) {
+            $c = json_decode((string) $r['cfg'], true) ?: []; $c['slots'] = []; $c['oneoff'] = new stdClass(); $c['closed'] = [];
+            if (isset($mine[$i])) { q('UPDATE rounds SET name = ?, pos = ?, active = ?, cfg = ? WHERE id = ?', [$r['name'], $r['pos'], $r['active'], jenc($c), $mine[$i]['id']]); $map[(int) $r['id']] = (int) $mine[$i]['id']; }
+            else { q('INSERT INTO rounds (loc_id, name, pos, cfg, active) VALUES (?,?,?,?,?)', [$id, $r['name'], $r['pos'], jenc($c), $r['active']]); $map[(int) $r['id']] = (int) db()->lastInsertId(); }
+        }
+        foreach (array_slice($mine, count($theirs)) as $r) q('UPDATE rounds SET active = 0 WHERE id = ?', [$r['id']]);   /* never deleted */
+        q('DELETE FROM templates WHERE loc_id = ?', [$id]);
+        foreach ($tpls as $t) {
+            $k = preg_replace_callback('/^(booked|reminder):(\d+)/', fn($m) => $m[1] . ':' . ($map[(int) $m[2]] ?? $m[2]), (string) $t['tkey']);
+            q('INSERT INTO templates (loc_id, tkey, name, subject, body, text, text_on) VALUES (?,?,?,?,?,?,?)', [$id, $k, $t['name'], $rep((string) $t['subject']), $rep((string) $t['body']), $rep((string) $t['text']), $t['text_on']]);
+        }
+        tplDefaults($id);   /* anything the source lacks */
+        $N = $S;
+        foreach (['address', 'zip', 'directions', 'intakeAddress', 'calendarEmail'] as $k) $N[$k] = '';
+        $N['csvmap'] = []; $N['formatFor'] = ['format' => '', 'until' => '']; $N['tz'] = $tz;
+        $N['apply'] = ($S['apply'] ?? []) + locDefaults()['apply']; $N['apply']['open'] = false;
+        if (isset($N['questionnaire'])) { $qq = $N['questionnaire']; $qq['autoRound'] = $map[(int) ($qq['autoRound'] ?? 0)] ?? 0;
+            $qq['questions'] = array_map(fn($x) => isset($x['text']) ? ['text' => $rep((string) $x['text'])] + $x : $x, (array) ($qq['questions'] ?? [])); $N['questionnaire'] = $qq; }
+        foreach ($over as $k => $v) if ($k !== '_watch' && $k !== 'tz') $N[$k] = $v;
+        q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($N), $id]);
+        foreach (['surge.cadence.', 'surge.questionnaire.'] as $kk) if (kvGet($kk . $fromId, null) !== null) kvSet($kk . $id, time());   /* Cai's setup is already on it: surgetemplates won't redo it */
+        $tm = [];
+        foreach ($team as $email => $roles) { $p = one('SELECT * FROM people WHERE email = ? AND active = 1', [normEmail((string) $email)]); if (!$p) fail('No active person with ' . $email . ' on the desk.');
+            foreach (array_intersect((array) $roles, ROLES) as $r) q('INSERT OR IGNORE INTO roles (person_id, loc_id, role) VALUES (?, ?, ?)', [$p['id'], $id, $r]); $tm[] = $p['name'] . ': ' . implode(', ', array_intersect((array) $roles, ROLES)); }
+        $l = loc($id); ciGet($l, $by);
+        logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'location copied', 'loc' => $id, 'from' => $fromId, 'name' => $name]);
+        return $plan + ['id' => $id, 'slug' => $l['slug'], 'roundMap' => $map, 'team' => $tm, 'rounds now' => array_column(rounds($id, true), 'name')];
+    });
+}
 /* ---- templates ---- */
 function tplDefaultList(int $locId): array {
     $sign = "\n\nThanks,\n{location}";

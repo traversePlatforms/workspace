@@ -33,6 +33,8 @@
  *                                                  the newest hiring-data/imports/ada-export-*.csv. Counts only, never a name.
  *   php hire.php cai8 --loc <slug>                 Cai's two templates of 16 Dec (virtual 1st-round confirmation, referral outreach),
  *                                                  only where missing
+ *   php hire.php loccopy --from <slug> --name ".."   a new location set up like an existing one (1 Jan 2027; locCopy() in lib.php):
+ *                                                  rounds, templates, settings; no slot times, applicants, people or schedules
  *
  * Demo mode (SPEC, Demo mode): the Demo switch in the top bar. The store for each request is chosen here from the session (lib.php,
  * demoSession()): Demo on = every action, report, export, file and log uses hiring-data/demo/ and the real hire.sqlite is not opened. */
@@ -59,6 +61,23 @@ if (PHP_SAPI === 'cli') {
     if ($cmd === 'cai8') {
         $l = one('SELECT * FROM locations WHERE slug = ?', [$cliOpt('--loc')]); if (!$l) { fwrite(STDERR, "--loc <slug>: no such location\n"); exit(1); }
         echo jenc(['ok' => true, 'store' => storeName(), 'loc' => $l['slug']] + surgeTemplatesAdd8((int) $l['id'], 'command line')), "\n"; exit(0);
+    }
+    /* 1 Jan 2027: a new location set up like an existing one (locCopy() in lib.php). Counts and template keys only, never an applicant.
+       php hire.php loccopy --from <slug> --name "<name>" [--address ..] [--zip ..] [--phone ..] [--tz ..] [--replace "old=>new"]... [--watch word]...
+                            [--team email=role,role]... [--dry] */
+    if ($cmd === 'loccopy') {
+        $f = one('SELECT * FROM locations WHERE slug = ?', [$cliOpt('--from')]); if (!$f) { fwrite(STDERR, "--from <slug>: no such location\n"); exit(1); }
+        $name = oneLine($cliOpt('--name'), 80); if ($name === '') { fwrite(STDERR, "--name \"<name>\"\n"); exit(1); }
+        $many = function (string $k) use ($argv) { $o = []; foreach ($argv as $i => $a) if ($a === $k && isset($argv[$i + 1])) $o[] = (string) $argv[$i + 1]; return $o; };
+        $over = []; foreach (['address' => 300, 'phone' => 40] as $k => $m) if ($cliOpt('--' . $k) !== '') $over[$k] = oneLine($cliOpt('--' . $k), $m);
+        if ($cliOpt('--zip') !== '') { if (!preg_match('/^\d{5}$/', $cliOpt('--zip'))) { fwrite(STDERR, "--zip: 5 digits\n"); exit(1); } $over['zip'] = $cliOpt('--zip'); }
+        if ($cliOpt('--tz') !== '') { if (!in_array($cliOpt('--tz'), DateTimeZone::listIdentifiers(), true)) { fwrite(STDERR, "--tz: unknown\n"); exit(1); } $over['tz'] = $cliOpt('--tz'); }
+        $rep = []; foreach ($many('--replace') as $x) { $pp = explode('=>', $x, 2); if (count($pp) !== 2 || $pp[0] === '') { fwrite(STDERR, "--replace \"old=>new\"\n"); exit(1); } $rep[$pp[0]] = $pp[1]; }
+        $over['_watch'] = $many('--watch');
+        $team = []; foreach ($many('--team') as $x) { $pp = explode('=', $x, 2); $team[$pp[0]] = array_filter(explode(',', $pp[1] ?? '')); }
+        if (!in_array('--dry', $argv, true) && one('SELECT id FROM locations WHERE slug = ?', [slugify($name)])) { fwrite(STDERR, "a location with that name is already there\n"); exit(1); }
+        try { echo jenc(['ok' => true, 'store' => storeName()] + locCopy((int) $f['id'], $name, $over, $rep, $team, 'command line', in_array('--dry', $argv, true))), "\n"; exit(0); }
+        catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     }
     if ($cmd === 'demoreset') {
         $seed = $cliOpt('--seed') !== '' ? (int) $cliOpt('--seed') : DEMO_SEED; $at = $cliOpt('--now') !== '' ? (int) $cliOpt('--now') : null;
@@ -99,7 +118,7 @@ if (PHP_SAPI === 'cli') {
         try { echo jenc(['ok' => true] + missedCall((int) $l['id'], $opt('--from'), 'Missed call')), "\n"; exit(0); }
         catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     }
-    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | tick | readq | surgetemplates --loc <slug> | cai8 --loc <slug> | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL] | setupsnap | storereset --store blank|ada  (--demo or --store <name>: that version's store)\n"); exit(1);
+    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | tick | readq | surgetemplates --loc <slug> | cai8 --loc <slug> | loccopy --from <slug> --name \"..\" [--dry] | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL] | setupsnap | storereset --store blank|ada  (--demo or --store <name>: that version's store)\n"); exit(1);
 }
 
 /* ---- the web ---- */

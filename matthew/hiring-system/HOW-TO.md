@@ -125,3 +125,9 @@ Cai asked for a QR code candidates scan to check in, as they did with ADA.
 - **What staff see**: a green **Arrived 9:52** badge on the interview (Calendar, their page, the Call Hub card), a **Checked in today** box on the Call Hub's left with **Mark showed**, and an Alerts bell alert to the interview's interviewer (else the location's admins): "Jordan D. checked in for 10:00 am 1st interview." The alert has **Mark showed** too. Staff still mark Showed or No-show themselves; Showed can be marked as soon as someone has checked in, even if it is early. The Dashboard counts **Checked in** per round.
 - **Walk-ins**: when nothing is found, admins and interviewers get an alert with the phone or email typed; **Find** on the alert searches the Call Hub list for it.
 - **Nothing is sent** by any of this: no email, text or call. It works in Demo (made-up check-ins and a walk-in), Blank and ADA export, each with its own code.
+
+## Added 1 January 2027: Surge – Colorado Springs
+
+- The desk has a second location, **Surge – Colorado Springs** (Front Range Coworking, First Floor, 7222 Commerce Center Dr, Colorado Springs, CO 80919). Pick it in the location menu at the top.
+- It is set up like Englewood: the same rounds, templates (with the Springs address where Englewood's was named), questionnaire, call-list sequence, booking window and reminders. Cai is its admin.
+- **Still to do there** (Admin, with Surge – Colorado Springs picked): the weekly interview times (Admin, Rounds; nobody can be booked until they are in), the directions and parking (Admin, Location), who runs each round, and print its own check-in poster (Admin, Location, Check-in QR).
